@@ -1,0 +1,623 @@
+{
+ "clip": "vnday-15453549",
+ "video": "pexels/vnday-15453549.mp4",
+ "source": "https://www.pexels.com/video/15453549/",
+ "licence": "Pexels License",
+ "set": "vn-day",
+ "light": "day",
+ "span": [
+  0.0,
+  32.0
+ ],
+ "line": {
+  "id": "l1",
+  "type": "line",
+  "name": "đếm",
+  "points": [
+   {
+    "x": 0.1,
+    "y": 0.75
+   },
+   {
+    "x": 0.9,
+    "y": 0.75
+   }
+  ]
+ },
+ "crossings": [
+  {
+   "t": 0.3,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.12
+  },
+  {
+   "t": 1.08,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.387
+  },
+  {
+   "t": 1.5,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.842
+  },
+  {
+   "t": 1.51,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.57
+  },
+  {
+   "t": 2.24,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.67
+  },
+  {
+   "t": 2.54,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.504
+  },
+  {
+   "t": 2.81,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.387
+  },
+  {
+   "t": 5.67,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.468
+  },
+  {
+   "t": 7.28,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.439
+  },
+  {
+   "t": 10.69,
+   "class": "car",
+   "dir": "out",
+   "along": 0.185
+  },
+  {
+   "t": 11.17,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.667
+  },
+  {
+   "t": 11.32,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.372
+  },
+  {
+   "t": 12.76,
+   "class": "bicycle",
+   "dir": "in",
+   "along": 0.917
+  },
+  {
+   "t": 13.12,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.852
+  },
+  {
+   "t": 13.38,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.744
+  },
+  {
+   "t": 13.54,
+   "class": "car",
+   "dir": "out",
+   "along": 0.157
+  },
+  {
+   "t": 13.64,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.855
+  },
+  {
+   "t": 14.11,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.691
+  },
+  {
+   "t": 14.21,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.945
+  },
+  {
+   "t": 14.54,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.625
+  },
+  {
+   "t": 14.75,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.539
+  },
+  {
+   "t": 14.78,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.894
+  },
+  {
+   "t": 15.36,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 1.055
+  },
+  {
+   "t": 15.66,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.807
+  },
+  {
+   "t": 15.99,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.621
+  },
+  {
+   "t": 16.17,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.91
+  },
+  {
+   "t": 16.84,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.054
+  },
+  {
+   "t": 16.94,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.46
+  },
+  {
+   "t": 16.95,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.613
+  },
+  {
+   "t": 17.06,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.879
+  },
+  {
+   "t": 17.06,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.275
+  },
+  {
+   "t": 17.1,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.261
+  },
+  {
+   "t": 17.55,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.845
+  },
+  {
+   "t": 17.56,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.735
+  },
+  {
+   "t": 17.57,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.549
+  },
+  {
+   "t": 17.73,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 1.045
+  },
+  {
+   "t": 18.08,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.519
+  },
+  {
+   "t": 18.2,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.7
+  },
+  {
+   "t": 18.2,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.842
+  },
+  {
+   "t": 18.5,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.601
+  },
+  {
+   "t": 18.61,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.964
+  },
+  {
+   "t": 18.67,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.838
+  },
+  {
+   "t": 19.08,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.728
+  },
+  {
+   "t": 19.17,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.557
+  },
+  {
+   "t": 19.62,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.86
+  },
+  {
+   "t": 20.05,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.779
+  },
+  {
+   "t": 20.08,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.616
+  },
+  {
+   "t": 20.09,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 1.026
+  },
+  {
+   "t": 20.39,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.518
+  },
+  {
+   "t": 20.47,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.846
+  },
+  {
+   "t": 20.71,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.59
+  },
+  {
+   "t": 20.81,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.36
+  },
+  {
+   "t": 20.88,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.696
+  },
+  {
+   "t": 20.96,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.111
+  },
+  {
+   "t": 21.23,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.773
+  },
+  {
+   "t": 21.68,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.887
+  },
+  {
+   "t": 22.22,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.816
+  },
+  {
+   "t": 22.36,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.94
+  },
+  {
+   "t": 22.51,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.127
+  },
+  {
+   "t": 23.2,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.877
+  },
+  {
+   "t": 23.28,
+   "class": "car",
+   "dir": "in",
+   "along": 0.596
+  },
+  {
+   "t": 23.76,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.122
+  },
+  {
+   "t": 24.07,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.75
+  },
+  {
+   "t": 24.14,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.396
+  },
+  {
+   "t": 24.18,
+   "class": "car",
+   "dir": "in",
+   "along": 1.026
+  },
+  {
+   "t": 24.58,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.669
+  },
+  {
+   "t": 24.59,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.501
+  },
+  {
+   "t": 24.8,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.597
+  },
+  {
+   "t": 25.24,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.805
+  },
+  {
+   "t": 25.36,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.636
+  },
+  {
+   "t": 25.37,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.491
+  },
+  {
+   "t": 25.76,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.647
+  },
+  {
+   "t": 25.95,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 1.054
+  },
+  {
+   "t": 26.23,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.842
+  },
+  {
+   "t": 26.26,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.684
+  },
+  {
+   "t": 26.32,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.54
+  },
+  {
+   "t": 26.37,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.984
+  },
+  {
+   "t": 26.86,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.592
+  },
+  {
+   "t": 26.98,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.967
+  },
+  {
+   "t": 27.01,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.11
+  },
+  {
+   "t": 27.1,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.845
+  },
+  {
+   "t": 27.4,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.6
+  },
+  {
+   "t": 27.65,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 1.072
+  },
+  {
+   "t": 27.77,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.814
+  },
+  {
+   "t": 28.04,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.91
+  },
+  {
+   "t": 28.25,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.563
+  },
+  {
+   "t": 28.32,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.337
+  },
+  {
+   "t": 28.58,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.769
+  },
+  {
+   "t": 28.72,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.624
+  },
+  {
+   "t": 28.72,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.863
+  },
+  {
+   "t": 28.8,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.459
+  },
+  {
+   "t": 28.86,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.951
+  },
+  {
+   "t": 29.05,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.687
+  },
+  {
+   "t": 29.35,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.095
+  },
+  {
+   "t": 29.71,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.694
+  },
+  {
+   "t": 29.91,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.9
+  },
+  {
+   "t": 30.79,
+   "class": "motorcycle",
+   "dir": "in",
+   "along": 0.84
+  },
+  {
+   "t": 30.88,
+   "class": "car",
+   "dir": "in",
+   "along": 0.596
+  }
+ ],
+ "review": {
+  "proposals": 97,
+  "rejected": 0,
+  "relabelled": 0,
+  "added": 1
+ }
+}

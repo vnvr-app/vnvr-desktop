@@ -1,0 +1,1 @@
+type=IPC-HFW2431S-S-S2

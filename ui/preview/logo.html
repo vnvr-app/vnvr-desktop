@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>VNVR Brand Design Sheet · Cyber Sapphire</title>
+<link rel="icon" type="image/svg+xml" href="../design/logo/vnvr-icon.svg">
+<link rel="stylesheet" href="../src/styles/fonts.css">
+<link rel="stylesheet" href="../src/styles/tokens.css">
+<link rel="stylesheet" href="../src/styles/components.css">
+<style>
+  .pv-bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-5); background: var(--bg-100); border-bottom: 1px solid var(--line-100); }
+  .pv-bar h1 { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: var(--space-2); }
+  .pv-wrap { max-width: 1120px; margin: 0 auto; padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-6); }
+  .pv__h { margin: 0 0 var(--space-2); font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--ink-subtle); }
+  .bs-frame { width: 100%; border-radius: var(--radius-lg); border: 1px solid var(--line-100); overflow: hidden; background: #0f1115; }
+  .bs-frame img { width: 100%; height: auto; display: block; }
+  .asset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--space-4); }
+  .asset-card { background: var(--bg-100); border: 1px solid var(--line-100); border-radius: var(--radius-lg); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+  .asset-preview { height: 128px; border-radius: var(--radius-md); background: var(--bg-000); border: 1px solid var(--line-100); display: flex; align-items: center; justify-content: center; padding: var(--space-3); }
+</style>
+</head>
+<body>
+<div class="pv-bar">
+  <h1>
+    <img class="vn-topbar__mark" src="../design/logo/vnvr-icon.svg" alt="" width="22" height="22">
+    VNVR Brand Sheet · Cyber Sapphire
+  </h1>
+  <span style="flex:1"></span>
+  <button class="vn-btn vn-btn--primary" data-export-png="../design/logo/vnvr-icon.svg" data-w="1024" data-h="1024" data-name="vnvr-icon-1024.png">Xuất Master PNG 1024×1024</button>
+  <button class="vn-btn" data-export-png="../design/logo/vnvr-brand-sheet.svg" data-w="3200" data-h="2080" data-name="vnvr-brand-sheet-2x.png">Xuất Bản Thiết Kế PNG (2x)</button>
+  <div class="vn-seg" role="group" aria-label="Theme">
+    <button data-set-theme="" aria-pressed="true">System</button>
+    <button data-set-theme="dark" aria-pressed="false">Dark</button>
+    <button data-set-theme="light" aria-pressed="false">Light</button>
+  </div>
+</div>
+
+<main class="pv-wrap">
+  <section class="pv">
+    <h2 class="pv__h">01 · BẢN THIẾT KẾ TỔNG THỂ (vnvr-brand-sheet.svg)</h2>
+    <div class="bs-frame">
+      <img src="../design/logo/vnvr-brand-sheet.svg" alt="VNVR Cyber Sapphire Brand Design Sheet">
+    </div>
+  </section>
+
+  <section class="pv">
+    <h2 class="pv__h">02 · BỘ FILE SVG CHÍNH THỨC DÙNG CHUNG (ui/design/logo/)</h2>
+    <div class="asset-grid">
+      <div class="asset-card">
+        <div class="asset-preview">
+          <img src="../design/logo/vnvr-icon.svg" alt="VNVR Master Icon" style="width:96px;height:96px">
+        </div>
+        <div>
+          <b>vnvr-icon.svg</b>
+          <div style="font-size:13px;color:var(--ink-muted);margin-top:2px">1024×1024 full-bleed 4 góc vuông thẳng. Nguồn duy nhất cho TopBar, Favicon, Tauri CLI &amp; Social.</div>
+        </div>
+      </div>
+
+      <div class="asset-card">
+        <div class="asset-preview" style="background:#141518">
+          <img src="../design/logo/vnvr-lockup-dark.svg" alt="VNVR Dark Lockup" style="max-width:180px;height:auto">
+        </div>
+        <div>
+          <b>vnvr-lockup-dark.svg</b>
+          <div style="font-size:13px;color:var(--ink-muted);margin-top:2px">Cụm logo + chữ VNVR cho nền tối, trang chủ, README dark mode.</div>
+        </div>
+      </div>
+
+      <div class="asset-card">
+        <div class="asset-preview" style="background:#ffffff">
+          <img src="../design/logo/vnvr-lockup-light.svg" alt="VNVR Light Lockup" style="max-width:180px;height:auto">
+        </div>
+        <div>
+          <b>vnvr-lockup-light.svg</b>
+          <div style="font-size:13px;color:var(--ink-muted);margin-top:2px">Cụm logo + chữ VNVR cho nền sáng, tài liệu in ấn &amp; biên bản bàn giao thợ.</div>
+        </div>
+      </div>
+
+      <div class="asset-card">
+        <div class="asset-preview">
+          <img src="../design/logo/vnvr-mono.svg" alt="VNVR Monochrome" style="width:56px;height:56px;filter:invert(0.5)">
+        </div>
+        <div>
+          <b>vnvr-mono.svg</b>
+          <div style="font-size:13px;color:var(--ink-muted);margin-top:2px">Bản khắc 1 màu (<code>currentColor</code>) cho System Tray 16px &amp; vỏ thiết bị VNVR Box.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  document.querySelectorAll('[data-set-theme]').forEach((b) => b.addEventListener('click', () => {
+    const v = b.dataset.setTheme;
+    if (v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme;
+    document.querySelectorAll('[data-set-theme]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+
+  document.querySelectorAll('[data-export-png]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const res = await fetch(btn.dataset.exportPng);
+      const svgText = await res.text();
+      const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        const w = Number(btn.dataset.w), h = Number(btn.dataset.h);
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        const a = document.createElement('a');
+        a.download = btn.dataset.name;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+      };
+      img.src = url;
+    });
+  });
+</script>
+</body>
+</html>

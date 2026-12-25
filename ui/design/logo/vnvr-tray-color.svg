@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <!-- VNVR Tray Icon, colour: the small full-lens mark (light ring, dark glass, white V, red REC dot) on the brand tile, for Windows and Linux trays (no template tinting there), so it reads on light and dark taskbars. Rendered to src-tauri/icons/tray-color.png (32 px) and tray-color-64.png. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#6366F1"/><stop offset=".5" stop-color="#2563EB"/><stop offset="1" stop-color="#06B6D4"/></linearGradient>
+    <radialGradient id="d" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(9.8 9.3) rotate(48) scale(10.5)"><stop offset="0" stop-color="#1E3A8A"/><stop offset=".6" stop-color="#0F172A"/><stop offset="1" stop-color="#070B16"/></radialGradient>
+  </defs>
+  <rect width="24" height="24" rx="5.25" fill="url(#g)"/>
+  <circle cx="12" cy="12" r="9.4" fill="#E2E8F0"/>
+  <circle cx="12" cy="12" r="8.4" fill="url(#d)"/>
+  <g transform="translate(12 12.25) scale(0.9) translate(-12 -12)">
+    <path d="M12 14.05L14.75 7.15H17.3L13.4 17.25H10.6L6.7 7.15H9.25L12 14.05Z" fill="#FFFFFF"/>
+    <circle cx="12" cy="7.7" r="1.55" fill="#EF4444"/>
+  </g>
+</svg>

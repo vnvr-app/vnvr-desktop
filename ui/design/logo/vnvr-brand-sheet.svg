@@ -1,0 +1,244 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1040" fill="none">
+  <!-- VNVR OFFICIAL BRAND & LOGO DESIGN SHEET — CYBER SAPPHIRE · IP CAMERA EDITION (B3) -->
+  <defs>
+    <linearGradient id="bs-sapphire" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1"/>
+      <stop offset="50%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#06B6D4"/>
+    </linearGradient>
+    <radialGradient id="bs-top-light" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(232 168) rotate(45) scale(760)">
+      <stop offset="0%" stop-color="#A5B4FC" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#A5B4FC" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bs-deep-anchor" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(144 944) rotate(-35) scale(720)">
+      <stop offset="0%" stop-color="#1E1B4B" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#1E1B4B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bs-dome" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(420 396) rotate(48) scale(440)">
+      <stop offset="0%" stop-color="#1E3A8A"/>
+      <stop offset="58%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#070B16"/>
+    </radialGradient>
+    <linearGradient id="bs-rec" x1="476" y1="272" x2="548" y2="344" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF5E5E"/>
+      <stop offset="100%" stop-color="#DC2626"/>
+    </linearGradient>
+
+    <!-- Shared Master 1024x1024 Symbol (B3 IP Camera Housing + Dual-Side Dome Reflections) -->
+    <symbol id="vnvr-master" viewBox="0 0 1024 1024">
+      <rect width="1024" height="1024" fill="url(#bs-sapphire)"/>
+      <rect width="1024" height="1024" fill="url(#bs-deep-anchor)"/>
+      <rect width="1024" height="1024" fill="url(#bs-top-light)"/>
+      <g transform="translate(512 512) scale(1.17) translate(-512 -512)"><!-- lens enlarged 17% (2026-12-19) -->
+      <circle cx="512" cy="512" r="404" fill="#0B1226" fill-opacity="0.25"/>
+      <circle cx="512" cy="512" r="392" fill="#E2E8F0" fill-opacity="0.9"/>
+      <circle cx="512" cy="512" r="376" fill="url(#bs-dome)"/>
+      <circle cx="512" cy="512" r="350" stroke="#60A5FA" stroke-opacity="0.25" stroke-width="6"/>
+      <g stroke-linecap="round">
+      <path d="M226 640A320 320 0 0 1 214 430" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="14"/>
+      <path d="M806 430A320 320 0 0 1 790 650" stroke="#FFFFFF" stroke-opacity="0.15" stroke-width="12"/>
+      </g>
+      <g transform="translate(512 524) scale(0.66) translate(-512 -512)">
+      <path d="M512 588.7L624.2 292.6Q632 272 654 272H758Q780 272 772.2 292.6L593.8 763.4Q589.6 774.4 582.4 779.2L512 588.7Z" fill="#FFFFFF" fill-opacity="0.78"/>
+      <path d="M251.8 292.6Q244 272 266 272H370Q392 272 399.8 292.6L582.4 779.2Q575.6 784 564 784H460Q438 784 430.2 763.4L251.8 292.6Z" fill="#FFFFFF"/>
+      <circle cx="512" cy="308" r="76" fill="#FFFFFF"/>
+      <circle cx="512" cy="308" r="48" fill="url(#bs-rec)"/>
+      </g>
+      </g>
+    </symbol>
+
+    <symbol id="vnvr-wordmark" viewBox="0 0 128 36">
+      <g transform="translate(0,-14)">
+        <path d="M0 14H8.2L15 38.5L21.8 14H30L18.8 50H11.2L0 14Z" fill="currentColor"/>
+        <path d="M33 14H40.2L54.8 37.8V14H62V50H54.8L40.2 26.2V50H33V14Z" fill="currentColor"/>
+        <path d="M66 14H74.2L81 38.5L87.8 14H96L84.8 50H77.2L66 14Z" fill="currentColor"/>
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M99 14H114.5C121.8 14 126.5 18.4 126.5 25C126.5 30.2 123.3 34.1 118.2 35.4L127.5 50H119L110.6 36H106.2V50H99V14ZM106.2 20.4V29.6H114C117.4 29.6 119.3 27.9 119.3 25C119.3 22.1 117.4 20.4 114 20.4H106.2Z" fill="currentColor"/>
+      </g>
+    </symbol>
+
+    <clipPath id="clip-circle"><circle cx="56" cy="56" r="56"/></clipPath>
+    <clipPath id="clip-squircle"><rect width="112" height="112" rx="25"/></clipPath>
+    <clipPath id="clip-lock-dk"><rect width="64" height="64" rx="13"/></clipPath>
+    <clipPath id="clip-lock-lt"><rect width="64" height="64" rx="13"/></clipPath>
+    <clipPath id="clip-tb"><rect width="24" height="24" rx="4.5"/></clipPath>
+  </defs>
+
+  <rect width="1600" height="1040" fill="#0F1115"/>
+
+  <!-- Top Sheet Header -->
+  <g transform="translate(56, 44)">
+    <text x="0" y="18" fill="#60A5FA" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" letter-spacing="2">VNVR BRAND IDENTITY SPECIFICATION · v1.1</text>
+    <text x="0" y="54" fill="#F2F3F5" font-family="system-ui, -apple-system, sans-serif" font-size="30" font-weight="700">IP Camera Dome &amp; Aperture V · Cyber Sapphire</text>
+    <text x="1488" y="32" text-anchor="end" fill="#959AA4" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">MASTER: vnvr-icon.svg (1024×1024 FULL-BLEED)</text>
+    <text x="1488" y="54" text-anchor="end" fill="#959AA4" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">ONE APP FOR EVERY CAMERA · VNVR.APP</text>
+    <line x1="0" y1="76" x2="1488" y2="76" stroke="#252830" stroke-width="1.5"/>
+  </g>
+
+  <!-- PANEL 01: FULL-BLEED MASTER ICON -->
+  <g transform="translate(56, 148)">
+    <rect width="460" height="536" rx="16" fill="#17191E" stroke="#262932" stroke-width="1.5"/>
+    <text x="28" y="36" fill="#959AA4" font-family="ui-monospace, monospace" font-size="12" font-weight="600" letter-spacing="1.2">01 · MASTER FULL-BLEED (4 STRAIGHT CORNERS)</text>
+    <g transform="translate(50, 62)">
+      <use href="#vnvr-master" width="360" height="360"/>
+      <path d="M-10 0H0V-10M360 -10V0H370M-10 360H0V370M360 370V360H370" stroke="#60A5FA" stroke-width="1.5"/>
+    </g>
+    <text x="50" y="458" fill="#F2F3F5" font-family="system-ui, sans-serif" font-size="15" font-weight="700">Thân Camera IP 4 góc trắng + Vòm kính tối</text>
+    <text x="50" y="482" fill="#959AA4" font-family="system-ui, sans-serif" font-size="13">Mắt cảm biến IR góc trên, phản quang mặt vòm 2 bên tự nhiên,</text>
+    <text x="50" y="502" fill="#959AA4" font-family="system-ui, sans-serif" font-size="13">nền Sapphire trải thẳng 4 góc để Social/OS tự cắt không lỗi.</text>
+  </g>
+
+  <!-- PANEL 02: GEOMETRIC CONSTRUCTION & SAFE-ZONE GRID -->
+  <g transform="translate(540, 148)">
+    <rect width="460" height="536" rx="16" fill="#17191E" stroke="#262932" stroke-width="1.5"/>
+    <text x="28" y="36" fill="#959AA4" font-family="ui-monospace, monospace" font-size="12" font-weight="600" letter-spacing="1.2">02 · CONSTRUCTION &amp; DOME OPTICS (1024u)</text>
+
+    <g transform="translate(50, 62)">
+      <rect width="360" height="360" fill="#111318" stroke="#2D3240" stroke-width="1.5"/>
+      <line x1="180" y1="0" x2="180" y2="360" stroke="#3B82F6" stroke-opacity="0.25" stroke-width="1"/>
+      <line x1="0" y1="180" x2="360" y2="180" stroke="#3B82F6" stroke-opacity="0.25" stroke-width="1"/>
+      <!-- Social Circle Mask R=512u (180px) -->
+      <circle cx="180" cy="180" r="179" stroke="#60A5FA" stroke-opacity="0.65" stroke-width="1.5" stroke-dasharray="6 4"/>
+
+      <!-- Scaled Blueprint 360/1024 = 0.3515625 -->
+      <g transform="scale(0.3515625)">
+        <!-- White IP Camera Housing outline 656x656 rx=152 -->
+        <rect x="184" y="184" width="656" height="656" rx="152" fill="#FFFFFF" fill-opacity="0.07" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="3"/>
+        <!-- Corner IR Sensor -->
+        <circle cx="752" cy="272" r="18" stroke="#38BDF8" stroke-width="3" fill="#38BDF8" fill-opacity="0.3"/>
+        <!-- Dome Glass R=272 -->
+        <circle cx="512" cy="512" r="272" fill="#1E3A8A" fill-opacity="0.2" stroke="#60A5FA" stroke-width="3"/>
+        <!-- Dual-side concentric glint guides R=232 -->
+        <circle cx="512" cy="512" r="232" stroke="#38BDF8" stroke-opacity="0.3" stroke-width="2" stroke-dasharray="10 8"/>
+        <path d="M315.25 634.94A232 232 0 0 1 286.89 455.87M300.06 417.64A232 232 0 0 1 311.08 396M735.01 448.05A232 232 0 0 1 723.94 606.36M704.34 641.73A232 232 0 0 1 687.09 664.21" stroke="#38BDF8" stroke-width="10" stroke-linecap="round"/>
+        <!-- Inner 3D Fold V + Ringed REC -->
+        <g transform="translate(512 518) scale(0.56) translate(-512 -512)">
+          <path d="M512 588.7L624.2 292.6Q632 272 654 272H758Q780 272 772.2 292.6L593.8 763.4Q589.6 774.4 582.4 779.2L512 588.7Z" fill="#60A5FA" fill-opacity="0.25" stroke="#60A5FA" stroke-width="4"/>
+          <path d="M251.8 292.6Q244 272 266 272H370Q392 272 399.8 292.6L582.4 779.2Q575.6 784 564 784H460Q438 784 430.2 763.4L251.8 292.6Z" fill="#93C5FD" fill-opacity="0.45" stroke="#FFFFFF" stroke-width="4"/>
+          <circle cx="512" cy="308" r="76" stroke="#FFFFFF" stroke-width="4" fill="#FFFFFF" fill-opacity="0.2"/>
+          <circle cx="512" cy="308" r="48" fill="#EF4444" fill-opacity="0.8"/>
+        </g>
+      </g>
+
+      <text x="12" y="22" fill="#60A5FA" font-family="ui-monospace, monospace" font-size="11">R=512 Social Circle</text>
+      <text x="206" y="346" fill="#38BDF8" font-family="ui-monospace, monospace" font-size="11">R=232 Side Dome Glints</text>
+    </g>
+
+    <text x="50" y="458" fill="#F2F3F5" font-family="system-ui, sans-serif" font-size="15" font-weight="700">Vỏ 656×656 (rx=152) · Vòm kính R=272px</text>
+    <text x="50" y="482" fill="#959AA4" font-family="system-ui, sans-serif" font-size="13">4 góc vỏ trắng cách mép cắt tròn Social 111px an toàn.</text>
+    <text x="50" y="502" fill="#959AA4" font-family="system-ui, sans-serif" font-size="13">Phản quang R=232/202 phân bổ 2 sườn trái-phải bất đối xứng.</text>
+  </g>
+
+  <!-- PANEL 03: LOCKUPS & SYSTEM AUTO-CROPS -->
+  <g transform="translate(1024, 148)">
+    <rect width="520" height="536" rx="16" fill="#17191E" stroke="#262932" stroke-width="1.5"/>
+    <text x="28" y="36" fill="#959AA4" font-family="ui-monospace, monospace" font-size="12" font-weight="600" letter-spacing="1.2">03 · WORDMARK LOCKUPS &amp; SYSTEM AUTO-CROPS</text>
+
+    <g transform="translate(28, 58)">
+      <rect width="464" height="116" rx="12" fill="#141518" stroke="#2D2F35"/>
+      <g transform="translate(28, 26)">
+        <g clip-path="url(#clip-lock-dk)"><use href="#vnvr-master" width="64" height="64"/></g>
+        <g transform="translate(82, 14)" color="#F2F3F5"><use href="#vnvr-wordmark" width="128" height="36"/></g>
+      </g>
+      <text x="440" y="63" text-anchor="end" fill="#959AA4" font-family="ui-monospace, monospace" font-size="11">DARK LOCKUP</text>
+    </g>
+
+    <g transform="translate(28, 188)">
+      <rect width="464" height="116" rx="12" fill="#FFFFFF" stroke="#E2E4E9"/>
+      <g transform="translate(28, 26)">
+        <g clip-path="url(#clip-lock-lt)"><use href="#vnvr-master" width="64" height="64"/></g>
+        <g transform="translate(82, 14)" color="#14161A"><use href="#vnvr-wordmark" width="128" height="36"/></g>
+      </g>
+      <text x="440" y="63" text-anchor="end" fill="#626875" font-family="ui-monospace, monospace" font-size="11">LIGHT LOCKUP</text>
+    </g>
+
+    <g transform="translate(28, 332)">
+      <g transform="translate(12, 0)">
+        <g clip-path="url(#clip-circle)"><use href="#vnvr-master" width="112" height="112"/></g>
+        <text x="56" y="138" text-anchor="middle" fill="#F2F3F5" font-family="ui-monospace, monospace" font-size="11">Social Circle</text>
+        <text x="56" y="156" text-anchor="middle" fill="#959AA4" font-family="ui-monospace, monospace" font-size="11">GitHub / FB / X</text>
+      </g>
+
+      <g transform="translate(174, 0)">
+        <g clip-path="url(#clip-squircle)"><use href="#vnvr-master" width="112" height="112"/></g>
+        <text x="56" y="138" text-anchor="middle" fill="#F2F3F5" font-family="ui-monospace, monospace" font-size="11">OS Squircle</text>
+        <text x="56" y="156" text-anchor="middle" fill="#959AA4" font-family="ui-monospace, monospace" font-size="11">macOS / Windows / iOS</text>
+      </g>
+
+      <g transform="translate(336, 0)">
+        <rect width="112" height="112" rx="25" fill="#111317" stroke="#2D2F35" stroke-width="1.5"/>
+        <g transform="translate(26, 26) scale(2.5)" color="#F2F3F5">
+          <path fill-rule="evenodd" clip-rule="evenodd" d="M6.5 2H17.5C19.99 2 22 4.01 22 6.5V17.5C22 19.99 19.99 22 17.5 22H6.5C4.01 22 2 19.99 2 17.5V6.5C2 4.01 4.01 2 6.5 2ZM18.4 6.4C18.84 6.4 19.2 6.04 19.2 5.6C19.2 5.16 18.84 4.8 18.4 4.8C17.96 4.8 17.6 5.16 17.6 5.6C17.6 6.04 17.96 6.4 18.4 6.4ZM12 19.6C16.2 19.6 19.6 16.2 19.6 12C19.6 7.8 16.2 4.4 12 4.4C7.8 4.4 4.4 7.8 4.4 12C4.4 16.2 7.8 19.6 12 19.6Z" fill="currentColor"/>
+          <path d="M12 13.3L14.2 7.75H16.35L13.15 16.2H10.85L7.65 7.75H9.8L12 13.3Z" fill="currentColor"/>
+          <circle cx="12" cy="8.2" r="1.3" fill="currentColor"/>
+        </g>
+        <text x="56" y="138" text-anchor="middle" fill="#F2F3F5" font-family="ui-monospace, monospace" font-size="11">Mono Stencil</text>
+        <text x="56" y="156" text-anchor="middle" fill="#959AA4" font-family="ui-monospace, monospace" font-size="11">Tray 16px / VNVR Box</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- PANEL 04: CYBER SAPPHIRE PALETTE & LIVE TOPBAR -->
+  <g transform="translate(56, 712)">
+    <rect width="1488" height="276" rx="16" fill="#17191E" stroke="#262932" stroke-width="1.5"/>
+    <text x="28" y="36" fill="#959AA4" font-family="ui-monospace, monospace" font-size="12" font-weight="600" letter-spacing="1.2">04 · CYBER SAPPHIRE COLOUR SYSTEM &amp; DESKTOP TOPBAR INTEGRATION</text>
+
+    <g transform="translate(28, 58)">
+      <g transform="translate(0, 0)">
+        <rect width="164" height="84" rx="10" fill="#6366F1"/>
+        <text x="14" y="54" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="700">Electric Indigo</text>
+        <text x="14" y="72" fill="#E0E7FF" font-family="ui-monospace, monospace" font-size="12">#6366F1 · Outer 0%</text>
+      </g>
+      <g transform="translate(180, 0)">
+        <rect width="164" height="84" rx="10" fill="#2563EB"/>
+        <text x="14" y="54" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="700">Royal Sapphire</text>
+        <text x="14" y="72" fill="#DBEAFE" font-family="ui-monospace, monospace" font-size="12">#2563EB · Outer 50%</text>
+      </g>
+      <g transform="translate(360, 0)">
+        <rect width="164" height="84" rx="10" fill="#06B6D4"/>
+        <text x="14" y="54" fill="#082F49" font-family="system-ui, sans-serif" font-size="13" font-weight="700">Optical Cyan</text>
+        <text x="14" y="72" fill="#083344" font-family="ui-monospace, monospace" font-size="12">#06B6D4 · Outer 100%</text>
+      </g>
+      <g transform="translate(540, 0)">
+        <rect width="164" height="84" rx="10" fill="#0F172A" stroke="#2D3748"/>
+        <text x="14" y="54" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="700">Night Dome Glass</text>
+        <text x="14" y="72" fill="#93C5FD" font-family="ui-monospace, monospace" font-size="12">#1E3A8A → #070B16</text>
+      </g>
+      <g transform="translate(720, 0)">
+        <rect width="164" height="84" rx="10" fill="#DC2626"/>
+        <circle cx="140" cy="24" r="10" fill="#FFFFFF"/>
+        <circle cx="140" cy="24" r="6" fill="#EF4444"/>
+        <text x="14" y="54" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="700">REC Tally Core</text>
+        <text x="14" y="72" fill="#FEE2E2" font-family="ui-monospace, monospace" font-size="12">#FF5E5E → #DC2626</text>
+      </g>
+
+      <g transform="translate(904, 0)">
+        <rect width="528" height="84" rx="10" fill="#121418" stroke="#262932"/>
+        <text x="20" y="30" fill="#959AA4" font-family="ui-monospace, monospace" font-size="11">TYPOGRAPHY &amp; NAMING RULE</text>
+        <text x="20" y="54" fill="#F2F3F5" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Be Vietnam Pro 700 · All-Caps "VNVR"</text>
+        <text x="20" y="72" fill="#959AA4" font-family="ui-monospace, monospace" font-size="12">Data &amp; Telemetry: JetBrains Mono 500 · Iconography: Lucide 1.75px</text>
+      </g>
+    </g>
+
+    <g transform="translate(28, 166)">
+      <rect width="1432" height="56" rx="10" fill="#1B1C20" stroke="#2D2F35"/>
+      <g transform="translate(18, 16)">
+        <g clip-path="url(#clip-tb)"><use href="#vnvr-master" width="24" height="24"/></g>
+        <g transform="translate(34, 4)" color="#F2F3F5"><use href="#vnvr-wordmark" width="58" height="16"/></g>
+        <rect x="108" y="2" width="1" height="20" fill="#2D2F35"/>
+        <text x="124" y="17" fill="#F2F3F5" font-family="system-ui, sans-serif" font-size="14" font-weight="600">Kho Q7</text>
+        <text x="180" y="17" fill="#B4B8C0" font-family="system-ui, sans-serif" font-size="14">· 16 cameras</text>
+      </g>
+      <g transform="translate(1050, 12)">
+        <rect x="0" y="0" width="92" height="32" rx="16" fill="#25272C"/>
+        <text x="46" y="21" text-anchor="middle" fill="#F2F3F5" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Live wall</text>
+        <text x="136" y="21" text-anchor="middle" fill="#B4B8C0" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Playback</text>
+        <rect x="190" y="4" width="54" height="24" rx="12" fill="#192848"/>
+        <text x="217" y="20" text-anchor="middle" fill="#60A5FA" font-family="system-ui, sans-serif" font-size="12" font-weight="600">Hub</text>
+        <rect x="258" y="0" width="106" height="32" rx="16" fill="#2563EB"/>
+        <text x="311" y="21" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Add device</text>
+      </g>
+    </g>
+
+    <text x="28" y="252" fill="#626875" font-family="ui-monospace, monospace" font-size="11">FILES: ui/design/logo/vnvr-icon.svg · vnvr-lockup-dark.svg · vnvr-lockup-light.svg · vnvr-mono.svg · vnvr-brand-sheet.svg</text>
+  </g>
+</svg>

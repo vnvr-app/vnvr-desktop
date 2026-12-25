@@ -1,0 +1,32 @@
+name: Device compatibility
+description: A device that works or does not work. Thiết bị chạy được hoặc không chạy được.
+labels: [device-compat]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Brand and model / Hãng và model
+      placeholder: "Dahua DHI-NVR4216-4KS2"
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version / Phiên bản firmware
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: Tried / Tính năng đã thử
+      options:
+        - label: Found by LAN scan / Quét thấy trong LAN
+        - label: Live view main and sub / Xem live MAIN/SUB
+        - label: PTZ
+        - label: Playback and download / Xem lại, tải clip
+        - label: Events / Sự kiện
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes / Ghi chú
+      description: No passwords, serial numbers or public IP addresses. Không dán mật khẩu, số serial hay IP công khai.

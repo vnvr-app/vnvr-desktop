@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<VideoInputChannelList version="2.0" xmlns="http://www.isapi.org/ver20/XMLSchema">
+<VideoInputChannel version="2.0">
+<id>1</id>
+<inputPort>1</inputPort>
+<videoInputEnabled>true</videoInputEnabled>
+<name>Camera 01</name>
+<videoFormat>PAL</videoFormat>
+</VideoInputChannel>
+</VideoInputChannelList>

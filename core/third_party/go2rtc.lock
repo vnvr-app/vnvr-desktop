@@ -1,0 +1,13 @@
+# go2rtc sidecar pin. Upgrade in its own PR with release notes.
+# The fetch script downloads these exact files and checks SHA-256 before packaging;
+# never ship an unverified binary. Digests are GitHub's asset digests for the release.
+version = "v1.11.0"
+base_url = "https://github.com/AlexxIT/go2rtc/releases/download/v1.11.0/"
+
+[targets]
+windows_amd64 = { file = "go2rtc_win64.zip",             sha256 = "581e7d4974df534c6412bde40b60feca5ac26f38a0491b5be879e8b680626668" }
+windows_arm64 = { file = "go2rtc_win_arm64.zip",         sha256 = "99a4565001e43a0630d2fe57e97051618a6887340a794bc76a4335b3eb1999df" }
+darwin_arm64  = { file = "go2rtc_darwin_arm64.tar.gz",   sha256 = "9f05e7997efe15305b4287894925d0c422a3b98b685f741be711f265d509dbaf" }
+darwin_amd64  = { file = "go2rtc_darwin_amd64.tar.gz",   sha256 = "b9103d0c3e1f95c08a6284dc37814acc7145460665f1876f6cf898f2b6ec9e89" }
+linux_amd64   = { file = "go2rtc_linux_amd64",           sha256 = "1929e3f41bbb9dae76e0180a25271f019c66e291aef316e225fd044fbb51686c" }
+linux_arm64   = { file = "go2rtc_linux_arm64",           sha256 = "876cb62cd9140e8bb21db02b4539d44aed5b565bc24996cb94f8b9e87ea035f0" }

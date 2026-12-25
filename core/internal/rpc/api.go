@@ -1,0 +1,325 @@
+// Package rpc is the local JSON-RPC 2.0 API between vnvr-core and its clients
+// (the desktop UI today, remote clients over DataChannel from v0.3).
+// The wire contract is documented in docs/reference/local-rpc.md; keep them in sync.
+package rpc
+
+import (
+	"time"
+
+	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/stream"
+)
+
+const ProtocolVersion = 1
+
+// Method names.
+const (
+	MethodHello          = "hello"
+	MethodDevicesList    = "devices.list"
+	MethodDevicesAdd     = "devices.add"
+	MethodDevicesRemove  = "devices.remove"
+	MethodDevicesRefresh = "devices.refresh"
+	// MethodDevicesExportQR draws a recorder's login as the code a phone app
+	// scans to add it. This computer only.
+	MethodDevicesExportQR = "devices.exportQr"
+	// MethodDevicesOrderSet saves how the user arranged a recorder's or group's cameras.
+	MethodDevicesOrderSet = "devices.order.set"
+	MethodDiscoveryScan   = "discovery.scan"
+	MethodLiveOpen        = "live.open"
+	MethodLiveClose       = "live.close"
+	MethodSnapshotGet     = "snapshot.get"
+	MethodSettingsGet     = "settings.get"
+	MethodSettingsSet     = "settings.set"
+	MethodPTZMove         = "ptz.move"
+	MethodPTZStop         = "ptz.stop"
+	MethodPTZPresetGoto   = "ptz.preset.goto"
+	MethodTalkOpen        = "talk.open"
+	MethodTalkData        = "talk.data"
+	MethodTalkClose       = "talk.close"
+	MethodRecordingsFind  = "recordings.search"
+	MethodPlaybackOpen    = "playback.open"
+	MethodClipStart       = "clip.start"
+	MethodClipStop        = "clip.stop"
+	MethodImageSave       = "image.save"
+	MethodEventsList      = "events.list"
+	MethodEventsSnapshot  = "events.snapshot"
+	// The camera report and debug mode. This computer only.
+	MethodDiagReport   = "diag.report"
+	MethodDiagDebugGet = "diag.debug.get"
+	MethodDiagDebugSet = "diag.debug.set"
+
+	// Notifications sent by vnvr-core (no id).
+	NotifyDevicesChanged = "devices.changed"
+	NotifyStreamState    = "stream.state"
+	NotifyEventsNew      = "events.new"
+)
+
+// Error codes (JSON-RPC reserves -32768..-32000; ours are positive).
+const (
+	CodeUnauthorized = 1001 // bad or missing local token
+	CodeForbidden    = 1002 // ACL denies this call
+	CodeNotFound     = 1003
+	CodeDeviceAuth   = 1101 // wrong device username or password
+	CodeDeviceLocked = 1102
+	CodeUnreachable  = 1103
+	CodeUnsupported  = 1104
+	CodeInvalid      = 1200 // bad parameters
+)
+
+type HelloParams struct {
+	Proto  int    `json:"proto"`
+	Client string `json:"client"` // e.g. "vnvr-desktop/0.1.0"
+	Token  string `json:"token"`  // local token from the token file
+}
+type HelloResult struct {
+	Proto       int    `json:"proto"`
+	CoreVersion string `json:"coreVersion"`
+	Role        string `json:"role"` // "standalone" | "hub" | "client"
+}
+
+type DevicesListResult struct {
+	Devices []model.Device `json:"devices"`
+	// Groups are this computer's camera groups. A paired client gets only
+	// those with a camera it may see (missing from an older Hub's list).
+	Groups []model.Group `json:"groups,omitempty"`
+	// Order is how the user arranged the cameras of a recorder (by device id)
+	// or group (by "g:" + group id): "<device id>:<channel>" keys. Cameras it
+	// does not name follow, as listed. Optional: older cores do not send it.
+	Order map[string][]string `json:"order,omitempty"`
+}
+
+// DevicesOrderSetParams saves the order of one recorder's or group's cameras
+// (devices.order.set); no keys: back to the order they were added in.
+type DevicesOrderSetParams struct {
+	UnitID string   `json:"unitId"`
+	Keys   []string `json:"keys"`
+}
+
+type DevicesAddParams struct {
+	Host     string       `json:"host"`
+	Port     int          `json:"port,omitempty"`
+	Vendor   model.Vendor `json:"vendor,omitempty"` // empty: try each driver
+	Username string       `json:"username"`
+	Password string       `json:"password"` // stored in the vault, never returned
+	Name     string       `json:"name,omitempty"`
+	RTSPURL  string       `json:"rtspUrl,omitempty"` // for vendor "rtsp"
+	// Link "dahua-p2p" adds the device through Dahua's P2P service by
+	// Serial; Host and Port are then not used.
+	Link   model.Link `json:"link,omitempty"`
+	Serial string     `json:"serial,omitempty"`
+	// GroupID puts the new camera straight into a camera group.
+	GroupID string `json:"groupId,omitempty"`
+	// Source says how the form was filled, for the camera report: "scan",
+	// "manual", "qr" or "bulk". Optional.
+	Source string `json:"source,omitempty"`
+}
+
+// DiagReportParams asks for a camera report (diag.report): of the device
+// DeviceID, of a report made earlier (ReportID, to add notes without asking
+// the device again), or else of the last devices.add that failed.
+type DiagReportParams struct {
+	DeviceID   string `json:"deviceId,omitempty"`
+	ReportID   string `json:"reportId,omitempty"`
+	LabelModel string `json:"labelModel,omitempty"` // as printed on the device
+	Symptom    string `json:"symptom,omitempty"`
+	AppVersion string `json:"appVersion,omitempty"`
+}
+
+// DiagReportResult is the report as it is to be copied: English plain text.
+type DiagReportResult struct {
+	ReportID string `json:"reportId"`
+	Text     string `json:"text"`
+}
+
+// DiagDebugResult is debug mode: on until Until (RFC 3339), then off by itself.
+type DiagDebugResult struct {
+	On    bool   `json:"on"`
+	Until string `json:"until,omitempty"`
+}
+
+type DiagDebugSetParams struct {
+	On bool `json:"on"`
+}
+type DeviceResult struct {
+	Device model.Device `json:"device"`
+}
+type DeviceIDParams struct {
+	DeviceID string `json:"deviceId"`
+}
+
+type DiscoveryScanParams struct {
+	TimeoutMs int `json:"timeoutMs,omitempty"` // default 3000, max 10000
+}
+type DiscoveryScanResult struct {
+	Found []model.Found `json:"found"`
+}
+
+type LiveOpenParams struct {
+	DeviceID string           `json:"deviceId"`
+	Channel  int              `json:"channel"`
+	Stream   model.StreamKind `json:"stream"`
+	// Check asks the core to log in to the device first, so a refused login
+	// is answered as CodeDeviceAuth or CodeDeviceLocked instead of a stream
+	// that never starts. The UI sets it when it reopens after a failure.
+	Check bool `json:"check,omitempty"`
+	// Again says why the UI opens this video a second time (English, for the
+	// log only). Empty on a first open.
+	Again string `json:"again,omitempty"`
+}
+type LiveOpenResult struct {
+	stream.Ticket
+	Codec string `json:"codec"` // "h264" | "h265" | ""
+	// Quality is "standard" when a remote Hub sent the sub stream in place
+	// of the main one: the video goes through its relay and the Hub is over
+	// a relay limit of its plan (docs/reference/relay-licence.md). Empty otherwise.
+	Quality string `json:"quality,omitempty"`
+}
+
+// RecordingsSearchParams asks for recordings that overlap [From, To).
+type RecordingsSearchParams struct {
+	DeviceID string    `json:"deviceId"`
+	Channel  int       `json:"channel"`
+	From     time.Time `json:"from"`
+	To       time.Time `json:"to"`
+}
+type RecordingsSearchResult struct {
+	Recordings []model.Recording `json:"recordings"`
+}
+
+// PlaybackOpenParams plays recordings from Start. The track is closed with
+// live.close; seeking is a new playback.open.
+type PlaybackOpenParams struct {
+	DeviceID string           `json:"deviceId"`
+	Channel  int              `json:"channel"`
+	Start    time.Time        `json:"start"`
+	Stream   model.StreamKind `json:"stream"`
+	// Speed is 1, 2, 4 or 8 (0 means 1).
+	Speed int `json:"speed,omitempty"`
+}
+
+// ClipStartParams records what a track is playing into an MP4 file.
+type ClipStartParams struct {
+	TrackID string `json:"trackId"`
+}
+type ClipStartResult struct {
+	ClipID string `json:"clipId"`
+	Path   string `json:"path"`
+}
+type ClipStopParams struct {
+	ClipID string `json:"clipId"`
+}
+type ClipStopResult struct {
+	Path   string `json:"path"`
+	Bytes  int64  `json:"bytes"`
+	SHA256 string `json:"sha256"` // also recorded in the audit log
+}
+
+// ImageSaveParams saves a picture taken in the UI (JPEG or PNG, base64).
+type ImageSaveParams struct {
+	DeviceID string `json:"deviceId"`
+	Channel  int    `json:"channel"`
+	Data     []byte `json:"data"`
+}
+type ImageSaveResult struct {
+	Path   string `json:"path"`
+	SHA256 string `json:"sha256"`
+}
+
+type LiveCloseParams struct {
+	TrackID string `json:"trackId"`
+}
+
+type SnapshotParams struct {
+	DeviceID string `json:"deviceId"`
+	Channel  int    `json:"channel"`
+}
+type SnapshotResult struct {
+	Mime string `json:"mime"`
+	Data []byte `json:"data"` // base64 in JSON
+}
+
+type SettingsGetParams struct {
+	Key string `json:"key"`
+}
+type SettingsSetParams struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+type SettingResult struct {
+	Value string `json:"value"`
+}
+
+// PTZParams moves a camera. Pan, tilt and zoom are speeds in -1..1 (0 = no motion
+// on that axis). The core stops the camera itself if no new move or stop arrives
+// within 500 ms (dead-man), so a lost connection never leaves it turning.
+type PTZParams struct {
+	DeviceID string  `json:"deviceId"`
+	Channel  int     `json:"channel"`
+	Pan      float64 `json:"pan"`
+	Tilt     float64 `json:"tilt"`
+	Zoom     float64 `json:"zoom"`
+}
+type PTZChannelParams struct {
+	DeviceID string `json:"deviceId"`
+	Channel  int    `json:"channel"`
+}
+type PTZPresetParams struct {
+	DeviceID string `json:"deviceId"`
+	Channel  int    `json:"channel"`
+	Preset   int    `json:"preset"` // 1-based
+}
+
+// TalkOpenResult: send 16-bit little-endian mono PCM at SampleRate with
+// talk.data, one call at a time (calls run concurrently and would reorder).
+type TalkOpenResult struct {
+	TalkID     string `json:"talkId"`
+	SampleRate int    `json:"sampleRate"`
+	Path       string `json:"path,omitempty"` // how the sound reaches the device, for logs
+}
+type TalkDataParams struct {
+	TalkID string `json:"talkId"`
+	Data   []byte `json:"data"` // base64 in JSON
+}
+type TalkCloseParams struct {
+	TalkID string `json:"talkId"`
+}
+
+type StreamStateNotice struct {
+	TrackID string `json:"trackId"`
+	State   string `json:"state"` // "playing" | "reconnecting" | "offline" | "closed"
+	Reason  string `json:"reason,omitempty"`
+}
+
+// EventsListParams asks for events that started in [From, To), newest first.
+type EventsListParams struct {
+	DeviceID string          `json:"deviceId,omitempty"`
+	Channel  int             `json:"channel,omitempty"` // needs DeviceID
+	Kind     model.EventKind `json:"kind,omitempty"`
+	Source   string          `json:"source,omitempty"` // "ai" or "device"; empty: both
+	From     time.Time       `json:"from"`
+	To       time.Time       `json:"to"`
+	Limit    int             `json:"limit,omitempty"` // default 200, max 1000
+}
+type EventsListResult struct {
+	Events []model.Event `json:"events"`
+}
+
+// EventsSnapshotParams asks for the picture stored for an event.
+type EventsSnapshotParams struct {
+	ID int64 `json:"id"`
+}
+
+// EventNotice is sent as events.new when an event starts and again, with the
+// same id, when it ends.
+type EventNotice struct {
+	Event model.Event `json:"event"`
+}
+
+// DeviceExportQR is a device's export code as SVG path data, one unit per
+// module.
+type DeviceExportQR struct {
+	QR     string `json:"qr"`
+	QRSize int    `json:"qrSize"`
+	Serial string `json:"serial"`
+	Name   string `json:"name"`
+}

@@ -1,0 +1,8 @@
+table.ChannelTitle[0].Name=Front Gate
+table.ChannelTitle[1].Name=Parking
+table.ChannelTitle[2].Name=Kho = Warehouse
+table.ChannelTitle[3].Name=Lobby
+table.ChannelTitle[4].Name=
+table.ChannelTitle[5].Name=
+table.ChannelTitle[6].Name=
+table.ChannelTitle[7].Name=

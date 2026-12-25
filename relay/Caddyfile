@@ -1,0 +1,23 @@
+{
+	email {$ACME_EMAIL}
+}
+
+# Signaling (WSS)
+{$RELAY_DOMAIN} {
+	reverse_proxy relay:8080
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	log {
+		output discard
+	}
+}
+
+# Chỉ để Caddy xin chứng chỉ cho TURN (coturn đọc cert này cho turns:)
+{$TURN_DOMAIN} {
+	respond 404
+	log {
+		output discard
+	}
+}

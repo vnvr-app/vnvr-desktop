@@ -1,0 +1,32 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "externalBin": [
+      "binaries/vnvr-core",
+      "binaries/vnvr-ai",
+      "binaries/go2rtc",
+      "binaries/ffmpeg"
+    ],
+    "resources": [
+      "ai/*",
+      "licenses/*"
+    ],
+    "publisher": "VNVR contributors",
+    "shortDescription": "Multi-vendor camera and NVR viewer",
+    "windows": {
+      "digestAlgorithm": "sha256",
+      "nsis": {
+        "installMode": "perMachine",
+        "installerHooks": "windows/hooks.nsh"
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-",
+      "entitlements": "entitlements.plist",
+      "frameworks": [
+        "ai-runtime/libonnxruntime.dylib"
+      ]
+    }
+  }
+}

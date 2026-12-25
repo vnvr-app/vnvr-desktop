@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none">
+  <!--
+    VNVR Small-Size Icon (vnvr-icon-small.svg), for 16–48 px: top bar, favicon, small app icons, Windows taskbar.
+    The master full-lens mark from vnvr-icon.svg, simplified so it stays readable when small:
+    - rounded corners built in (rx 224), so the host needs no CSS clipping;
+    - the lens keeps the master's proportion (chamfer ring r 392 of 512), so the gradient frames it, with a thicker ring (r 392 to 356);
+    - glints and the thin inner ring are dropped; the V is drawn about 15% larger than in the master.
+    Use vnvr-icon.svg for 64 px and larger.
+  -->
+  <defs>
+    <linearGradient id="vnvr-s-bg" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1"/>
+      <stop offset="50%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#06B6D4"/>
+    </linearGradient>
+    <radialGradient id="vnvr-s-dome" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(420 396) rotate(48) scale(440)">
+      <stop offset="0%" stop-color="#1E3A8A"/>
+      <stop offset="58%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#070B16"/>
+    </radialGradient>
+    <linearGradient id="vnvr-s-rec" x1="476" y1="272" x2="548" y2="344" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF5E5E"/>
+      <stop offset="100%" stop-color="#DC2626"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="224" fill="url(#vnvr-s-bg)"/>
+  <circle cx="512" cy="512" r="392" fill="#E2E8F0"/>
+  <circle cx="512" cy="512" r="356" fill="url(#vnvr-s-dome)"/>
+  <g transform="translate(512 526) scale(0.76) translate(-512 -512)">
+    <path d="M512 588.7L624.2 292.6Q632 272 654 272H758Q780 272 772.2 292.6L593.8 763.4Q589.6 774.4 582.4 779.2L512 588.7Z" fill="#FFFFFF" fill-opacity="0.8"/>
+    <path d="M251.8 292.6Q244 272 266 272H370Q392 272 399.8 292.6L582.4 779.2Q575.6 784 564 784H460Q438 784 430.2 763.4L251.8 292.6Z" fill="#FFFFFF"/>
+    <circle cx="512" cy="308" r="76" fill="#FFFFFF"/>
+    <circle cx="512" cy="308" r="50" fill="url(#vnvr-s-rec)"/>
+  </g>
+</svg>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- vnvr-ai loads ONNX Runtime (Contents/Frameworks/libonnxruntime.dylib) at
+	     run time with dlopen. Under the hardened runtime a library must otherwise
+	     carry the app's Team ID, which an ad-hoc test build has none of
+	     (docs/release.md). -->
+	<key>com.apple.security.cs.disable-library-validation</key>
+	<true/>
+	<!-- Talk to a camera: the microphone under the hardened runtime. -->
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
+</dict>
+</plist>

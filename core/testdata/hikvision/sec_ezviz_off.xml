@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EZVIZ version="2.0" xmlns="http://www.hikvision.com/ver20/XMLSchema">
+<enabled>false</enabled>
+<registerStatus>false</registerStatus>
+<redirect>true</redirect>
+<serverAddress><addressingFormatType>hostname</addressingFormatType><hostName>cloud.example.invalid</hostName></serverAddress>
+<verificationCode>REDACTED</verificationCode>
+<offlineStatus>none</offlineStatus>
+</EZVIZ>

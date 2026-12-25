@@ -1,0 +1,5 @@
+/* Interface: Be Vietnam Pro (full Vietnamese support). Data: JetBrains Mono.
+   Both are SIL Open Font License 1.1. During early development they load from
+   Google Fonts; before v0.1 ships, the font files are bundled in the app and
+   this import is replaced by local @font-face rules, so the app works offline. */
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');

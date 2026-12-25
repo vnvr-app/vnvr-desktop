@@ -1,6 +1,10 @@
-# VNVR Desktop – Releases
+**English** · [Tiếng Việt](README.vi.md)
 
-Installers and update packages of **VNVR Desktop** (Windows and macOS). Download the latest version from [Releases](https://github.com/vnvr-app/vnvr-release/releases/latest).
+# VNVR Desktop
+
+**One app for every camera.** View, control and play back cameras and recorders (NVRs) on Windows and macOS: Hikvision, Dahua and KBVision natively; Imou, EZVIZ, XMeye and other brands on the local network through their Hikvision- or Dahua-compatible interface, ONVIF or RTSP, depending on what the device offers.
+
+Download: [latest release](https://github.com/vnvr-app/vnvr-desktop/releases/latest) · Website: [vnvr.app](https://vnvr.app)
 
 ## Screenshots
 
@@ -16,19 +20,52 @@ Installers and update packages of **VNVR Desktop** (Windows and macOS). Download
 
 <p><img src="docs/images/phone-live.webp" width="260" alt="Live view on a phone"></p>
 
-## Downloads
+## What it does
 
-| File | For |
+- Live wall with groups, zoom and two-way talk; playback of recorder footage and recording on this computer.
+- Adds cameras by LAN scan, address, serial number (Dahua/KBVision P2P) or QR code.
+- AI on your own computer: object, number plate and face events. Off until you turn it on.
+- Installer tools: customers, projects, floor plans, calculators, quotes, handover.
+- **Hub**: your phone or another computer watches your cameras through this computer.
+
+| Role | What it does |
 |---|---|
-| `VNVR_<version>_x64-setup.exe` | Windows 10/11, 64-bit |
-| `VNVR_<version>_aarch64.dmg` | macOS, Apple Silicon |
-| `VNVR_<version>_x64.dmg` | macOS, Intel |
-| `SHA256SUMS-*.txt` | SHA-256 checksums of the installers |
+| Standalone (default) | Cameras on this computer and its network |
+| Hub | Remote viewing through a Relay |
+| Connect to a Hub | View the cameras of another VNVR Hub |
 
-The `.app.tar.gz`, `.sig` and `latest.json` files are used by the app's built-in updater: it installs a package only when its signature matches the public key built into VNVR.
+Video is encrypted between the Hub and your device. A Relay only helps them find each other or passes on encrypted packets.
 
-This repository holds release files only. Website: [vnvr.app](https://vnvr.app).
+## VNVR Cloud and your own Relay
 
-## Tiếng Việt
+Official builds can use VNVR Cloud (`relay.vnvr.app`), which needs a free sign-in. A Hub without a sign-in works on the local network only.
 
-Bộ cài và gói cập nhật của **VNVR Desktop** (Windows, macOS). Tải bản mới nhất ở mục [Releases](https://github.com/vnvr-app/vnvr-release/releases/latest). Kiểm tra file tải về bằng `SHA256SUMS-*.txt`. Các file `.app.tar.gz`, `.sig`, `latest.json` dành cho trình cập nhật trong app: app chỉ cài gói có chữ ký khớp khóa công khai gắn sẵn trong VNVR.
+Builds made from this source have no VNVR Cloud address. Run [your own Relay](relay/README.md), for example behind a Cloudflare Tunnel.
+
+## A camera does not work?
+
+In the add-device dialog or the camera's menu, open **Error details**, copy the report and paste it into a [new issue](https://github.com/vnvr-app/vnvr-desktop/issues/new/choose). The report leaves out passwords, user names, addresses and serial numbers. Read it before you send it.
+
+## Build from source
+
+You need Go, Node.js with pnpm, and Rust.
+
+```sh
+cd ui
+pnpm install
+pnpm sidecars
+pnpm bundle --bundles app   # macOS
+pnpm bundle --bundles nsis  # Windows
+```
+
+Details: [docs/release.md](docs/release.md).
+
+## Documentation
+
+- [User guide](docs/guide/README.md)
+- [Architecture](docs/architecture.md) · [Reference](docs/reference/README.md)
+- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+## License
+
+[GNU AGPL v3](LICENSE): you may use, change and share VNVR; if you distribute a changed version, or let others use it over a network, you must publish its source under the same licence. The name and logo "VNVR" are trademarks and are not covered by the license (see [NOTICE](NOTICE)). Third-party components: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

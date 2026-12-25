@@ -1,0 +1,153 @@
+# VNVR Relay: signaling (WSS) + STUN/TURN. Hướng dẫn: README.md.
+#
+#   cp .env.example .env    # điền tên miền, IP, TURN_SECRET
+#   docker compose up -d --build
+#
+# Cổng cần mở trên tường lửa của máy chủ:
+#   80/tcp, 443/tcp      Caddy (HTTPS + WSS cho signaling)
+#   3478/udp, 3478/tcp   STUN/TURN
+#   5349/tcp             TURN qua TLS (turns:)
+#   49152-49999/udp      dải relay của TURN (khớp min/max-port trong turnserver.conf)
+#
+# Máy chủ đang chạy web, Redis hay dịch vụ khác: dùng docker-compose.shared.yml.
+
+# Giới hạn log để không đầy đĩa
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  caddy:
+    image: caddy:2
+    logging: *logging
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      RELAY_DOMAIN: ${RELAY_DOMAIN}
+      TURN_DOMAIN: ${TURN_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - relay
+
+  relay:
+    build: .
+    logging: *logging
+    security_opt:
+      - no-new-privileges:true
+    image: vnvr-relay:local
+    restart: unless-stopped
+    expose:
+      - "8080"
+    environment:
+      LISTEN_ADDR: ":8080"
+      TRUST_PROXY: "1"
+      TURN_SECRET: ${TURN_SECRET}
+      TURN_TTL_SECONDS: "600"
+      TURN_URLS: >-
+        stun:${TURN_DOMAIN}:3478,
+        turn:${TURN_DOMAIN}:3478?transport=udp,
+        turn:${TURN_DOMAIN}:3478?transport=tcp,
+        turns:${TURN_DOMAIN}:5349?transport=tcp
+      LIMIT_SIGNAL_PER_IP_PER_MIN: ${LIMIT_SIGNAL_PER_IP_PER_MIN:-30}
+      LIMIT_SIGNAL_PER_GW_PER_MIN: ${LIMIT_SIGNAL_PER_GW_PER_MIN:-120}
+      LIMIT_TURN_SESSIONS_PER_GW: ${LIMIT_TURN_SESSIONS_PER_GW:-4}
+      LIMIT_CONN_PER_IP_PER_MIN: ${LIMIT_CONN_PER_IP_PER_MIN:-60}
+      # VNVR Cloud (docs/reference/relay-licence.md): TURN bytes per Hub per month.
+      LIMIT_TURN_BYTES_PER_GW_PER_MONTH: ${LIMIT_TURN_BYTES_PER_GW_PER_MONTH:-0}
+      LICENCE_PUBLIC_KEY: ${LICENCE_PUBLIC_KEY:-}
+      FREE_LICENCE_PUBLIC_KEY: ${FREE_LICENCE_PUBLIC_KEY:-}
+      TURN_REQUIRE_LICENCE: ${TURN_REQUIRE_LICENCE:-}
+      SIGNAL_REQUIRE_LICENCE: ${SIGNAL_REQUIRE_LICENCE:-}
+      LICENCE_REVOKED: ${LICENCE_REVOKED:-}
+      # TURN của Cloudflare (README › "TURN của Cloudflare"); trống = chỉ dùng coturn
+      CF_TURN_KEY_ID: ${CF_TURN_KEY_ID:-}
+      CF_TURN_KEY_SECRET: ${CF_TURN_KEY_SECRET:-}
+      CF_ACCOUNT_ID: ${CF_ACCOUNT_ID:-}
+      CF_ANALYTICS_TOKEN: ${CF_ANALYTICS_TOKEN:-}
+      CF_TURN_BYTES_PER_MONTH: ${CF_TURN_BYTES_PER_MONTH:-0}
+      USAGE_FILE: /data/usage.json
+      USAGE_API_TOKEN: ${USAGE_API_TOKEN:-}
+      TURN_STATS_REDIS: "stats:6379"
+      TURN_STATS_REDIS_PASSWORD: ${TURN_SECRET}
+    volumes:
+      - relay_data:/data
+    depends_on:
+      - stats
+
+  # Nhận báo cáo lưu lượng của coturn (redis-statsdb) để Relay đếm byte TURN
+  # theo Hub. Chỉ mở trên 127.0.0.1 (coturn chạy host network), không lưu đĩa.
+  stats:
+    image: redis:7-alpine
+    logging: *logging
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - "64mb"
+      - --timeout
+      - "0"
+      - --tcp-keepalive
+      - "60"
+      - --requirepass
+      - ${TURN_SECRET}
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  coturn:
+    build: deploy/coturn
+    image: vnvr-coturn:local
+    logging: *logging
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    # host network: tránh NAT của Docker trên hàng nghìn cổng relay UDP
+    network_mode: host
+    # Khởi động bằng root để đọc chứng chỉ do Caddy cấp (file 0600, chủ root),
+    # rồi chuyển sang user vnvr-turn (uid 10666) để scripts/turn-firewall.sh
+    # chặn được gói relay tới dịch vụ khác trên máy này.
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE, SETUID, SETGID]
+    command:
+      - -c
+      - /etc/coturn/turnserver.conf
+      - --static-auth-secret=${TURN_SECRET}
+      - --realm=${TURN_DOMAIN}
+      - --server-name=${TURN_DOMAIN}
+      - --external-ip=${PUBLIC_IP}
+      # Trần số allocation và byte/giây mỗi allocation (README › Chỉnh tham số)
+      - --total-quota=${TURN_TOTAL_QUOTA:-2000}
+      - --max-bps=${TURN_MAX_BPS:-625000}
+      - --bps-capacity=${TURN_BPS_CAPACITY:-0}
+      - --redis-statsdb=ip=127.0.0.1 port=6379 dbname=0 password=${TURN_SECRET} connect_timeout=30
+      - --cert=/certs/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${TURN_DOMAIN}/${TURN_DOMAIN}.crt
+      - --pkey=/certs/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${TURN_DOMAIN}/${TURN_DOMAIN}.key
+      - --proc-user=vnvr-turn
+      - --proc-group=vnvr-turn
+    volumes:
+      - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
+      - caddy_data:/certs:ro
+    depends_on:
+      - caddy
+      - stats
+
+volumes:
+  relay_data:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://www.w3.org/2003/05/soap-envelope" xmlns:tt="http://www.onvif.org/ver10/schema" xmlns:tds="http://www.onvif.org/ver10/device/wsdl" xmlns:trt="http://www.onvif.org/ver10/media/wsdl" xmlns:ter="http://www.onvif.org/ver10/error">
+<SOAP-ENV:Header></SOAP-ENV:Header>
+<SOAP-ENV:Body>
+<tds:GetSystemDateAndTimeResponse><tds:SystemDateAndTime>
+<tt:DateTimeType>NTP</tt:DateTimeType><tt:DaylightSavings>false</tt:DaylightSavings>
+<tt:TimeZone><tt:TZ>CST-7:00:00</tt:TZ></tt:TimeZone>
+<tt:UTCDateTime><tt:Time><tt:Hour>{{h}}</tt:Hour><tt:Minute>{{m}}</tt:Minute><tt:Second>{{s}}</tt:Second></tt:Time><tt:Date><tt:Year>{{Y}}</tt:Year><tt:Month>{{M}}</tt:Month><tt:Day>{{D}}</tt:Day></tt:Date></tt:UTCDateTime>
+</tds:SystemDateAndTime></tds:GetSystemDateAndTimeResponse>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>

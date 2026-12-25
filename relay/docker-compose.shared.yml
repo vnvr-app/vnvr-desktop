@@ -1,0 +1,203 @@
+# VNVR Relay cho máy chủ ĐANG CHẠY dịch vụ khác (web, Redis, cơ sở dữ liệu...).
+# Hướng dẫn: README.md › "Cài trên máy chủ đang chạy dịch vụ khác".
+#
+#   cp .env.shared.example .env.shared   # điền rồi kiểm tra:
+#   sudo sh scripts/check-host.sh .env.shared  # chỉ đọc, không sửa gì trên máy
+#   sudo sh scripts/turn-firewall.sh add       # chặn TURN gõ vào dịch vụ khác
+#   docker compose -f docker-compose.shared.yml --env-file .env.shared up -d --build
+#
+# Khác bản docker-compose.yml (máy chủ riêng):
+#   - Không có Caddy, không đụng cổng 80/443. Web server sẵn có (nginx...) chuyển
+#     tên miền Relay về 127.0.0.1:${RELAY_PORT} (mẫu: deploy/nginx-relay.conf).
+#   - Chứng chỉ TLS của TURN lấy từ certbot sẵn có; chỉ gắn đúng thư mục của tên
+#     miền TURN (không thấy chứng chỉ của trang khác), chỉ đọc.
+#   - Redis riêng cho thống kê TURN ở 127.0.0.1:${STATS_PORT} (mặc định 6390),
+#     không đụng Redis đang chạy ở 6379.
+#   - coturn chỉ nghe trên IP công khai (TURN_LISTEN_IP), không nghe trên
+#     127.0.0.1 hay mạng Docker; không relay về IP nội bộ. Chạy bằng uid 10666
+#     để scripts/turn-firewall.sh chặn gói relay tới dịch vụ khác trên máy này.
+#   - Có trần băng thông và trần CPU/RAM để không lấn dịch vụ khác.
+#
+# Cổng cần mở thêm trên tường lửa (web 80/443 đã có sẵn):
+#   3478/udp, 3478/tcp   STUN/TURN
+#   5349/tcp             TURN qua TLS (turns:)
+#   49152-49999/udp      dải relay của TURN (khớp min/max-port trong turnserver.conf)
+
+# Tên dự án riêng: container, mạng, volume không trùng với dự án khác trên máy
+name: vnvr-relay
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  relay:
+    build: .
+    image: vnvr-relay:local
+    restart: unless-stopped
+    logging: *logging
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    cpus: ${RELAY_CPUS:-0.5}
+    cpu_shares: 128        # nhường CPU cho dịch vụ khác (mặc định 1024)
+    oom_score_adj: 800     # máy hết RAM thì bỏ Relay trước, không phải web hay cơ sở dữ liệu
+    mem_limit: ${RELAY_MEM:-256m}
+    pids_limit: 256
+    # Chỉ nghe trên 127.0.0.1: chỉ web server trên máy này vào được
+    ports:
+      - "127.0.0.1:${RELAY_PORT:-8090}:8080"
+    environment:
+      LISTEN_ADDR: ":8080"
+      TRUST_PROXY: "1"
+      TURN_SECRET: ${TURN_SECRET:?TURN_SECRET}
+      TURN_TTL_SECONDS: "600"
+      TURN_URLS: >-
+        stun:${TURN_DOMAIN}:3478,
+        turn:${TURN_DOMAIN}:3478?transport=udp,
+        turn:${TURN_DOMAIN}:3478?transport=tcp,
+        turns:${TURN_DOMAIN}:5349?transport=tcp
+      LIMIT_SIGNAL_PER_IP_PER_MIN: ${LIMIT_SIGNAL_PER_IP_PER_MIN:-30}
+      LIMIT_SIGNAL_PER_GW_PER_MIN: ${LIMIT_SIGNAL_PER_GW_PER_MIN:-120}
+      LIMIT_TURN_SESSIONS_PER_GW: ${LIMIT_TURN_SESSIONS_PER_GW:-4}
+      LIMIT_CONN_PER_IP_PER_MIN: ${LIMIT_CONN_PER_IP_PER_MIN:-60}
+      LIMIT_TURN_BYTES_PER_GW_PER_MONTH: ${LIMIT_TURN_BYTES_PER_GW_PER_MONTH:-0}
+      LICENCE_PUBLIC_KEY: ${LICENCE_PUBLIC_KEY:-}
+      FREE_LICENCE_PUBLIC_KEY: ${FREE_LICENCE_PUBLIC_KEY:-}
+      TURN_REQUIRE_LICENCE: ${TURN_REQUIRE_LICENCE:-}
+      SIGNAL_REQUIRE_LICENCE: ${SIGNAL_REQUIRE_LICENCE:-}
+      LICENCE_REVOKED: ${LICENCE_REVOKED:-}
+      # TURN của Cloudflare (README › "TURN của Cloudflare"); trống = chỉ dùng coturn
+      CF_TURN_KEY_ID: ${CF_TURN_KEY_ID:-}
+      CF_TURN_KEY_SECRET: ${CF_TURN_KEY_SECRET:-}
+      CF_ACCOUNT_ID: ${CF_ACCOUNT_ID:-}
+      CF_ANALYTICS_TOKEN: ${CF_ANALYTICS_TOKEN:-}
+      CF_TURN_BYTES_PER_MONTH: ${CF_TURN_BYTES_PER_MONTH:-0}
+      USAGE_FILE: /data/usage.json
+      USAGE_API_TOKEN: ${USAGE_API_TOKEN:-}
+      TURN_STATS_REDIS: "stats:6379"
+      TURN_STATS_REDIS_PASSWORD: ${TURN_SECRET}
+    volumes:
+      - relay_data:/data
+    depends_on:
+      - stats
+
+  # Redis riêng nhận thống kê của coturn (redis-statsdb). Không lưu đĩa, có mật
+  # khẩu, chỉ mở trên 127.0.0.1 ở cổng khác 6379, tắt các lệnh quản trị.
+  stats:
+    image: redis:7-alpine
+    restart: unless-stopped
+    logging: *logging
+    user: redis
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    cpus: ${STATS_CPUS:-0.25}
+    cpu_shares: 128        # nhường CPU cho dịch vụ khác (mặc định 1024)
+    oom_score_adj: 800     # máy hết RAM thì bỏ Relay trước, không phải web hay cơ sở dữ liệu
+    mem_limit: ${STATS_MEM:-128m}
+    pids_limit: 64
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - "64mb"
+      - --timeout
+      - "0"
+      - --tcp-keepalive
+      - "60"
+      - --requirepass
+      - ${TURN_SECRET:?TURN_SECRET}
+      - --rename-command
+      - CONFIG
+      - ""
+      - --rename-command
+      - DEBUG
+      - ""
+      - --rename-command
+      - MODULE
+      - ""
+      - --rename-command
+      - FLUSHALL
+      - ""
+      - --rename-command
+      - FLUSHDB
+      - ""
+      - --rename-command
+      - SHUTDOWN
+      - ""
+      - --rename-command
+      - REPLICAOF
+      - ""
+      - --rename-command
+      - SLAVEOF
+      - ""
+    ports:
+      - "127.0.0.1:${STATS_PORT:-6390}:6379"
+
+  coturn:
+    build: deploy/coturn
+    image: vnvr-coturn:local
+    restart: unless-stopped
+    logging: *logging
+    # host network: tránh NAT của Docker trên hàng nghìn cổng relay UDP.
+    # Bù lại: chỉ nghe trên TURN_LISTEN_IP (xem --listening-ip bên dưới).
+    network_mode: host
+    # Khởi động bằng root để đọc khóa riêng của certbot (0600, chủ root), rồi
+    # chuyển sang user vnvr-turn (uid 10666, --proc-user). Bỏ mọi capability
+    # trừ: NET_BIND_SERVICE (file turnserver mang sẵn capability này, thiếu nó
+    # kernel từ chối chạy) và SETUID/SETGID (để chuyển user).
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE, SETUID, SETGID]
+    security_opt:
+      - no-new-privileges:true
+    cpus: ${TURN_CPUS:-1.0}
+    cpu_shares: 128        # nhường CPU cho dịch vụ khác (mặc định 1024)
+    oom_score_adj: 800     # máy hết RAM thì bỏ Relay trước, không phải web hay cơ sở dữ liệu
+    mem_limit: ${TURN_MEM:-512m}
+    pids_limit: 512
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    command:
+      - -c
+      - /etc/coturn/turnserver.conf
+      - --static-auth-secret=${TURN_SECRET:?TURN_SECRET}
+      - --realm=${TURN_DOMAIN:?TURN_DOMAIN}
+      - --server-name=${TURN_DOMAIN}
+      # Chỉ nghe và relay trên IP này (không 127.0.0.1, không mạng Docker)
+      - --listening-ip=${TURN_LISTEN_IP:?TURN_LISTEN_IP}
+      - --relay-ip=${TURN_LISTEN_IP}
+      # IP công khai / IP trên card mạng (bằng nhau nếu máy không đứng sau NAT)
+      - --external-ip=${PUBLIC_IP:?PUBLIC_IP}/${TURN_LISTEN_IP}
+      # Trần số allocation và byte/giây mỗi allocation. Một người xem giữ khoảng
+      # 6 allocation nhưng chỉ một chở video: 120 ≈ 20 người × 5 Mbps ≈ 100 Mbps.
+      - --total-quota=${TURN_TOTAL_QUOTA:-120}
+      - --max-bps=${TURN_MAX_BPS:-625000}
+      - --bps-capacity=${TURN_BPS_CAPACITY:-75000000}
+      - --redis-statsdb=ip=127.0.0.1 port=${STATS_PORT:-6390} dbname=0 password=${TURN_SECRET} connect_timeout=30
+      - --cert=${CERT_ROOT:-/etc/letsencrypt}/live/${TURN_DOMAIN}/fullchain.pem
+      - --pkey=${CERT_ROOT:-/etc/letsencrypt}/live/${TURN_DOMAIN}/privkey.pem
+      # Gói relay mang uid 10666: scripts/turn-firewall.sh chặn gói của uid này
+      # tới IP của máy (coturn tự miễn chặn IP của chính nó)
+      - --proc-user=vnvr-turn
+      - --proc-group=vnvr-turn
+    volumes:
+      - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
+      # live/ chứa symlink sang archive/: gắn cả hai, chỉ của tên miền TURN
+      - ${CERT_ROOT:-/etc/letsencrypt}/live/${TURN_DOMAIN}:${CERT_ROOT:-/etc/letsencrypt}/live/${TURN_DOMAIN}:ro
+      - ${CERT_ROOT:-/etc/letsencrypt}/archive/${TURN_DOMAIN}:${CERT_ROOT:-/etc/letsencrypt}/archive/${TURN_DOMAIN}:ro
+    depends_on:
+      - stats
+
+volumes:
+  relay_data:

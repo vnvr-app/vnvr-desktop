@@ -1,0 +1,1 @@
+type=DHI-NVR4208-4KS2

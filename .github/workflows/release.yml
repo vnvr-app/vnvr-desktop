@@ -1,0 +1,472 @@
+# Builds the installers: NSIS .exe for Windows, .app/.dmg for macOS.
+# Signing steps run only when their secrets exist (docs/release.md); without
+# them the bundles are unsigned (macOS: ad-hoc signed) and still uploaded.
+# With TAURI_SIGNING_PRIVATE_KEY the update packages are signed too, and a
+# tag build ends in a draft GitHub Release with latest.json for the updater.
+#
+# Where it builds, macOS and Windows chosen apart:
+#   gh workflow run release.yml --ref v0.2.0                                   # both on our own machines
+#   gh workflow run release.yml --ref v0.2.0 -f mac=github -f windows=local    # mixed
+#   gh workflow run release.yml --ref <branch> -f mac=local -f windows=local   # test build, artifacts only
+# "local" is the maintainers' self-hosted runners (labels vnvr-mac, vnvr-win;
+# docs/testing-windows.md), which use no Actions minutes; "github" is
+# GitHub-hosted. Started with --ref <tag>, the run also makes the draft
+# Release, exactly like a tag push. A tag push has no inputs: it reads the
+# repository variables RELEASE_MAC_RUNNER / RELEASE_WINDOWS_RUNNER (local or
+# github), else uses GitHub-hosted runners.
+# windows=mac cross-builds the Windows installer on vnvr-mac
+# (scripts/build-windows-on-mac.sh): no Windows machine and no GitHub minutes,
+# but nothing here has run it, so try it on a real Windows computer first.
+# The Windows ffmpeg is cross-compiled where the Mac builds run: vnvr-mac
+# (Homebrew mingw-w64) for mac=local, ubuntu-latest for mac=github.
+# Only maintainers can push tags or start a run, so no outside code reaches
+# the self-hosted machines. Never add pull_request or branch push triggers.
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      mac:
+        description: Build macOS on
+        type: choice
+        options: [local, github]
+        default: github
+      windows:
+        description: Build Windows on (mac = cross-built on vnvr-mac)
+        type: choice
+        options: [local, mac, github]
+        default: github
+
+permissions:
+  contents: read
+
+# The servers built into official releases (scripts/build-sidecars), from the
+# repository variables, so that a fork does not build an app for our servers.
+env:
+  VNVR_RELAY_URL: ${{ vars.VNVR_RELAY_URL }}
+  VNVR_API_URL: ${{ vars.VNVR_API_URL }}
+
+jobs:
+  # LGPL ffmpeg for vnvr-ai, built from the source pinned in
+  # core/third_party/ffmpeg.lock by scripts/build-ffmpeg (docs/release.md).
+  # Cached on the lock file and the script, so it builds only when one changes.
+  # Windows is cross-compiled with mingw-w64 on Linux (or on vnvr-mac).
+  ffmpeg:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: darwin_arm64
+            mode: ${{ inputs.mac || vars.RELEASE_MAC_RUNNER || 'github' }}
+            github: macos-latest
+            local: '["self-hosted","macOS","vnvr-mac"]'
+          - target: darwin_amd64
+            mode: ${{ inputs.mac || vars.RELEASE_MAC_RUNNER || 'github' }}
+            github: macos-latest
+            local: '["self-hosted","macOS","vnvr-mac"]'
+          - target: windows_amd64
+            mode: ${{ inputs.mac || vars.RELEASE_MAC_RUNNER || 'github' }}
+            github: ubuntu-latest
+            local: '["self-hosted","macOS","vnvr-mac"]'
+    name: ffmpeg (${{ matrix.target }}, ${{ matrix.mode }})
+    runs-on: ${{ matrix.mode == 'local' && fromJSON(matrix.local) || matrix.github }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: scripts/build-ffmpeg/go.mod
+          cache: false
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: core/third_party/bin/${{ matrix.target }}
+          key: ffmpeg-${{ matrix.target }}-${{ hashFiles('core/third_party/ffmpeg.lock', 'core/third_party/dav1d.lock', 'scripts/build-ffmpeg/*.go') }}
+      - name: Build tools
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          # Homebrew on a self-hosted Mac may be missing from the runner's PATH.
+          [ -x /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)"
+          brew_get() { for f in "$@"; do brew list "$f" >/dev/null 2>&1 || brew install "$f"; done; }
+          case "${{ matrix.target }}-${{ runner.os }}" in
+            darwin_arm64-macOS) brew_get pkgconf ;;
+            darwin_amd64-macOS) brew_get pkgconf nasm ;;
+            windows_amd64-macOS) brew_get pkgconf nasm mingw-w64 ;;
+            windows_amd64-Linux) sudo apt-get update && sudo apt-get install -y pkg-config python3-venv nasm mingw-w64 ;;
+          esac
+          [ -x /opt/homebrew/bin/brew ] && echo /opt/homebrew/bin >> "$GITHUB_PATH" || true
+      - name: Build ffmpeg
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: go -C scripts/build-ffmpeg run . -target ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-${{ matrix.target }}
+          if-no-files-found: error
+          path: core/third_party/bin/${{ matrix.target }}/ffmpeg*
+
+  bundle:
+    needs: ffmpeg
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows_amd64
+            triple: x86_64-pc-windows-msvc
+            bundles: nsis
+            mode: ${{ inputs.windows || vars.RELEASE_WINDOWS_RUNNER || 'github' }}
+            github: windows-latest
+            local: '["self-hosted","windows","vnvr-win"]'
+          - target: darwin_arm64
+            triple: aarch64-apple-darwin
+            bundles: app,dmg
+            updater_arch: aarch64
+            mode: ${{ inputs.mac || vars.RELEASE_MAC_RUNNER || 'github' }}
+            github: macos-latest
+            local: '["self-hosted","macOS","vnvr-mac"]'
+          - target: darwin_amd64
+            triple: x86_64-apple-darwin
+            bundles: app,dmg
+            updater_arch: x64
+            mode: ${{ inputs.mac || vars.RELEASE_MAC_RUNNER || 'github' }}
+            github: macos-latest
+            local: '["self-hosted","macOS","vnvr-mac"]'
+    name: bundle (${{ matrix.target }}, ${{ matrix.mode }})
+    runs-on: ${{ matrix.mode == 'mac' && fromJSON('["self-hosted","macOS","vnvr-mac"]') || matrix.mode == 'local' && fromJSON(matrix.local) || matrix.github }}
+    timeout-minutes: 120
+    env:
+      HAS_WINDOWS_CERT: ${{ secrets.WINDOWS_CERT_PFX != '' }}
+      HAS_APPLE_CERT: ${{ secrets.APPLE_CERTIFICATE != '' }}
+      HAS_APPLE_NOTARY: ${{ secrets.APPLE_ID != '' }}
+      HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+    steps:
+      - name: Git settings (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      # A self-hosted runner keeps its working folder between runs; files
+      # checked out before .gitattributes or with autocrlf keep CRLF.
+      - name: Refresh line endings
+        if: runner.os == 'Windows' && runner.environment == 'self-hosted'
+        run: |
+          git rm -r -q --cached .
+          git reset -q --hard
+
+      - name: Tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          want=$(node -p "require('./ui/src-tauri/tauri.conf.json').version")
+          if [ "${GITHUB_REF_NAME#v}" != "$want" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match tauri.conf.json version $want"
+            exit 1
+          fi
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+          # Our own machines keep Go's cache; fetching and saving it took
+          # about ten minutes a build.
+          cache: ${{ runner.environment != 'self-hosted' }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.triple }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-bin: false # else it deletes the tools installed in ~/.cargo/bin of our own machines
+          workspaces: ui/src-tauri
+          key: ${{ matrix.triple }}
+
+      - run: pnpm install --frozen-lockfile
+        working-directory: ui
+
+      # The LGPL ffmpeg from the ffmpeg job, where build-sidecars looks for it.
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-${{ matrix.target }}
+          path: core/third_party/bin/${{ matrix.target }}
+      - name: ffmpeg is executable
+        if: startsWith(matrix.target, 'darwin')
+        run: chmod +x core/third_party/bin/${{ matrix.target }}/ffmpeg
+
+      # vnvr-core and vnvr-ai for the target, go2rtc checked against
+      # core/third_party/go2rtc.lock, the LGPL ffmpeg (-release refuses any
+      # other), AI files and licence notices, into ui/src-tauri/.
+      - name: Build sidecars
+        run: go -C scripts/build-sidecars run . -target ${{ matrix.target }} -release
+
+      # ---- Windows signing (optional) ----
+      - name: Windows signing needs Windows
+        if: matrix.mode == 'mac' && env.HAS_WINDOWS_CERT == 'true'
+        run: |
+          echo "::error::WINDOWS_CERT_PFX is set, but a Windows build on a Mac cannot sign with it: use windows=local or github"
+          exit 1
+      - name: Import Windows certificate and sign sidecars
+        if: runner.os == 'Windows' && env.HAS_WINDOWS_CERT == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL || 'http://timestamp.digicert.com' }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'cert.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX))
+          $pw = ConvertTo-SecureString $env:WINDOWS_CERT_PASSWORD -AsPlainText -Force
+          $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $pw
+          Remove-Item $pfx
+          $thumb = $cert.Thumbprint
+          "WINDOWS_CERT_THUMBPRINT=$thumb" >> $env:GITHUB_ENV
+          $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' | Sort-Object FullName | Select-Object -Last 1
+          Get-ChildItem ui/src-tauri/binaries/*.exe | ForEach-Object {
+            & $signtool.FullName sign /sha1 $thumb /fd sha256 /tr $env:WINDOWS_TIMESTAMP_URL /td sha256 $_.FullName
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          # Tauri signs the app executable and the installer with the same certificate.
+          @{ bundle = @{ windows = @{ certificateThumbprint = $thumb; timestampUrl = $env:WINDOWS_TIMESTAMP_URL; tsp = $true } } } |
+            ConvertTo-Json -Depth 5 | Set-Content ui/src-tauri/tauri.sign.conf.json
+          "SIGN_CONFIG=src-tauri/tauri.sign.conf.json" >> $env:GITHUB_ENV
+
+      # ---- macOS signing and notarization (optional) ----
+      # Tauri reads these variables: it imports the certificate into a temporary
+      # keychain, signs the app and its sidecars, then notarizes when APPLE_ID is set.
+      - name: Configure Apple signing
+        if: startsWith(matrix.target, 'darwin') && env.HAS_APPLE_CERT == 'true'
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY; do
+            # An empty variable would make Tauri try it: pass only what is set.
+            if [ -n "${!v}" ]; then printf '%s<<__EOF__\n%s\n__EOF__\n' "$v" "${!v}" >> "$GITHUB_ENV"; fi
+          done
+      - name: Configure Apple notarization
+        if: startsWith(matrix.target, 'darwin') && env.HAS_APPLE_CERT == 'true' && env.HAS_APPLE_NOTARY == 'true'
+        shell: bash
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for v in APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            # An empty variable would make Tauri try it: pass only what is set.
+            if [ -n "${!v}" ]; then printf '%s<<__EOF__\n%s\n__EOF__\n' "$v" "${!v}" >> "$GITHUB_ENV"; fi
+          done
+
+      # ---- Update packages (optional) ----
+      # Tauri signs the update packages (macOS .app.tar.gz, the Windows
+      # installer) with the minisign key; the app checks them with the public
+      # key in tauri.conf.json. Without the secret no update package is made.
+      - name: Configure updater signing
+        if: env.HAS_UPDATER_KEY == 'true'
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if grep -q REPLACE_ME ui/src-tauri/tauri.conf.json; then
+            echo "::error::TAURI_SIGNING_PRIVATE_KEY is set but plugins.updater.pubkey in tauri.conf.json is still the placeholder"
+            exit 1
+          fi
+          for v in TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD; do
+            if [ -n "${!v}" ]; then printf '%s<<__EOF__\n%s\n__EOF__\n' "$v" "${!v}" >> "$GITHUB_ENV"; fi
+          done
+          echo "UPDATER_CONFIG=src-tauri/tauri.updater.conf.json" >> "$GITHUB_ENV"
+
+      - name: Build bundles
+        if: matrix.mode != 'mac'
+        working-directory: ui
+        shell: bash
+        run: |
+          # Keep a self-hosted Mac's folders, and its user's name, out of the program.
+          if [ "${{ runner.os }}" = macOS ]; then export RUSTFLAGS="--remap-path-prefix=$HOME=/home"; fi
+          pnpm bundle --target ${{ matrix.triple }} --bundles ${{ matrix.bundles }} ${SIGN_CONFIG:+--config "$SIGN_CONFIG"} ${UPDATER_CONFIG:+--config "$UPDATER_CONFIG"}
+
+      # The maintainers accepted Microsoft's licence for the Windows SDK and C
+      # runtime that cargo-xwin downloads (see the script).
+      - name: Build the Windows installer on a Mac
+        if: matrix.mode == 'mac'
+        shell: bash
+        env:
+          XWIN_ACCEPT_LICENSE: '1'
+          SKIP_SIDECARS: '1'
+        run: scripts/build-windows-on-mac.sh ${UPDATER_CONFIG:+--config "$UPDATER_CONFIG"}
+
+      # A release must be signed with Developer ID and notarized:
+      #  - vnvr-core keeps its vault key in the login Keychain, which lets a new
+      #    version read it without a password dialog only when both carry the
+      #    same Team ID and the identifier "vnvr-core" (ad-hoc: a dialog on
+      #    every install and update);
+      #  - without a notarization ticket Gatekeeper blocks a downloaded app
+      #    ("cannot verify the developer").
+      # A tag build fails on either; a test build only warns.
+      - name: Check macOS signature and notarization
+        if: startsWith(matrix.target, 'darwin')
+        shell: bash
+        working-directory: ui/src-tauri/target/${{ matrix.triple }}/release/bundle/macos
+        run: |
+          problems=()
+          core=VNVR.app/Contents/MacOS/vnvr-core
+          info=$(codesign -dv "$core" 2>&1)
+          team=$(printf '%s\n' "$info" | sed -n 's/^TeamIdentifier=//p')
+          ident=$(printf '%s\n' "$info" | sed -n 's/^Identifier=//p')
+          echo "vnvr-core: identifier=$ident team=$team"
+          if [ -z "$team" ] || [ "$team" = "not set" ] || [ "$ident" != vnvr-core ]; then
+            problems+=("vnvr-core is not signed with a Team ID and identifier vnvr-core (identifier=$ident team=$team): macOS will ask for the login password for the Keychain on every install and update. Set APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY.")
+          fi
+          if xcrun stapler validate VNVR.app; then
+            echo "VNVR.app: notarization ticket stapled"
+          else
+            problems+=("VNVR.app is not notarized: Gatekeeper will block it on users' Macs. Set APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID.")
+          fi
+          [ ${#problems[@]} -eq 0 ] && exit 0
+          level=warning
+          [ "${{ github.ref_type }}" = tag ] && level=error
+          for p in "${problems[@]}"; do echo "::$level::$p (docs/release.md)"; done
+          [ "$level" = warning ]
+
+      # A self-hosted PC keeps its certificate store: take the certificate out again.
+      - name: Remove Windows certificate
+        if: always() && runner.os == 'Windows' && runner.environment == 'self-hosted' && env.WINDOWS_CERT_THUMBPRINT != ''
+        shell: pwsh
+        run: Remove-Item -Path "Cert:\CurrentUser\My\$env:WINDOWS_CERT_THUMBPRINT" -ErrorAction SilentlyContinue
+
+      # Names the macOS packages per architecture (both are VNVR.app.tar.gz)
+      # and keeps every package's signature for latest.json.
+      - name: Collect update packages
+        if: env.HAS_UPDATER_KEY == 'true'
+        shell: bash
+        working-directory: ui/src-tauri/target/${{ matrix.triple }}/release/bundle
+        run: |
+          set -e
+          # cd, not the path inside the JS string: on Windows it has backslashes.
+          version=$(cd "$GITHUB_WORKSPACE/ui/src-tauri" && node -p "require('./tauri.conf.json').version")
+          mkdir -p updater
+          if [ -n "${{ matrix.updater_arch }}" ]; then
+            name="VNVR_${version}_${{ matrix.updater_arch }}.app.tar.gz"
+            cp macos/VNVR.app.tar.gz "updater/$name"
+            cp macos/VNVR.app.tar.gz.sig "updater/$name.sig"
+          else
+            for f in nsis/*-setup.exe; do cp "$f.sig" updater/; done
+          fi
+          ls -l updater
+
+      - name: Checksums
+        shell: bash
+        working-directory: ui/src-tauri/target/${{ matrix.triple }}/release/bundle
+        run: |
+          shopt -s nullglob
+          files=(nsis/*.exe dmg/*.dmg)
+          [ ${#files[@]} -gt 0 ] || { echo "::error::no installer was built"; exit 1; }
+          # Bare file names, LF line ends: `shasum -a 256 -c` works in the
+          # folder the files are downloaded to, on any system.
+          for f in "${files[@]}"; do
+            if command -v sha256sum >/dev/null; then sum=$(sha256sum "$f"); else sum=$(shasum -a 256 "$f"); fi
+            printf '%s  %s\n' "${sum%% *}" "$(basename "$f")"
+          done > SHA256SUMS-${{ matrix.target }}.txt
+          cat SHA256SUMS-${{ matrix.target }}.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vnvr-${{ matrix.target }}
+          if-no-files-found: error
+          path: |
+            ui/src-tauri/target/${{ matrix.triple }}/release/bundle/nsis/*.exe
+            ui/src-tauri/target/${{ matrix.triple }}/release/bundle/dmg/*.dmg
+            ui/src-tauri/target/${{ matrix.triple }}/release/bundle/SHA256SUMS-*.txt
+            ui/src-tauri/target/${{ matrix.triple }}/release/bundle/updater/*
+
+  # A tag build: one draft GitHub Release with every installer, the update
+  # packages and latest.json. Publishing the draft is what releases the update:
+  # the app reads releases/latest/download/latest.json, which skips drafts.
+  #
+  # The Release goes to the public repository vnvr-app/vnvr-desktop (repository
+  # variable RELEASE_REPO to change it), so the app and users can download
+  # without signing in while this source repository stays private. GITHUB_TOKEN
+  # cannot write there: the secret RELEASE_REPO_TOKEN is a fine-grained token
+  # with "Contents: Read and write" on that repository only.
+  # Runs on vnvr-mac when the Mac builds run there (mac=local), so a release
+  # needs no GitHub-hosted minutes at all.
+  publish:
+    needs: bundle
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ${{ (inputs.mac || vars.RELEASE_MAC_RUNNER || 'github') == 'local' && fromJSON('["self-hosted","macOS","vnvr-mac"]') || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+    env:
+      RELEASE_REPO: ${{ vars.RELEASE_REPO || 'vnvr-app/vnvr-desktop' }}
+    steps:
+      - name: Release token
+        env:
+          HAS_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN != '' }}
+        run: |
+          if [ "$HAS_TOKEN" != true ]; then
+            echo "::error::secret RELEASE_REPO_TOKEN is not set: it needs Contents read and write on $RELEASE_REPO (docs/release.md)"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: vnvr-*
+          path: dist
+          merge-multiple: true
+      - name: Gather files
+        run: |
+          rm -rf out
+          mkdir out
+          find dist -type f -exec cp {} out/ \;
+          ls -l out
+      # Notes: docs/release-notes/<tag>.md when it exists, else the message of
+      # the annotated tag. They show in the app's update dialog.
+      - name: Release notes
+        run: |
+          if [ -f "docs/release-notes/$GITHUB_REF_NAME.md" ]; then
+            cp "docs/release-notes/$GITHUB_REF_NAME.md" notes.md
+          else
+            git fetch --depth=1 origin "+refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+            git tag -l --format='%(contents:body)' "$GITHUB_REF_NAME" > notes.md
+          fi
+          cat notes.md
+      - name: Updater manifest
+        run: |
+          if ls out/*.sig >/dev/null 2>&1; then
+            node ui/scripts/updater-manifest.mjs --dir out --version "${GITHUB_REF_NAME#v}" \
+              --base-url "https://github.com/$RELEASE_REPO/releases/download/$GITHUB_REF_NAME" \
+              --notes-file notes.md --out out/latest.json
+          else
+            echo "::warning::no update signatures (TAURI_SIGNING_PRIVATE_KEY is not set): this release has no latest.json, apps will not update to it"
+          fi
+      # The tag is made in the release repository when the draft is published,
+      # on its default branch: that repository holds release files only.
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN }}
+          # Large uploads over HTTP/2 have timed out (HTTP 408).
+          GODEBUG: http2client=0
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" -R "$RELEASE_REPO" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" -R "$RELEASE_REPO" --draft \
+              --title "VNVR ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          fi
+          for f in out/*; do
+            for try in 1 2 3 4 5; do
+              gh release upload "$GITHUB_REF_NAME" "$f" -R "$RELEASE_REPO" --clobber && break
+              if [ "$try" = 5 ]; then echo "::error::cannot upload $f"; exit 1; fi
+              sleep 20
+            done
+          done
+          echo "Draft: https://github.com/$RELEASE_REPO/releases" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<UPnP version="2.0" xmlns="http://www.hikvision.com/ver20/XMLSchema">
+<enabled>false</enabled>
+<name>DS-7608NI-K2</name>
+</UPnP>

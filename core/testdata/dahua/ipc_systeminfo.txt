@@ -1,0 +1,6 @@
+appAutoStart=true
+deviceType=IPC-HFW2431S-S-S2
+hardwareVersion=1.00
+processor=S2LM
+serialNumber=TESTSERIAL000IPC
+updateSerial=IPC-HFW2431S-S-S2

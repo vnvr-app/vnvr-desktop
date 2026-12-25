@@ -1,0 +1,9 @@
+# FFmpeg source pin for the LGPL ffmpeg that vnvr-ai runs (scripts/build-ffmpeg).
+# The script downloads this exact tarball, checks SHA-256 and stops on a
+# mismatch. The build options live in scripts/build-ffmpeg (configureArgs).
+# Upgrade in its own PR: new version, url and sha256 (check the tarball's
+# .asc against the FFmpeg release key, https://ffmpeg.org/download.html#releases,
+# before taking its digest). CI caches builds on this file.
+version = "9.1"
+url = "https://ffmpeg.org/releases/ffmpeg-9.1.tar.gz"
+sha256 = "a7a5c7219a9232e2017f7584922b50e96c1d6d7b55737184f94e394a229d13c7"

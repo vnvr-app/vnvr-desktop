@@ -1,0 +1,14 @@
+# Same bytes in every checkout, on every OS. Git for Windows converts LF to
+# CRLF by default, which broke tests that compare files byte for byte (the
+# Hub protocol vectors, generated tokens, locale files).
+* text=auto eol=lf
+
+# Test fixtures are recorded device responses: keep them exactly as stored,
+# including the CRLF line endings some HTTP bodies have.
+**/testdata/** -text
+
+*.png binary
+*.ico binary
+*.icns binary
+*.jpg binary
+*.onnx binary

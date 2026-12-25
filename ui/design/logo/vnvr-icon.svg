@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none">
+  <!--
+    VNVR Official Universal Master Icon (vnvr-icon.svg)
+    - Design: full lens. The whole tile is a security camera's lens: light chamfer ring, dark-sapphire dome glass, two side glints.
+    - The lens fills about 92% of the tile (outer ring r 459 of 512), so it reads in the Dock next to other apps.
+    - Full-bleed 4 straight 90° corners (rx="0") on Cyber Sapphire Gradient (#6366F1 -> #2563EB -> #06B6D4); the OS masks the corners.
+    - The lens fills about 90% of the tile (chamfer ring r 459 of 512), so it reads in the Dock beside other apps.
+    - Core Mark: Aperture V (3D Optical Fold) + White Optical Ring & Red REC Tally Core, centred in the lens.
+  -->
+  <defs>
+    <linearGradient id="vnvr-sapphire-bg" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1"/>
+      <stop offset="50%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#06B6D4"/>
+    </linearGradient>
+    <radialGradient id="vnvr-studio-light" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(232 168) rotate(45) scale(760)">
+      <stop offset="0%" stop-color="#A5B4FC" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#A5B4FC" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vnvr-deep-anchor" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(144 944) rotate(-35) scale(720)">
+      <stop offset="0%" stop-color="#1E1B4B" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#1E1B4B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vnvr-dome-glass" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(420 396) rotate(48) scale(440)">
+      <stop offset="0%" stop-color="#1E3A8A"/>
+      <stop offset="58%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#070B16"/>
+    </radialGradient>
+    <linearGradient id="vnvr-rec-core" x1="476" y1="272" x2="548" y2="344" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF5E5E"/>
+      <stop offset="100%" stop-color="#DC2626"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 1. Full-bleed straight 4-corner Cyber Sapphire canvas -->
+  <rect width="1024" height="1024" fill="url(#vnvr-sapphire-bg)"/>
+  <rect width="1024" height="1024" fill="url(#vnvr-deep-anchor)"/>
+  <rect width="1024" height="1024" fill="url(#vnvr-studio-light)"/>
+
+  <!-- 2. Lens: chamfer ring, dome glass, glints, then the core mark -->
+  <g transform="translate(512 512) scale(1.17) translate(-512 -512)"><!-- lens enlarged 17% (2026-12-19) -->
+  <circle cx="512" cy="512" r="404" fill="#0B1226" fill-opacity="0.25"/>
+  <circle cx="512" cy="512" r="392" fill="#E2E8F0" fill-opacity="0.9"/>
+  <circle cx="512" cy="512" r="376" fill="url(#vnvr-dome-glass)"/>
+  <circle cx="512" cy="512" r="350" stroke="#60A5FA" stroke-opacity="0.25" stroke-width="6"/>
+  <g stroke-linecap="round">
+  <path d="M226 640A320 320 0 0 1 214 430" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="14"/>
+  <path d="M806 430A320 320 0 0 1 790 650" stroke="#FFFFFF" stroke-opacity="0.15" stroke-width="12"/>
+  </g>
+  <g transform="translate(512 524) scale(0.66) translate(-512 -512)">
+  <path d="M512 588.7L624.2 292.6Q632 272 654 272H758Q780 272 772.2 292.6L593.8 763.4Q589.6 774.4 582.4 779.2L512 588.7Z" fill="#FFFFFF" fill-opacity="0.78"/>
+  <path d="M251.8 292.6Q244 272 266 272H370Q392 272 399.8 292.6L582.4 779.2Q575.6 784 564 784H460Q438 784 430.2 763.4L251.8 292.6Z" fill="#FFFFFF"/>
+  <circle cx="512" cy="308" r="76" fill="#FFFFFF"/>
+  <circle cx="512" cy="308" r="48" fill="url(#vnvr-rec-core)"/>
+  </g>
+  </g>
+</svg>

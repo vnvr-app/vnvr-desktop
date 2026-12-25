@@ -1,0 +1,6 @@
+appAutoStart=true
+deviceType=NVR4208-4KS2
+processor=ST7108
+serialNumber=TESTSERIAL000NVR
+updateSerial=NVR4208-4KS2
+updateSerialCloudUpgrade=NVR4208-4KS2:01:02:05:4A:4A:00:00:01:00:00:00:00:200:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00

@@ -1,0 +1,113 @@
+{
+  "comment": "Firmware with known vulnerabilities, matched by vendor, device type and firmware build date only. Vendors list affected versions per model, so every range here is a conservative estimate (uncertain: the UI says 'may be affected' and links the advisory). CVSS from NVD; kev = in the CISA Known Exploited Vulnerabilities catalog (checked 2026-12-16). Ranges researched 2026-12-17 from NVD, CISA ICS advisories, the Hikvision advisory and JVN (Dahua's old advisory pages no longer load). Update when vendors publish more.",
+  "vulns": [
+    {
+      "id": "CVE-2021-36260",
+      "vendor": "hikvision",
+      "summary": "Command injection in the web server: anyone who can reach the web port can run commands on the camera without logging in.",
+      "deviceTypes": ["ipc"],
+      "buildBefore": "2021-06-28",
+      "severity": "critical",
+      "cvss": 9.8,
+      "kev": true,
+      "uncertain": true,
+      "note": "Advisory: firmware 'dated earlier than 210628'; per-model cutoffs range 210625-210805 (thermal, DS-2CD1xx1). A few NVR families (DS-76xxNI-K1/Q1/Q2, DS-71xxNI-Q1) are affected too but are not matched by type here.",
+      "links": [
+        {"label": "Hikvision advisory", "url": "https://www.hikvision.com/en/support/cybersecurity/security-advisory/security-notification-command-injection-vulnerability-in-some-hikvision-products/"},
+        {"label": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2021-36260"}
+      ]
+    },
+    {
+      "id": "CVE-2017-7921",
+      "vendor": "hikvision",
+      "summary": "Authentication bypass: a crafted address gives admin access to settings and pictures without a password. CVE-2017-7923 (readable passwords in the configuration file) affects the same firmware.",
+      "deviceTypes": ["ipc"],
+      "buildFrom": "2014-03-01",
+      "buildBefore": "2017-01-23",
+      "severity": "critical",
+      "cvss": 9.8,
+      "kev": true,
+      "uncertain": true,
+      "note": "ICSA-17-124-01: series DS-2CD2xx2F-I, DS-2CD2xx0F-I, DS-2CD2xx2FWD, DS-2CD4x2xFWD, DS-2CD4xx5, DS-2DFx, DS-2CD63xx from V5.0.9 build 140305 to V5.4.5 build 160928; fixed in V5.4.5 builds 170123-170302.",
+      "links": [
+        {"label": "CISA ICSA-17-124-01", "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-17-124-01"},
+        {"label": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2017-7921"}
+      ]
+    },
+    {
+      "id": "CVE-2021-33044",
+      "vendor": "dahua",
+      "summary": "Authentication bypass: a crafted login lets anyone who can reach the device log in without the password.",
+      "deviceTypes": ["ipc"],
+      "buildBefore": "2021-07-07",
+      "severity": "critical",
+      "cvss": 9.8,
+      "kev": true,
+      "uncertain": true,
+      "note": "Advisory: 'build time before June 2021' for IPC-HX1/2/3/5/8XXX, HUM7XXX, SD PTZ lines, TPC, VTO, VTH; NVD fixed versions are dated 210630-210706.",
+      "links": [
+        {"label": "JVN (copy of the Dahua advisory)", "url": "https://jvn.jp/en/jp/JVN83655695/"},
+        {"label": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2021-33044"}
+      ]
+    },
+    {
+      "id": "CVE-2021-33045",
+      "vendor": "dahua",
+      "summary": "Authentication bypass: a second login flaw lets anyone who can reach the device log in without the password.",
+      "deviceTypes": ["ipc", "nvr", "dvr"],
+      "buildBefore": "2021-07-17",
+      "severity": "critical",
+      "cvss": 9.8,
+      "kev": true,
+      "uncertain": true,
+      "note": "NVD fixed versions: NVR 4.001.x.R.210709-210716, XVR 4.001.x.R.210709-210710, IPC HX3 2.800.x.R.210630, HX5/HUM7 2.820.x.R.210705.",
+      "links": [
+        {"label": "JVN (copy of the Dahua advisory)", "url": "https://jvn.jp/en/jp/JVN83655695/"},
+        {"label": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2021-33045"}
+      ]
+    },
+    {
+      "id": "CVE-2020-9502",
+      "vendor": "dahua",
+      "summary": "Predictable session ids: someone on the network can take over a logged-in session.",
+      "deviceTypes": ["ipc", "nvr"],
+      "buildBefore": "2019-12-01",
+      "severity": "critical",
+      "cvss": 9.8,
+      "uncertain": true,
+      "note": "Advisory: 'build time before December 2019' for listed IPC, PTZ and NVR (N42B/N52/N54) families.",
+      "links": [
+        {"label": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2020-9502"}
+      ]
+    },
+    {
+      "id": "CVE-2019-3948",
+      "vendor": "dahua",
+      "summary": "The audio talk endpoint needs no login, so anyone who can reach the device can listen to its microphone.",
+      "deviceTypes": ["ipc", "nvr"],
+      "buildBefore": "2018-05-18",
+      "severity": "warn",
+      "cvss": 7.5,
+      "uncertain": true,
+      "note": "NVD ranges: builds before 2018-05-18 across the listed lines (e.g. NVR2/4/5XXX-4KS2).",
+      "links": [
+        {"label": "Dahua bulletin (PDF)", "url": "https://us.dahuasecurity.com/wp-content/uploads/2019/08/Cybersecurity_2019-08-02.pdf"},
+        {"label": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2019-3948"}
+      ]
+    },
+    {
+      "id": "CVE-2017-7927",
+      "vendor": "dahua",
+      "summary": "The device accepts the password hash instead of the password, so a leaked hash is enough to log in. CVE-2017-7925 (password recoverable from the configuration file) affects the same devices.",
+      "buildBefore": "2017-03-01",
+      "severity": "warn",
+      "cvss": 7.3,
+      "uncertain": true,
+      "note": "ICSA-17-124-02 gives no versions; the cutoff is the date of Dahua bulletin DHCC-201703-01.",
+      "links": [
+        {"label": "CISA ICSA-17-124-02", "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-17-124-02"},
+        {"label": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2017-7927"}
+      ]
+    }
+  ]
+}

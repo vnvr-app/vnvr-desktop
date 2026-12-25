@@ -1,0 +1,53 @@
+# VNVR Relay behind a Cloudflare Tunnel: no public IP, no open ports, your own
+# domain. Guide: README.md, "Relay qua Cloudflare Tunnel".
+#
+#   cp .env.tunnel.example .env.tunnel   # fill in TUNNEL_TOKEN
+#   docker compose -f docker-compose.tunnel.yml --env-file .env.tunnel up -d --build
+#
+# A tunnel carries signaling (WebSocket) only, not TURN's UDP. Devices connect
+# directly through STUN; add a Cloudflare TURN key for the ones that cannot.
+
+name: vnvr-relay-tunnel
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    logging: *logging
+    security_opt:
+      - no-new-privileges:true
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?TUNNEL_TOKEN}
+    depends_on:
+      - relay
+
+  relay:
+    build: .
+    image: vnvr-relay:local
+    restart: unless-stopped
+    logging: *logging
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    expose:
+      - "8080"
+    environment:
+      LISTEN_ADDR: ":8080"
+      TRUST_PROXY: "1"
+      TURN_URLS: stun:stun.cloudflare.com:3478
+      CF_TURN_KEY_ID: ${CF_TURN_KEY_ID:-}
+      CF_TURN_KEY_SECRET: ${CF_TURN_KEY_SECRET:-}
+      USAGE_FILE: /data/usage.json
+    volumes:
+      - relay_data:/data
+
+volumes:
+  relay_data:

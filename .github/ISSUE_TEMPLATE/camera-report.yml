@@ -1,0 +1,17 @@
+name: Camera report / Báo lỗi camera
+description: A camera or recorder that does not work. Camera hoặc đầu ghi không chạy được.
+labels: [device-compat]
+body:
+  - type: textarea
+    id: report
+    attributes:
+      label: Report / Báo cáo
+      description: "In VNVR open Error details, then Copy report. Trong VNVR mở Thông tin lỗi rồi Sao chép báo cáo. Paste it here / dán vào đây."
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: What happened / Chuyện gì xảy ra
+      description: "Do not paste passwords, serial numbers, public IP addresses or camera pictures. Không dán mật khẩu, số serial, địa chỉ IP công khai hay ảnh camera."

@@ -1,0 +1,7 @@
+table.UPnP.Enable=false
+table.UPnP.MapTable[0].Enable=true
+table.UPnP.MapTable[0].InnerPort=80
+table.UPnP.MapTable[0].OuterPort=80
+table.UPnP.MapTable[0].Protocol=TCP
+table.UPnP.MapTable[0].ServiceName=HTTP
+table.UPnP.Mode=Auto

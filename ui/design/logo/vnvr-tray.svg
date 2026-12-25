@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <!-- VNVR Tray Glyph: the lens ring around the V with the REC dot (the vnvr-mono.svg stencil, drawn a little larger). macOS menu bar template image; rendered to src-tauri/icons/tray.png (64 px). The ring keeps it from reading as a Vietnamese input-method "V". -->
+  <circle cx="12" cy="12" r="10.6" stroke="currentColor" stroke-width="1.9"/>
+  <g transform="translate(12 12.2) scale(1.12) translate(-12 -12)">
+    <path d="M12 14.05L14.75 7.15H17.3L13.4 17.25H10.6L6.7 7.15H9.25L12 14.05Z" fill="currentColor"/>
+    <circle cx="12" cy="7.7" r="1.55" fill="currentColor"/>
+  </g>
+</svg>

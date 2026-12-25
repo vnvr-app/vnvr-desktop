@@ -1,0 +1,288 @@
+{
+ "clip": "bkk-29724832",
+ "video": "pexels/bkk-29724832.mp4",
+ "source": "https://www.pexels.com/video/29724832/",
+ "licence": "Pexels License",
+ "set": "bkk-day",
+ "light": "day",
+ "span": [
+  0,
+  40
+ ],
+ "line": {
+  "id": "l1",
+  "type": "line",
+  "name": "đếm",
+  "points": [
+   {
+    "x": 0.0,
+    "y": 0.75
+   },
+   {
+    "x": 1.0,
+    "y": 0.75
+   }
+  ]
+ },
+ "crossings": [
+  {
+   "t": 0.13,
+   "class": "car",
+   "dir": "out",
+   "along": 0.164
+  },
+  {
+   "t": 1.32,
+   "class": "car",
+   "dir": "out",
+   "along": 0.563
+  },
+  {
+   "t": 2.42,
+   "class": "car",
+   "dir": "out",
+   "along": 0.166
+  },
+  {
+   "t": 3.05,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.05
+  },
+  {
+   "t": 3.36,
+   "class": "car",
+   "dir": "out",
+   "along": 0.458
+  },
+  {
+   "t": 4.27,
+   "class": "car",
+   "dir": "out",
+   "along": 0.195
+  },
+  {
+   "t": 5.53,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.452
+  },
+  {
+   "t": 6.85,
+   "class": "car",
+   "dir": "out",
+   "along": 0.519
+  },
+  {
+   "t": 6.9,
+   "class": "car",
+   "dir": "out",
+   "along": 0.151
+  },
+  {
+   "t": 7.29,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.394
+  },
+  {
+   "t": 9.02,
+   "class": "car",
+   "dir": "out",
+   "along": 0.157
+  },
+  {
+   "t": 9.27,
+   "class": "bus",
+   "dir": "out",
+   "along": 0.605
+  },
+  {
+   "t": 10.09,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.601
+  },
+  {
+   "t": 10.27,
+   "class": "car",
+   "dir": "out",
+   "along": 0.334
+  },
+  {
+   "t": 11.28,
+   "class": "car",
+   "dir": "out",
+   "along": 0.614
+  },
+  {
+   "t": 11.48,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.378
+  },
+  {
+   "t": 12.99,
+   "class": "car",
+   "dir": "out",
+   "along": 0.629
+  },
+  {
+   "t": 12.99,
+   "class": "car",
+   "dir": "out",
+   "along": 0.168
+  },
+  {
+   "t": 14.93,
+   "class": "car",
+   "dir": "out",
+   "along": 0.196
+  },
+  {
+   "t": 15.31,
+   "class": "car",
+   "dir": "out",
+   "along": 0.632
+  },
+  {
+   "t": 16.38,
+   "class": "car",
+   "dir": "out",
+   "along": 0.567
+  },
+  {
+   "t": 18.16,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.564
+  },
+  {
+   "t": 18.91,
+   "class": "bus",
+   "dir": "out",
+   "along": 0.445
+  },
+  {
+   "t": 19.3,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.222
+  },
+  {
+   "t": 20.4,
+   "class": "car",
+   "dir": "out",
+   "along": 0.168
+  },
+  {
+   "t": 20.44,
+   "class": "car",
+   "dir": "out",
+   "along": 0.61
+  },
+  {
+   "t": 21.87,
+   "class": "car",
+   "dir": "out",
+   "along": 0.106
+  },
+  {
+   "t": 25.94,
+   "class": "car",
+   "dir": "out",
+   "along": 0.1
+  },
+  {
+   "t": 26.44,
+   "class": "bus",
+   "dir": "out",
+   "along": 0.633
+  },
+  {
+   "t": 27.15,
+   "class": "motorcycle",
+   "dir": "out",
+   "along": 0.612
+  },
+  {
+   "t": 27.38,
+   "class": "car",
+   "dir": "out",
+   "along": 0.13
+  },
+  {
+   "t": 28.47,
+   "class": "car",
+   "dir": "out",
+   "along": 0.599
+  },
+  {
+   "t": 28.74,
+   "class": "car",
+   "dir": "out",
+   "along": 0.198
+  },
+  {
+   "t": 30.53,
+   "class": "car",
+   "dir": "out",
+   "along": 0.631
+  },
+  {
+   "t": 30.57,
+   "class": "bus",
+   "dir": "out",
+   "along": 0.156
+  },
+  {
+   "t": 32.15,
+   "class": "bus",
+   "dir": "out",
+   "along": 0.613
+  },
+  {
+   "t": 33.53,
+   "class": "car",
+   "dir": "out",
+   "along": 0.585
+  },
+  {
+   "t": 34.1,
+   "class": "car",
+   "dir": "out",
+   "along": 0.376
+  },
+  {
+   "t": 34.59,
+   "class": "car",
+   "dir": "out",
+   "along": 0.144
+  },
+  {
+   "t": 35.76,
+   "class": "car",
+   "dir": "out",
+   "along": 0.62
+  },
+  {
+   "t": 36.58,
+   "class": "car",
+   "dir": "out",
+   "along": 0.164
+  },
+  {
+   "t": 36.77,
+   "class": "car",
+   "dir": "out",
+   "along": 0.569
+  }
+ ],
+ "note": "Camera moves after 40 s: not labelled.",
+ "review": {
+  "proposals": 43,
+  "rejected": 1,
+  "relabelled": 0,
+  "added": 0
+ }
+}

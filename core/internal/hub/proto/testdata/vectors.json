@@ -1,0 +1,33 @@
+{
+  "hubSeed": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+  "clientSeed": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+  "hubId": "gr2q7gf5lh6pzfdn",
+  "clientId": "ni4ahvpqlgicuhdn",
+  "hubX25519": "GxtY3VDqFLYNoXt5DNAnVNlwybq4ZOuzwPMBb-UdP1c",
+  "link": "vnvr://pair?hub=gr2q7gf5lh6pzfdn\u0026lan=192.168.1.10%3A43210\u0026n=Home\u0026pk=iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w\u0026t=BwcHBwcHBwcHBwcHBwcHBw\u0026v=1",
+  "sas": "410 338",
+  "payload": "{\"type\":\"connect\",\"session\":\"c2Vzc2lvbg\",\"ts\":1765900000,\"client\":\"vnvr-desktop/0.3.0\"}",
+  "packet": {
+    "v": 1,
+    "to": "gr2q7gf5lh6pzfdn",
+    "from": "ni4ahvpqlgicuhdn",
+    "pk": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q",
+    "eph": "j6Wpd1NFmTCVUd0ZBDizq7gmawRKVJ2MS2cJ6T0RehY",
+    "nonce": "3o0FCxI33CLRgwaAUmg-V_QXP3Nyog8J",
+    "ct": "eyIbU8FLuYo9DngjtjvB8moY_ZKqJC51mVc9LUbrHhR1EVIBccYqxq-uKoGuJ2ld4lqljkyKdQtFPCsPZRFk6jnmaQgb8tMqPNuW9w6DIaMPRPKHV6_T_33u-fPEy3SGmn5fhRFgQA",
+    "sig": "E0HFpYnMAafG_b-fksRZbtvZ_As4wWVeUyfeKOPoBNx3paDULX-FVgZljXTGPvEgubXiisZliEo6r85_TLrkAg"
+  },
+  "pairRequest": {
+    "token": "BwcHBwcHBwcHBwcHBwcHBw",
+    "clientPub": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q",
+    "name": "Laptop",
+    "platform": "desktop",
+    "sig": "LJfLtQqqQDeXk3TXbq-KsnGNA8FFuhSyiOpOzb3BP0VzE5bP8vXx0b01Lov9aMlP-022bo1kNcRgILqWnGhkDA"
+  },
+  "grant": {
+    "body": "{\"v\":1,\"hubId\":\"gr2q7gf5lh6pzfdn\",\"hubPub\":\"iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w\",\"hubName\":\"Home\",\"clientId\":\"ni4ahvpqlgicuhdn\",\"role\":\"viewer\",\"relay\":\"wss://relay.example\",\"ts\":1765900000}",
+    "sig": "hWOI5yEtDjoSpaolF0a1T-OJoo7jqdBXtkoR2WTNUvL6p-O8YUS0ZhP4l83OGpecfAh3MTmAmOptfzcXaB6tDQ"
+  },
+  "discoverQuery": "Vk5WUj8BBQUFBQUFBQUFBQUFBQUFBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "discoverAnswer": "Vk5WUiEBAGp7InYiOjEsImlkIjoiZ3IycTdnZjVsaDZwemZkbiIsInBrIjoiaW9qajNYUUo4Wlg5VXRzdFBMcGRjc3BuQ2I4ZGxCSWI4M1NJQWJRUGIxdyIsIm4iOiJIb21lIiwicG9ydCI6NDEyMzR9PV3LC3_-zpZQVtAgPvLZmgQ289VtWZUzN_t_3HJVbyeRgW4IYrxytVg5XZiEtoxi6wrbU6my_x9IxEThsXL9DQ"
+}

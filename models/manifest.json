@@ -1,0 +1,84 @@
+{
+  "comment": "Models and runtime for vnvr-ai. scripts/fetch-ai downloads these exact files and checks SHA-256; nothing here is committed. Every model needs a clear licence that allows commercial use.",
+  "models": [
+    {
+      "file": "yolox_nano.onnx",
+      "url": "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.onnx",
+      "sha256": "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d",
+      "size": 3659407,
+      "license": "Apache-2.0",
+      "source": "Megvii-BaseDetection/YOLOX release 0.1.1rc0",
+      "use": "person and vehicle detection on the CPU (416x416, COCO)"
+    },
+    {
+      "file": "yolox_tiny.onnx",
+      "url": "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_tiny.onnx",
+      "sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+      "size": 20219662,
+      "license": "Apache-2.0",
+      "source": "Megvii-BaseDetection/YOLOX release 0.1.1rc0",
+      "use": "person and vehicle detection with an accelerator (CoreML)"
+    },
+    {
+      "file": "vnvr_plate_yolox_nano_416.onnx",
+      "url": "https://github.com/vnvr-app/vnvr-desktop/releases/download/models-plate-v1/vnvr_plate_yolox_nano_416.onnx",
+      "sha256": "bee34ab0f381b58d174c19eacba77bb4b5d2810455195f7d9bf8ab4d87791c7d",
+      "size": 3652127,
+      "license": "Apache-2.0",
+      "source": "vnvr-app/vnvr-models (YOLOX-Nano, Apache-2.0; trained on Open Images CC BY 4.0 / CC BY 2.0 and Nepali Private License Plates CC BY 4.0, see DATA.md)",
+      "use": "licence-plate box inside a vehicle crop (416x416, YOLOX layout, 1 class)"
+    },
+    {
+      "file": "vnvr_plate_ocr_v1.onnx",
+      "url": "https://github.com/vnvr-app/vnvr-desktop/releases/download/models-plate-v1/vnvr_plate_ocr_v1.onnx",
+      "sha256": "0142cc8171921ea4a7465ae4e02da81c919a7f310fd3795d51d3cd7aebfe9dba",
+      "size": 9561584,
+      "license": "Apache-2.0",
+      "source": "vnvr-app/vnvr-models (own CNN + transformer, Apache-2.0; trained on synthetic Vietnamese plates (fonts SIL OFL 1.1, backgrounds CC BY) and the LP_ocr plate set, whose licence is not stated, see DATA.md)",
+      "use": "licence-plate OCR, 10 slots, A-Z 0-9 (128x64 RGB uint8, CPU)",
+      "note": "The LP_ocr training data states no licence."
+    },
+    {
+      "file": "face_detection_yunet_2023mar.onnx",
+      "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/face_detection_yunet_2023mar.onnx",
+      "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+      "size": 232589,
+      "license": "MIT",
+      "source": "opencv/opencv_zoo (YuNet, Shiqi Yu)",
+      "use": "find faces, only on cameras with known people turned on (640x640)"
+    },
+    {
+      "file": "face_recognition_sface_2021dec_int8bq.onnx",
+      "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_recognition_sface/face_recognition_sface_2021dec_int8bq.onnx",
+      "sha256": "fb143eea07838aa532d1c95df5f69899974ea0140e1fba05e94204be13ed74ee",
+      "size": 10667852,
+      "license": "Apache-2.0",
+      "source": "opencv/opencv_zoo (SFace, Yaoyao Zhong; block-quantised by OpenCV)",
+      "use": "face vectors of enrolled people (112x112 RGB, CPU)"
+    }
+  ],
+  "onnxruntime": {
+    "version": "1.22.0",
+    "license": "MIT",
+    "targets": {
+      "darwin_arm64": {
+        "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-osx-arm64-1.22.0.tgz",
+        "sha256": "cab6dcbd77e7ec775390e7b73a8939d45fec3379b017c7cb74f5b204c1a1cc07",
+        "lib": "onnxruntime-osx-arm64-1.22.0/lib/libonnxruntime.1.22.0.dylib",
+        "as": "libonnxruntime.dylib"
+      },
+      "darwin_amd64": {
+        "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-osx-x86_64-1.22.0.tgz",
+        "sha256": "e4ec94a7696de74fb1b12846569aa94e499958af6ffa186022cfde16c9d617f0",
+        "lib": "onnxruntime-osx-x86_64-1.22.0/lib/libonnxruntime.1.22.0.dylib",
+        "as": "libonnxruntime.dylib"
+      },
+      "windows_amd64": {
+        "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-win-x64-1.22.0.zip",
+        "sha256": "174c616efc0271194488642a72f1a514e01487da4dfe84c49296d66e40ebe0da",
+        "lib": "onnxruntime-win-x64-1.22.0/lib/onnxruntime.dll",
+        "as": "onnxruntime.dll"
+      }
+    }
+  }
+}

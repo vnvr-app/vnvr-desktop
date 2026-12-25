@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 64" fill="none">
+  <!-- VNVR Official Horizontal Lockup (Dark Surface) — Exact 0.0625x scale of vnvr-icon.svg (full lens) -->
+  <defs>
+    <clipPath id="vnvr-clip-dk"><rect width="64" height="64" rx="13"/></clipPath>
+    <linearGradient id="lk-bg-dk" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1"/><stop offset="50%" stop-color="#2563EB"/><stop offset="100%" stop-color="#06B6D4"/>
+    </linearGradient>
+    <radialGradient id="lk-tl-dk" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(232 168) rotate(45) scale(760)">
+      <stop offset="0%" stop-color="#A5B4FC" stop-opacity="0.34"/><stop offset="100%" stop-color="#A5B4FC" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lk-da-dk" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(144 944) rotate(-35) scale(720)">
+      <stop offset="0%" stop-color="#1E1B4B" stop-opacity="0.4"/><stop offset="100%" stop-color="#1E1B4B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lk-dome-dk" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(420 396) rotate(48) scale(440)">
+      <stop offset="0%" stop-color="#1E3A8A"/><stop offset="58%" stop-color="#0F172A"/><stop offset="100%" stop-color="#070B16"/>
+    </radialGradient>
+    <linearGradient id="lk-rec-dk" x1="476" y1="272" x2="548" y2="344" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF5E5E"/><stop offset="100%" stop-color="#DC2626"/>
+    </linearGradient>
+  </defs>
+
+  <g clip-path="url(#vnvr-clip-dk)">
+    <g transform="scale(0.0625)">
+      <rect width="1024" height="1024" fill="url(#lk-bg-dk)"/>
+      <rect width="1024" height="1024" fill="url(#lk-da-dk)"/>
+      <rect width="1024" height="1024" fill="url(#lk-tl-dk)"/>
+      <g transform="translate(512 512) scale(1.17) translate(-512 -512)"><!-- lens enlarged 17% (2026-12-19) -->
+      <circle cx="512" cy="512" r="404" fill="#0B1226" fill-opacity="0.25"/>
+      <circle cx="512" cy="512" r="392" fill="#E2E8F0" fill-opacity="0.9"/>
+      <circle cx="512" cy="512" r="376" fill="url(#lk-dome-dk)"/>
+      <circle cx="512" cy="512" r="350" stroke="#60A5FA" stroke-opacity="0.25" stroke-width="6"/>
+      <g stroke-linecap="round">
+      <path d="M226 640A320 320 0 0 1 214 430" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="14"/>
+      <path d="M806 430A320 320 0 0 1 790 650" stroke="#FFFFFF" stroke-opacity="0.15" stroke-width="12"/>
+      </g>
+      <g transform="translate(512 524) scale(0.66) translate(-512 -512)">
+      <path d="M512 588.7L624.2 292.6Q632 272 654 272H758Q780 272 772.2 292.6L593.8 763.4Q589.6 774.4 582.4 779.2L512 588.7Z" fill="#FFFFFF" fill-opacity="0.78"/>
+      <path d="M251.8 292.6Q244 272 266 272H370Q392 272 399.8 292.6L582.4 779.2Q575.6 784 564 784H460Q438 784 430.2 763.4L251.8 292.6Z" fill="#FFFFFF"/>
+      <circle cx="512" cy="308" r="76" fill="#FFFFFF"/>
+      <circle cx="512" cy="308" r="48" fill="url(#lk-rec-dk)"/>
+      </g>
+      </g>
+    </g>
+  </g>
+
+  <g transform="translate(80, 0)" fill="#F2F3F5">
+    <path d="M0 14H8.2L15 38.5L21.8 14H30L18.8 50H11.2L0 14Z"/>
+    <path d="M33 14H40.2L54.8 37.8V14H62V50H54.8L40.2 26.2V50H33V14Z"/>
+    <path d="M66 14H74.2L81 38.5L87.8 14H96L84.8 50H77.2L66 14Z"/>
+    <path fill-rule="evenodd" clip-rule="evenodd" d="M99 14H114.5C121.8 14 126.5 18.4 126.5 25C126.5 30.2 123.3 34.1 118.2 35.4L127.5 50H119L110.6 36H106.2V50H99V14ZM106.2 20.4V29.6H114C117.4 29.6 119.3 27.9 119.3 25C119.3 22.1 117.4 20.4 114 20.4H106.2Z"/>
+  </g>
+</svg>

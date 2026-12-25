@@ -1,0 +1,39 @@
+# Go
+/core/bin/
+*.exe
+*.test
+*.out
+# Node / Tauri
+node_modules/
+/ui/dist/
+/ui/src-tauri/target/
+# Local config & secrets
+.env
+.env.shared
+*.local.yaml
+/secrets/
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+# go2rtc sidecar binaries (fetched and checksum-verified, never committed)
+/core/third_party/bin/
+# vnvr-ai models (fetched and checksum-verified by scripts/fetch-ai, never committed)
+/core/third_party/models/
+# Test videos for AI (scripts/fetch-samples.sh): local only, never committed.
+/core/third_party/samples/
+# Sidecars for bundle.externalBin, made by scripts/build-sidecars
+/ui/src-tauri/binaries/
+# vnvr-ai models and ONNX Runtime staged for the bundle (scripts/build-sidecars)
+/ui/src-tauri/ai/
+/ui/src-tauri/ai-runtime/
+# Licence notices staged for the bundle (scripts/build-sidecars)
+/ui/src-tauri/licenses/
+# FFmpeg source and build tree (scripts/build-ffmpeg)
+/core/third_party/build/
+/ui/src-tauri/tauri.sign.conf.json
+core/bin/
+# Wrangler local state
+.wrangler/
+.env.tunnel

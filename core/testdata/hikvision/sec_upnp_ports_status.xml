@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<portStatusList version="2.0" xmlns="http://www.hikvision.com/ver20/XMLSchema">
+<portStatus>
+<portType>http</portType>
+<internalPort>80</internalPort>
+<externalPort>8080</externalPort>
+<status>valid</status>
+</portStatus>
+<portStatus>
+<portType>rtsp</portType>
+<internalPort>554</internalPort>
+<externalPort>554</externalPort>
+<status>invalid</status>
+</portStatus>
+<portStatus>
+<portType>server</portType>
+<internalPort>8000</internalPort>
+<externalPort>8000</externalPort>
+<status>valid</status>
+</portStatus>
+</portStatusList>

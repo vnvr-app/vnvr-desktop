@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<InputProxyChannelStatusList version="2.0" xmlns="http://www.hikvision.com/ver20/XMLSchema">
+<InputProxyChannelStatus version="2.0">
+<id>1</id>
+<sourceInputPortDescriptor><proxyProtocol>HIKVISION</proxyProtocol><ipAddress>192.168.254.2</ipAddress><managePortNo>8000</managePortNo><srcInputPort>1</srcInputPort><streamType>auto</streamType></sourceInputPortDescriptor>
+<online>true</online>
+<chanDetectResult>connect</chanDetectResult>
+</InputProxyChannelStatus>
+<InputProxyChannelStatus version="2.0">
+<id>2</id>
+<sourceInputPortDescriptor><proxyProtocol>HIKVISION</proxyProtocol><ipAddress>192.168.254.3</ipAddress><managePortNo>8000</managePortNo><srcInputPort>1</srcInputPort><streamType>auto</streamType></sourceInputPortDescriptor>
+<online>true</online>
+<chanDetectResult>connect</chanDetectResult>
+</InputProxyChannelStatus>
+<InputProxyChannelStatus version="2.0">
+<id>3</id>
+<sourceInputPortDescriptor><proxyProtocol>ONVIF</proxyProtocol><ipAddress>192.168.254.4</ipAddress><managePortNo>80</managePortNo><srcInputPort>1</srcInputPort><streamType>auto</streamType></sourceInputPortDescriptor>
+<online>false</online>
+<chanDetectResult>netUnreachable</chanDetectResult>
+</InputProxyChannelStatus>
+<InputProxyChannelStatus version="2.0">
+<id>4</id>
+<sourceInputPortDescriptor><proxyProtocol>HIKVISION</proxyProtocol><ipAddress>192.168.254.5</ipAddress><managePortNo>8000</managePortNo><srcInputPort>1</srcInputPort><streamType>auto</streamType></sourceInputPortDescriptor>
+<online>true</online>
+<chanDetectResult>connect</chanDetectResult>
+</InputProxyChannelStatus>
+</InputProxyChannelStatusList>

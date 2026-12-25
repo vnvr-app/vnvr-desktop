@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <!-- VNVR Monochrome Stencil (full lens: ring + V + REC dot) for 16px system tray, Android themed / iOS tinted icons and VNVR Box silkscreen -->
+  <circle cx="12" cy="12" r="9.75" stroke="currentColor" stroke-width="1.7"/>
+  <path d="M12 14.05L14.75 7.15H17.3L13.4 17.25H10.6L6.7 7.15H9.25L12 14.05Z" fill="currentColor"/>
+  <circle cx="12" cy="7.7" r="1.55" fill="currentColor"/>
+</svg>

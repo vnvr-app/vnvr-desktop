@@ -1,0 +1,62 @@
+--myboundary
+Content-Type: text/plain
+Content-Length: 9
+
+Heartbeat
+--myboundary
+Content-Type: text/plain
+Content-Length: 37
+
+Code=VideoMotion;action=Start;index=0
+--myboundary
+Content-Type: text/plain
+Content-Length: 175
+
+Code=CrossLineDetection;action=Start;index=2;data={
+   "Class" : "Normal",
+   "Direction" : "LeftToRight",
+   "Name" : "Rule1",
+   "Object" : { "ObjectType" : "Human" }
+}
+--myboundary
+Content-Type: text/plain
+Content-Length: 122
+
+Code=NewFile;action=Pulse;index=0;data={
+   "File" : "/mnt/dvr/2026-12-17/001/dav/10/10.00.00-10.00.30[M][0@0][0].dav"
+}
+--myboundary
+Content-Type: text/plain
+Content-Length: 9
+
+Heartbeat
+--myboundary
+Content-Type: text/plain
+Content-Length: 174
+
+Code=CrossLineDetection;action=Stop;index=2;data={
+   "Class" : "Normal",
+   "Direction" : "LeftToRight",
+   "Name" : "Rule1",
+   "Object" : { "ObjectType" : "Human" }
+}
+--myboundary
+Content-Type: text/plain
+Content-Length: 36
+
+Code=VideoMotion;action=Stop;index=0
+--myboundary
+Content-Type: text/plain
+Content-Length: 35
+
+Code=VideoLoss;action=Start;index=5
+--myboundary
+Content-Type: text/plain
+Content-Length: 36
+
+Code=AlarmLocal;action=Pulse;index=1
+--myboundary
+Content-Type: text/plain
+Content-Length: 36
+
+Code=TimeChange;action=Pulse;index=0

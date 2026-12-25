@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<StreamingChannelList version="2.0" xmlns="http://www.isapi.org/ver20/XMLSchema">
+<StreamingChannel version="2.0">
+<id>101</id>
+<channelName>Camera 01</channelName>
+<enabled>true</enabled>
+<Transport><ControlProtocolList><ControlProtocol><streamingTransport>RTSP</streamingTransport></ControlProtocol></ControlProtocolList></Transport>
+<Video>
+<enabled>true</enabled>
+<videoInputChannelID>1</videoInputChannelID>
+<videoCodecType>H.265</videoCodecType>
+<videoScanType>progressive</videoScanType>
+<videoResolutionWidth>2688</videoResolutionWidth>
+<videoResolutionHeight>1520</videoResolutionHeight>
+<videoQualityControlType>VBR</videoQualityControlType>
+<maxFrameRate>2000</maxFrameRate>
+</Video>
+<Audio>
+<enabled>true</enabled>
+<audioCompressionType>G.711ulaw</audioCompressionType>
+</Audio>
+</StreamingChannel>
+<StreamingChannel version="2.0">
+<id>102</id>
+<channelName>Camera 01</channelName>
+<enabled>true</enabled>
+<Transport><ControlProtocolList><ControlProtocol><streamingTransport>RTSP</streamingTransport></ControlProtocol></ControlProtocolList></Transport>
+<Video>
+<enabled>true</enabled>
+<videoInputChannelID>1</videoInputChannelID>
+<videoCodecType>H.264</videoCodecType>
+<videoScanType>progressive</videoScanType>
+<videoResolutionWidth>640</videoResolutionWidth>
+<videoResolutionHeight>480</videoResolutionHeight>
+<videoQualityControlType>VBR</videoQualityControlType>
+<maxFrameRate>2000</maxFrameRate>
+</Video>
+<Audio>
+<enabled>true</enabled>
+<audioCompressionType>G.711ulaw</audioCompressionType>
+</Audio>
+</StreamingChannel>
+</StreamingChannelList>

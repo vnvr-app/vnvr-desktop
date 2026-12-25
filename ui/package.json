@@ -1,0 +1,39 @@
+{
+  "name": "vnvr-ui",
+  "private": true,
+  "version": "0.5.1",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "dev": "vite",
+    "dev:mock": "vite --mode mock",
+    "build": "svelte-check --tsconfig ./tsconfig.json && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "tokens": "node scripts/build-tokens.mjs",
+    "i18n": "node scripts/i18n-extract.mjs",
+    "tauri": "tauri",
+    "sidecars": "go -C ../scripts/build-sidecars run .",
+    "bundle": "tauri build --config src-tauri/tauri.bundle.conf.json",
+    "tauri:mock": "tauri dev --config src-tauri/tauri.mock.conf.json"
+  },
+  "dependencies": {
+    "@fontsource/be-vietnam-pro": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@lucide/svelte": "^1.93.0",
+    "@tauri-apps/api": "^2.12.5",
+    "jsqr": "1.4.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tauri-apps/cli": "^2.12.6",
+    "@types/node": "^26.6.12",
+    "jsdom": "^31.3.0",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

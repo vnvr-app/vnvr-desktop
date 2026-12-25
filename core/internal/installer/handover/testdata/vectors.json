@@ -1,0 +1,59 @@
+{
+  "installerSeed": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+  "receiveSeed": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+  "receiveLink": "vnvr://receive?exp=1798113600\u0026n=%C4%90i%E1%BB%87n+tho%E1%BA%A1i\u0026pk=gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q\u0026v=1",
+  "receiverFingerprint": "0354 9004 2037 6900 2509",
+  "installerFingerprint": "7176 7069 6901 2973 0094",
+  "now": 1798113000,
+  "payload": {
+    "v": 1,
+    "type": "handover",
+    "ts": 1798113000,
+    "exp": 1798199400,
+    "installer": {
+      "name": "Anh Thành",
+      "phone": "0900000000",
+      "keepsPassword": true
+    },
+    "projects": [
+      {
+        "id": "project-1",
+        "name": "Nhà Anh Trần Văn Nam",
+        "revision": 2,
+        "warrantyUntil": "2027-12-24",
+        "devices": [
+          {
+            "id": "device-1",
+            "name": "Cổng",
+            "link": "address",
+            "vendor": "dahua",
+            "host": "192.168.1.64",
+            "port": 80,
+            "rtspPort": null,
+            "user": "admin",
+            "password": "not-a-real-password",
+            "channels": [
+              {
+                "n": 1,
+                "name": "Cổng"
+              }
+            ]
+          }
+        ],
+        "removed": [
+          "device-0"
+        ]
+      }
+    ]
+  },
+  "packet": {
+    "v": 1,
+    "to": "ni4ahvpqlgicuhdn",
+    "from": "gr2q7gf5lh6pzfdn",
+    "pk": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+    "eph": "pIxaaikzNQZNiTLbbfg9bY2yhokCX6O9HUADw87mSzs",
+    "nonce": "7WEW6LyYc8HHzmhh3Yx-1d81ubjN-3dj",
+    "ct": "aosNj9_dXdgpgZ8YSUBPhnu0TDu8Y08X_0-U2hMfn_DNs5EosrKkFN8LosmhCFcFjZDsett9CfDEDCSzEGyICiX6B0UvkcivTaGE2jvkjTXwIyoX123v6J0UGBHtWnmv67picBabJiKN5ooBI8Dt6_3hym8FHzKpxfqeLYQSedAQu1Np3RQSdke7DOmwRIpZbT1afentKiE6WdmNchBm4V25juJ8BTXL2dfzyiVRExv1VYTT2uRK-J_1VH46HMO04S89d127mzECNvn79x3eBso3lLfNPHevbO3kLXHZGEBsVOvJqWjTduVmGh0YE5b8ddYdaYa0xxd5svpDWwpMoqBajY-w0eeVJSTNlE33pLTo-fBm9xxB5FwxeIQiZ9vsY8nm7Z2isbPCtcxE-4dkJ8kmgPG9N-fpgR9DjYuovoU63RArN_OYCnpFiSeZcyYS9XZK2UVBEOIFkf43lQHur6NT",
+    "sig": "26tKDV2XH_BVC44CYGCjwlo0z9R4EcbN227rckXEzJwS3OI5hW61xH6Q6AVOz35CjScUWRw0FouRa2pt9lRsDw"
+  }
+}

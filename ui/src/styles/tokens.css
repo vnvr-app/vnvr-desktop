@@ -1,0 +1,180 @@
+/* Generated from ui/design/tokens.json by ui/scripts/build-tokens.mjs. Do not edit by hand. */
+
+:root {
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-full: 999px;
+  --control-sm: 28px;
+  --control-md: 32px;
+  --control-lg: 40px;
+  --touch-min: 44px;
+}
+
+/* dark is the default theme. */
+:root, [data-theme="dark"] {
+  color-scheme: dark;
+  --bg-000: #141518;
+  --bg-100: #1b1c20;
+  --bg-200: #25272c;
+  --bg-300: #30323a;
+  --line-100: #2d2f35;
+  --line-200: #6e737e;
+  --ink: #f2f3f5;
+  --ink-muted: #b4b8c0;
+  --ink-subtle: #959aa4;
+  --brand: #60a5fa;
+  --brand-hover: #93c5fd;
+  --on-brand: #08142c;
+  --brand-fill: #2563eb;
+  --brand-fill-hover: #3b82f6;
+  --on-brand-fill: #ffffff;
+  --brand-soft: #192848;
+  --brand-gradient: linear-gradient(135deg, #6366f1 0%, #2563eb 50%, #06b6d4 100%);
+  --live: #dc2626;
+  --on-live: #ffffff;
+  --danger: #f87171;
+  --line-count: #e24d8b;
+  --chart-in: #338ced;
+  --chart-out: #e76624;
+  --danger-soft: #3b1a1d;
+  --warn: #f5b335;
+  --warn-dot: #f5b335;
+  --warn-soft: #3a2c10;
+  --ok: #4ade80;
+  --tone-indigo: #2563eb;
+  --tone-teal: #0f766e;
+  --tone-orange: #c2410c;
+  --tone-amber: #e0a526;
+  --tone-violet: #6d28d9;
+  --tone-rose: #be123c;
+  --tone-green: #15803d;
+  --tone-slate: #1f2430;
+  --on-tone: #ffffff;
+  --on-tone-amber: #1c1400;
+  --video-bg: #050608;
+  --video-scrim: rgba(5,6,8,0.72);
+  --on-video: #f5f6f8;
+  --video-ring: #60a5fa;
+  --focus: var(--brand);
+  --shadow-overlay: 0 12px 32px rgba(0,0,0,0.55);
+}
+
+/* Follow the OS until the user picks a theme (data-theme on <html>). */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --bg-000: #f2f3f5;
+    --bg-100: #ffffff;
+    --bg-200: #f4f5f7;
+    --bg-300: #e4e6eb;
+    --line-100: #e2e4e9;
+    --line-200: #7c828e;
+    --ink: #14161a;
+    --ink-muted: #4a4f59;
+    --ink-subtle: #626875;
+    --brand: #2563eb;
+    --brand-hover: #1d4ed8;
+    --on-brand: #ffffff;
+    --brand-fill: #2563eb;
+    --brand-fill-hover: #1d4ed8;
+    --on-brand-fill: #ffffff;
+    --brand-soft: #dbeafe;
+    --brand-gradient: linear-gradient(135deg, #6366f1 0%, #2563eb 50%, #06b6d4 100%);
+    --live: #dc2626;
+    --on-live: #ffffff;
+    --danger: #b91c1c;
+    --line-count: #d63384;
+    --chart-in: #257de0;
+    --chart-out: #f47230;
+    --danger-soft: #fde8e8;
+    --warn: #8a4b00;
+    --warn-dot: #d97706;
+    --warn-soft: #fdf1d8;
+    --ok: #15803d;
+    --tone-indigo: #2563eb;
+    --tone-teal: #0f766e;
+    --tone-orange: #c2410c;
+    --tone-amber: #e0a526;
+    --tone-violet: #6d28d9;
+    --tone-rose: #be123c;
+    --tone-green: #15803d;
+    --tone-slate: #1f2430;
+    --on-tone: #ffffff;
+    --on-tone-amber: #1c1400;
+    --video-bg: #050608;
+    --video-scrim: rgba(5,6,8,0.72);
+    --on-video: #f5f6f8;
+    --video-ring: #60a5fa;
+    --focus: var(--brand);
+    --shadow-overlay: 0 12px 32px rgba(15,20,25,0.16);
+  }
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-000: #f2f3f5;
+  --bg-100: #ffffff;
+  --bg-200: #f4f5f7;
+  --bg-300: #e4e6eb;
+  --line-100: #e2e4e9;
+  --line-200: #7c828e;
+  --ink: #14161a;
+  --ink-muted: #4a4f59;
+  --ink-subtle: #626875;
+  --brand: #2563eb;
+  --brand-hover: #1d4ed8;
+  --on-brand: #ffffff;
+  --brand-fill: #2563eb;
+  --brand-fill-hover: #1d4ed8;
+  --on-brand-fill: #ffffff;
+  --brand-soft: #dbeafe;
+  --brand-gradient: linear-gradient(135deg, #6366f1 0%, #2563eb 50%, #06b6d4 100%);
+  --live: #dc2626;
+  --on-live: #ffffff;
+  --danger: #b91c1c;
+  --line-count: #d63384;
+  --chart-in: #257de0;
+  --chart-out: #f47230;
+  --danger-soft: #fde8e8;
+  --warn: #8a4b00;
+  --warn-dot: #d97706;
+  --warn-soft: #fdf1d8;
+  --ok: #15803d;
+  --tone-indigo: #2563eb;
+  --tone-teal: #0f766e;
+  --tone-orange: #c2410c;
+  --tone-amber: #e0a526;
+  --tone-violet: #6d28d9;
+  --tone-rose: #be123c;
+  --tone-green: #15803d;
+  --tone-slate: #1f2430;
+  --on-tone: #ffffff;
+  --on-tone-amber: #1c1400;
+  --video-bg: #050608;
+  --video-scrim: rgba(5,6,8,0.72);
+  --on-video: #f5f6f8;
+  --video-ring: #60a5fa;
+  --focus: var(--brand);
+  --shadow-overlay: 0 12px 32px rgba(15,20,25,0.16);
+}
+
+/* Type styles */
+.vn-text-display { font-family: var(--font-sans); font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -0.01em; }
+.vn-text-title-lg { font-family: var(--font-sans); font-size: 26px; line-height: 34px; font-weight: 700; letter-spacing: -0.01em; }
+.vn-text-title { font-family: var(--font-sans); font-size: 20px; line-height: 28px; font-weight: 600; }
+.vn-text-heading { font-family: var(--font-sans); font-size: 15px; line-height: 22px; font-weight: 600; }
+.vn-text-body { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 400; }
+.vn-text-body-sm { font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-weight: 400; }
+.vn-text-label { font-family: var(--font-sans); font-size: 13px; line-height: 16px; font-weight: 500; }
+.vn-text-overline { font-family: var(--font-sans); font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.06em; }
+.vn-text-data { font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 500; }
+.vn-text-data-sm { font-family: var(--font-mono); font-size: 11px; line-height: 14px; font-weight: 500; }

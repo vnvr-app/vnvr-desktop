@@ -1,0 +1,20 @@
+# Tự bật lại quy tắc tường lửa của VNVR Relay sau mỗi lần khởi động máy.
+# Cài (README › "Chặn TURN gõ vào dịch vụ khác trên máy"):
+#   sudo install -m 755 scripts/turn-firewall.sh /usr/local/sbin/vnvr-turn-firewall
+#   sudo cp deploy/vnvr-turn-firewall.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now vnvr-turn-firewall
+
+[Unit]
+Description=VNVR Relay: chặn coturn gửi gói tới dịch vụ khác trên máy này
+After=network-pre.target ufw.service firewalld.service
+Before=docker.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh /usr/local/sbin/vnvr-turn-firewall add
+ExecStop=/bin/sh /usr/local/sbin/vnvr-turn-firewall remove
+
+[Install]
+WantedBy=multi-user.target

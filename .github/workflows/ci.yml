@@ -1,0 +1,110 @@
+name: ci
+# Runs only when started by hand. Automatic runs on every push and pull
+# request used too many Actions minutes.
+#
+#   gh workflow run ci.yml --ref <branch>                  # our own machines (default)
+#   gh workflow run ci.yml --ref <branch> -f runners=github  # GitHub-hosted (uses minutes)
+#   gh workflow run ci.yml --ref <branch> -f runners=mixed   # our Mac, Windows on GitHub
+#
+# "local" runs on the maintainers' self-hosted runners: a Mac labelled
+# vnvr-mac and a Windows PC labelled vnvr-win (docs/testing-windows.md).
+# Never add push/pull_request triggers while self-hosted runners are used.
+# Without GitHub at all: scripts/ci-local.sh (macOS/Linux) runs the same checks.
+on:
+  workflow_dispatch:
+    inputs:
+      runners:
+        description: Where to run
+        type: choice
+        options: [local, github, mixed]
+        default: github
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macos
+            github: macos-latest
+            local: '["self-hosted","macOS","vnvr-mac"]'
+          - name: windows
+            github: windows-latest
+            local: '["self-hosted","windows","vnvr-win"]'
+    name: core (${{ matrix.name }})
+    runs-on: ${{ (inputs.runners == 'local' || (inputs.runners == 'mixed' && matrix.name == 'macos')) && fromJSON(matrix.local) || matrix.github }}
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - run: git config --global core.autocrlf false
+        working-directory: .
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - run: go vet ./...
+      - run: go test ./...
+
+  core-linux:
+    if: inputs.runners == 'github'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+      - run: go vet ./...
+      - run: go test ./...
+
+  ui:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macos
+            github: macos-latest
+            local: '["self-hosted","macOS","vnvr-mac"]'
+          - name: windows
+            github: windows-latest
+            local: '["self-hosted","windows","vnvr-win"]'
+    name: ui (${{ matrix.name }})
+    runs-on: ${{ (inputs.runners == 'local' || (inputs.runners == 'mixed' && matrix.name == 'macos')) && fromJSON(matrix.local) || matrix.github }}
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - run: git config --global core.autocrlf false
+        working-directory: .
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-bin: false # else it deletes the tools installed in ~/.cargo/bin of our own machines
+          workspaces: ui/src-tauri
+      - run: node scripts/build-tokens.mjs --check
+      - run: node scripts/i18n-extract.mjs --strict
+      - run: node --test --experimental-strip-types src/i18n/i18n.test.ts
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test
+      - run: pnpm build
+      - run: cargo check --locked
+        working-directory: ui/src-tauri
+      - run: cargo test --locked
+        working-directory: ui/src-tauri
