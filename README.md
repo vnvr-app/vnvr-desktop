@@ -12,11 +12,15 @@ Download: [latest release](https://github.com/vnvr-app/vnvr-desktop/releases/lat
 
 | Home | Live view |
 |---|---|
-| ![Home: events, monitoring and devices](docs/images/home.webp) | ![Live view with four cameras](docs/images/live-wall.webp) |
+| ![Home](docs/images/home.webp) | ![Live view](docs/images/live-wall.webp) |
 
 | Playback | Events |
 |---|---|
-| ![Playback with a timeline](docs/images/playback.webp) | ![Event list](docs/images/events.webp) |
+| ![Playback](docs/images/playback.webp) | ![Events](docs/images/events.webp) |
+
+| AI zones and counting lines | Vehicle counting |
+|---|---|
+| ![AI zones and counting lines](docs/images/ai-setup.webp) | ![Vehicle counting](docs/images/ai-counting.webp) |
 
 <p><img src="docs/images/phone-live.webp" width="260" alt="Live view on a phone"></p>
 

@@ -12,11 +12,15 @@ Tải về: [bản phát hành mới nhất](https://github.com/vnvr-app/vnvr-de
 
 | Trang chủ | Xem trực tiếp |
 |---|---|
-| ![Trang chủ: sự kiện, giám sát và thiết bị](docs/images/home.webp) | ![Xem trực tiếp bốn camera](docs/images/live-wall.webp) |
+| ![Trang chủ](docs/images/vi/home.webp) | ![Xem trực tiếp](docs/images/vi/live-wall.webp) |
 
 | Xem lại | Sự kiện |
 |---|---|
-| ![Xem lại theo dòng thời gian](docs/images/playback.webp) | ![Danh sách sự kiện](docs/images/events.webp) |
+| ![Xem lại](docs/images/vi/playback.webp) | ![Sự kiện](docs/images/vi/events.webp) |
+
+| Vùng và vạch đếm AI | Đếm xe |
+|---|---|
+| ![Vùng và vạch đếm AI](docs/images/vi/ai-setup.webp) | ![Đếm xe](docs/images/vi/ai-counting.webp) |
 
 <p><img src="docs/images/phone-live.webp" width="260" alt="Xem trực tiếp trên điện thoại"></p>
 
