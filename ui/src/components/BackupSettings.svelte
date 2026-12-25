@@ -13,6 +13,7 @@
   import { isTauri } from '../core/tauri.ts';
   import type { BackupConfig, BackupInfo, BackupManifest } from '../core/index.ts';
   import Dialog from './Dialog.svelte';
+  import BackupDrives from './BackupDrives.svelte';
   import DatabaseBackup from '@lucide/svelte/icons/database-backup';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import History from '@lucide/svelte/icons/history';
@@ -42,6 +43,11 @@
   let confirmSave = $state(false);
 
   function take(i: BackupInfo, keepDraft = false) {
+    // An untouched form follows what the service changed on its own.
+    if (keepDraft && draft && info) {
+      if (JSON.stringify(draft) === JSON.stringify(info.config)) keepDraft = false;
+      else if (info.config.enabled && !i.config.enabled) draft.enabled = false;
+    }
     info = i;
     if (!keepDraft || !draft) {
       draft = structuredClone(i.config);
@@ -69,7 +75,11 @@
     return '';
   });
   const dirty = $derived(!!info && !!draft && (JSON.stringify(draft) !== JSON.stringify(info.config) || (changingPass && !!pass1)));
-  const canSave = $derived(!!draft && !busy && (!draft.enabled || !!draft.folder) && (!needPass || (!passProblem && !!pass1) || (!draft.enabled && !pass1 && !info?.hasPassphrase && !changingPass)));
+  // A connected storage is a destination too; the folder is then optional.
+  const connected = $derived((info?.clouds ?? []).filter((c) => c.connected));
+  const connectedNames = $derived(connected.map((c) => ({ 'google-drive': 'Google Drive', onedrive: 'OneDrive', dropbox: 'Dropbox', webdav: 'WebDAV', s3: 'S3' })[c.kind]).join(', '));
+  const hasTarget = $derived(!!draft?.folder || connected.length > 0);
+  const canSave = $derived(!!draft && !busy && (!draft.enabled || hasTarget) && (!needPass || (!passProblem && !!pass1) || (!draft.enabled && !pass1 && !info?.hasPassphrase && !changingPass)));
   const locationName = $derived.by(() => {
     const l = info?.locations.find((x) => x.path === draft?.folder);
     return l ? l.name : t('Another folder');
@@ -212,6 +222,12 @@
               <span><b>{l.name}</b><small>{l.path}</small></span>
             </label>
           {/each}
+          {#if connected.length}
+            <label class="bk-place" class:bk-place--on={!other && !draft.folder}>
+              <input type="radio" name="bk-place" checked={!other && !draft.folder} onchange={() => { other = false; draft!.folder = ''; }} />
+              <span><b>{t('No folder')}</b><small>{t('Only the connected storage: {names}', { names: connectedNames })}</small></span>
+            </label>
+          {/if}
           <label class="bk-place" class:bk-place--on={other}>
             <input type="radio" name="bk-place" checked={other} onchange={() => { other = true; if (info!.locations.some((l) => l.path === draft!.folder)) draft!.folder = ''; }} />
             <span><b>{t('Another folder')}</b><small>{t('A NAS share, a USB drive, or the folder of another drive app.')}</small></span>
@@ -280,6 +296,8 @@
     </div>
   </section>
 
+  <BackupDrives {info} onchange={(i) => take(i, true)} onrestore={(p) => startRestore(p)} />
+
   <section class="vn-section">
     <div class="vn-section__head"><History class="vn-ico--lg" /><h2>{t('Backups')}</h2></div>
     <div class="vn-card vn-col" style:gap="var(--space-3)">
@@ -299,7 +317,7 @@
             {info.config.enabled && info.status.nextAt ? t('Next backup {when}', { when: when(info.status.nextAt) }) : t('Scheduled backups are off.')}
           </span>
         </div>
-        <button class="vn-btn vn-btn--secondary" disabled={busy || info.status.running || !info.config.folder || !info.hasPassphrase || dirty}
+        <button class="vn-btn vn-btn--secondary" disabled={busy || info.status.running || (!info.config.folder && !connected.length) || !info.hasPassphrase || dirty}
           title={dirty ? t('Save your changes first') : ''} onclick={runNow}><DatabaseBackup />{t('Back up now')}</button>
       </div>
 
@@ -328,6 +346,7 @@
   <Dialog open={confirmSave} size="sm" title={draft.enabled ? t('Turn on scheduled backups?') : t('Save backup settings?')} onclose={() => (confirmSave = false)}>
     <ul class="app-confirm-list">
       {#if draft.folder}<li>{t('Backups go to {name}: {path}', { name: locationName, path: draft.folder })}</li>{/if}
+      {#if connected.length}<li>{t('Each backup is also uploaded to {names}.', { names: connectedNames })}</li>{/if}
       <li>
         {draft.schedule === 'weekly'
           ? t('Every {day} at {time}', { day: weekdays[draft.weekday], time: draft.time })

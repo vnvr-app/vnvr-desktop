@@ -229,6 +229,9 @@ Checks run 2 minutes after start (or a day after the last run), then every 24 ho
 | `audit.export` | `{from?, to?, kinds?, actor?}` → `{path, count}` (CSV in `Documents/VNVR`) |
 | `backup.get` / `set` / `run` | scheduled backup settings and status |
 | `backup.inspect` / `restore` | `{path, passphrase}` |
+| `backup.connect` | `{kind, url?, user?, password?, region?, bucket?, vietnamese?}` → `{url?, info}`; `url` is the sign-in page to open. Local only, as all `backup.*`. See [cloud-backup.md](cloud-backup.md) |
+| `backup.disconnect` | `{kind}` → backup info |
+| `backup.remoteFiles` / `fetch` | `{kind}` → `{files}` / `{kind, id}` → `{path}` of the downloaded file, ready for `backup.restore` |
 | `stats.get` / `set` | — / `{enabled}` → `{available, asked, enabled}` (anonymous install statistics) |
 
 Entries are hash-chained (SHA-256) and never contain secrets. Retention: `audit.retentionDays` 30–3650, default 365.
@@ -262,7 +265,7 @@ HubCloud = {
 
 ## Notifications from the core
 
-`devices.changed`, `devices.follow`, `stream.state {trackId, state: "playing"|"reconnecting"|"offline"|"closed", reason?}`, `events.new {event}` (again with the same id when it ends), `ai.status`, `ai.download`, `ai.result`, `ai.scan.progress` (≤ 1/s per job), `ai.tracks`, `ai.gates.changed`, `ai.lab.progress`, `tools.speed`, `security.changed`, `security.alert`, `installer.changed`, `installer.bulk`, `audit.new`, `backup.status`, `notification`, `notifications.changed`, `handover.receive.changed`, `hub.changed`, `hub.clients.changed`, `hub.sessions.changed`, `hub.cloud.changed`.
+`devices.changed`, `devices.follow`, `stream.state {trackId, state: "playing"|"reconnecting"|"offline"|"closed", reason?}`, `events.new {event}` (again with the same id when it ends), `ai.status`, `ai.download`, `ai.result`, `ai.scan.progress` (≤ 1/s per job), `ai.tracks`, `ai.gates.changed`, `ai.lab.progress`, `tools.speed`, `security.changed`, `security.alert`, `installer.changed`, `installer.bulk`, `audit.new`, `backup.status`, `backup.signInFailed {kind, error}`, `notification`, `notifications.changed`, `handover.receive.changed`, `hub.changed`, `hub.clients.changed`, `hub.sessions.changed`, `hub.cloud.changed`.
 
 Device events: one connection per device that supports them (Dahua `eventManager.cgi`, Hikvision `alertStream`); reconnect 1 s doubling to 1 min, 15 min after a refused login.
 

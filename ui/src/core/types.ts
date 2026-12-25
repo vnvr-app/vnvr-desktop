@@ -873,6 +873,10 @@ export interface Methods {
   'backup.run': [Record<string, never>, BackupInfo];
   'backup.inspect': [{ path: string; passphrase: string }, { manifest: BackupManifest; size: number; newer?: boolean }];
   'backup.restore': [{ path: string; passphrase: string }, { pending: BackupPending }];
+  'backup.connect': [{ kind: BackupDriveKind } & BackupDriveParams, { url?: string; info: BackupInfo }];
+  'backup.disconnect': [{ kind: BackupDriveKind }, BackupInfo];
+  'backup.remoteFiles': [{ kind: BackupDriveKind }, { files: BackupRemoteFile[] }];
+  'backup.fetch': [{ kind: BackupDriveKind; id: string }, { path: string }];
   'ai.vehicles.export': [{ format?: ExportFormat; labels?: string[]; template?: boolean }, ExportFile];
   'ai.vehicles.parse': [{ name: string; data: string }, { rows: (Omit<FleetVehicle, 'id' | 'created'> & { line: number })[]; bad?: number[]; header?: boolean }];
   'ai.vehicles.list': [{ query?: string }, { vehicles: FleetVehicle[] }];
@@ -1150,6 +1154,7 @@ export interface Notifications {
   'ai.gates.changed': Record<string, never>;
   'ai.people.changed': Record<string, never>;
   'backup.status': BackupInfo;
+  'backup.signInFailed': { kind: BackupDriveKind; error: string };
   'tools.speed': ToolsSpeedState;
   'security.changed': SecurityResult;
   'security.alert': SecurityAlert;
@@ -1172,6 +1177,7 @@ export type Notification =
   | { method: 'ai.status'; params: AIStatus }
   | { method: 'ai.tracks'; params: AITracks }
   | { method: 'backup.status'; params: BackupInfo }
+  | { method: 'backup.signInFailed'; params: { kind: BackupDriveKind; error: string } }
   | { method: 'tools.speed'; params: ToolsSpeedState }
   | { method: 'security.changed'; params: SecurityResult }
   | { method: 'security.alert'; params: SecurityAlert }
@@ -2214,7 +2220,40 @@ export interface BackupPending {
   safety?: string;
   at: string;
 }
+export type BackupDriveKind = 'google-drive' | 'onedrive' | 'dropbox' | 'webdav' | 's3';
+/** A storage VNVR uploads backups to itself. */
+export interface BackupDrive {
+  kind: BackupDriveKind;
+  /** This build can connect it. */
+  available: boolean;
+  connected: boolean;
+  account: string;
+  pending?: string;
+  uploading?: boolean;
+  lastAt?: string;
+  lastSuccessAt?: string;
+  error?: string;
+  reconnect?: boolean;
+  failures?: number;
+  retryAt?: string;
+}
+/** WebDAV and S3 fields; `vietnamese` is for the sign-in's last page. */
+export interface BackupDriveParams {
+  url?: string;
+  user?: string;
+  password?: string;
+  region?: string;
+  bucket?: string;
+  vietnamese?: boolean;
+}
+export interface BackupRemoteFile {
+  id: string;
+  name: string;
+  size: number;
+  modified: string;
+}
 export interface BackupInfo {
+  clouds: BackupDrive[];
   config: BackupConfig;
   hasPassphrase: boolean;
   status: BackupStatus;

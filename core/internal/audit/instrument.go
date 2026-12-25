@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vnvr-app/vnvr-desktop/core/internal/backup/remote"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/rpc"
 )
@@ -420,6 +421,25 @@ func (l *Log) hooks() map[string]hook {
 			}
 			return KindBackupRun, filepath.Base(r.Status.LastPath), map[string]any{"file": r.Status.LastPath, "size": r.Status.LastSize}, true
 		},
+		rpc.MethodBackupConnect: func(c *call) (string, string, map[string]any, bool) {
+			p, ok := decode[rpc.BackupConnectParams](c.raw)
+			if !ok {
+				return "", "", nil, false
+			}
+			// A sign-in is recorded when it finishes, not when its page opens.
+			if remote.SignsIn(p.Kind) {
+				return "", "", nil, false
+			}
+			// The service and address, never the keys.
+			return KindBackupConfig, string(p.Kind), map[string]any{"drive": string(p.Kind), "action": "connect", "address": withoutLogin(p.URL)}, true
+		},
+		rpc.MethodBackupDisconnect: func(c *call) (string, string, map[string]any, bool) {
+			p, ok := decode[rpc.BackupRemoteParams](c.raw)
+			if !ok {
+				return "", "", nil, false
+			}
+			return KindBackupConfig, string(p.Kind), map[string]any{"drive": string(p.Kind), "action": "disconnect"}, true
+		},
 		rpc.MethodBackupRestore: func(c *call) (string, string, map[string]any, bool) {
 			r, ok := result[rpc.BackupRestoreResult](c.res)
 			if !ok {
@@ -597,4 +617,14 @@ func (l *Log) Instrument(srv *rpc.Server, devices Devices) {
 			}
 		})
 	}
+}
+
+// withoutLogin drops a "user:password@" someone typed into an address.
+func withoutLogin(address string) string {
+	u, err := url.Parse(address)
+	if err != nil {
+		return ""
+	}
+	u.User, u.RawQuery, u.Fragment = nil, "", ""
+	return u.String()
 }

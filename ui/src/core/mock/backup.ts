@@ -2,7 +2,7 @@
 // a fake drive folder, runs that add files, and a restore that "restarts".
 import { RpcError } from '../client.ts';
 import { ErrorCode } from '../types.ts';
-import type { BackupConfig, BackupFile, BackupInfo, BackupManifest, BackupStatus, Notification } from '../types.ts';
+import type { BackupConfig, BackupDrive, BackupDriveKind, BackupDriveParams, BackupFile, BackupInfo, BackupManifest, BackupStatus, Notification } from '../types.ts';
 
 const DRIVE = '/Users/demo/Library/CloudStorage/GoogleDrive-demo@example.com/My Drive';
 
@@ -12,6 +12,12 @@ export class MockBackup {
   status: BackupStatus = { running: false, lastOk: false };
   files: BackupFile[] = [];
   now = () => Date.now();
+  clouds: BackupDrive[] = (['google-drive', 'onedrive', 'dropbox', 'webdav', 's3'] as const).map((kind) => ({ kind, available: true, connected: false, account: '' }));
+  private drive(kind: BackupDriveKind): BackupDrive {
+    const d = this.clouds.find((c) => c.kind === kind);
+    if (!d) throw new RpcError(ErrorCode.Invalid, 'Invalid parameters');
+    return d;
+  }
   constructor(private h: { emit: (n: Notification) => void; devices: () => number }) {}
 
   private info(): BackupInfo {
@@ -22,7 +28,7 @@ export class MockBackup {
     ];
     const kind = locations.find((l) => this.config.folder.startsWith(l.root))?.kind ?? '';
     return structuredClone({ config: this.config, hasPassphrase: !!this.passphrase, status: this.status, kind, locations,
-      files: this.files.filter((f) => f.path.startsWith(this.config.folder + '/')), machine: 'demo-mac' });
+      files: this.files.filter((f) => f.path.startsWith(this.config.folder + '/')), clouds: this.clouds, machine: 'demo-mac' });
   }
 
   private next(from: number): string {
@@ -39,7 +45,7 @@ export class MockBackup {
       const c = p?.config;
       if (!c || !['daily', 'weekly'].includes(c.schedule) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time) || c.keep < 1 || c.keep > 90) throw new RpcError(ErrorCode.Invalid, 'Invalid parameters');
       if (p.passphrase !== undefined && [...p.passphrase].length < 8) throw new RpcError(ErrorCode.Invalid, 'The passphrase needs at least 8 characters');
-      if (c.enabled && !c.folder) throw new RpcError(ErrorCode.Invalid, 'Invalid parameters');
+      if (c.enabled && !c.folder && !this.clouds.some((d) => d.connected)) throw new RpcError(ErrorCode.Invalid, 'Invalid parameters');
       if (c.folder && !c.folder.startsWith('/')) throw new RpcError(ErrorCode.Invalid, 'VNVR cannot write to this folder');
       if (c.enabled && !this.passphrase && p.passphrase === undefined) throw new RpcError(ErrorCode.Invalid, 'Set a backup passphrase first');
       if (p.passphrase !== undefined) this.passphrase = p.passphrase;
@@ -47,8 +53,35 @@ export class MockBackup {
       this.status.nextAt = c.enabled ? this.next(this.now()) : undefined;
       return this.info();
     },
+    'backup.connect': (p: { kind: BackupDriveKind } & BackupDriveParams) => {
+      const d = this.drive(p.kind);
+      const signsIn = p.kind === 'google-drive' || p.kind === 'onedrive' || p.kind === 'dropbox';
+      if (!signsIn && !p.url?.startsWith('http')) throw new RpcError(ErrorCode.Invalid, 'Use an https address (http only for a server on your own network), and fill every field');
+      const done = () => {
+        Object.assign(d, { connected: true, account: signsIn ? 'demo@example.com' : p.url, error: undefined, reconnect: false });
+        this.h.emit({ method: 'backup.status', params: this.info() });
+      };
+      // A sign-in finishes in the browser a moment later.
+      if (signsIn) setTimeout(done, 1500);
+      else done();
+      return { url: signsIn ? 'https://vnvr.app/guide' : undefined, info: this.info() };
+    },
+    'backup.disconnect': (p: { kind: BackupDriveKind }) => {
+      Object.assign(this.drive(p.kind), { connected: false, account: '', lastSuccessAt: undefined });
+      if (this.config.enabled && !this.config.folder && !this.clouds.some((d) => d.connected)) this.config.enabled = false;
+      return this.info();
+    },
+    'backup.remoteFiles': (p: { kind: BackupDriveKind }) => {
+      this.drive(p.kind);
+      return { files: this.files.map((f) => ({ id: f.name, name: f.name, size: f.size, modified: f.modified })) };
+    },
+    'backup.fetch': (p: { kind: BackupDriveKind; id: string }) => {
+      const f = this.files.find((x) => x.name === p.id);
+      if (!f) throw new RpcError(ErrorCode.Invalid, 'The file was not found');
+      return { path: f.path };
+    },
     'backup.run': async () => {
-      if (!this.config.folder) throw new RpcError(ErrorCode.Invalid, 'VNVR cannot write to this folder');
+      if (!this.config.folder && !this.clouds.some((d) => d.connected)) throw new RpcError(ErrorCode.Invalid, 'VNVR cannot write to this folder');
       if (!this.passphrase) throw new RpcError(ErrorCode.Invalid, 'Set a backup passphrase first');
       this.status.running = true;
       this.h.emit({ method: 'backup.status', params: this.info() });
@@ -62,6 +95,7 @@ export class MockBackup {
       for (const old of mine.slice(this.config.keep)) this.files = this.files.filter((f) => f !== old);
       Object.assign(this.status, { running: false, lastAt: now.toISOString(), lastOk: true, lastError: undefined, lastPath: `${this.config.folder}/${name}`, lastSize: size,
         lastSuccessAt: now.toISOString(), failures: 0, nextAt: this.config.enabled ? this.next(this.now()) : undefined });
+      for (const d of this.clouds) if (d.connected) d.lastSuccessAt = now.toISOString();
       const info = this.info();
       this.h.emit({ method: 'backup.status', params: info });
       return info;
