@@ -12,7 +12,8 @@ VNVR là ứng dụng mã nguồn mở (AGPL-3.0) để xem trực tiếp, xem l
 6. [Ghi hình trên máy tính này](recording.md)
 7. [Truy cập từ xa với Hub](hub.md)
 8. [Cảnh báo Telegram](telegram.md)
-9. [Khắc phục sự cố](troubleshooting.md)
+9. [Sao lưu và khôi phục](backup.md)
+10. [Khắc phục sự cố](troubleshooting.md)
 
 ## Quy ước
 
