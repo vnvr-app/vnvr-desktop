@@ -2,6 +2,22 @@
 
 Installers and update packages of **VNVR Desktop** (Windows and macOS). Download the latest version from [Releases](https://github.com/vnvr-app/vnvr-release/releases/latest).
 
+## Screenshots
+
+*Demo data.*
+
+| Home | Live view |
+|---|---|
+| ![Home: events, monitoring and devices](docs/images/home.webp) | ![Live view with four cameras](docs/images/live-wall.webp) |
+
+| Playback | Events |
+|---|---|
+| ![Playback with a timeline](docs/images/playback.webp) | ![Event list](docs/images/events.webp) |
+
+<p><img src="docs/images/phone-live.webp" width="260" alt="Live view on a phone"></p>
+
+## Downloads
+
 | File | For |
 |---|---|
 | `VNVR_<version>_x64-setup.exe` | Windows 10/11, 64-bit |
