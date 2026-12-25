@@ -382,15 +382,41 @@ func TestAlwaysViewable(t *testing.T) {
 	}
 }
 
+// directSession connects a viewer to a Hub over the cap on a path the Hub
+// too sees as direct. Both run on this machine, and with more than one network
+// interface the system may rewrite the viewer's address between them (Docker's
+// NAT rule, as on CI runners). The Hub then sees a peer-reflexive candidate,
+// which it rightly counts as possibly relayed, so connect again.
+func directSession(t *testing.T) (*hubSide, *clientSide) {
+	t.Helper()
+	for range 20 {
+		v := fakes.NewMemVault()
+		ck, _ := identity.Load(v, identity.ClientKey)
+		h := newHub(t, ck.Public().(ed25519.PublicKey))
+		h.relay.Limit = proto.RelayLimitQuota
+		cs := newClientWith(t, h, v, false)
+		waitState(t, cs.c, "online", 20*time.Second)
+		// The Hub learns its path a moment after the viewer is online.
+		path := ""
+		for deadline := time.Now().Add(5 * time.Second); path == "" && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+			if l := h.mgr.List(); len(l) == 1 {
+				path = l[0].Path
+			}
+		}
+		if path == "lan" {
+			return h, cs
+		}
+		t.Logf("Hub path %q, connecting again", path)
+		cs.c.Stop()
+	}
+	t.Fatal("no session the Hub sees as direct")
+	return nil, nil
+}
+
 // TestDirectKeepsHD: over the cap, a session on a direct (here LAN) path
 // costs no TURN and keeps the main stream.
 func TestDirectKeepsHD(t *testing.T) {
-	v := fakes.NewMemVault()
-	ck, _ := identity.Load(v, identity.ClientKey)
-	h := newHub(t, ck.Public().(ed25519.PublicKey))
-	h.relay.Limit = proto.RelayLimitQuota
-	cs := newClientWith(t, h, v, false)
-	waitState(t, cs.c, "online", 20*time.Second)
+	h, cs := directSession(t)
 	if st := cs.c.Status(); st.Path != "lan" {
 		t.Fatalf("path %q, want lan", st.Path)
 	}
