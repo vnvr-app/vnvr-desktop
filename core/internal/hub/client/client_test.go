@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	"github.com/pion/turn/v5"
 
 	"github.com/vnvr-app/vnvr-desktop/core/internal/app"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/fakes"
@@ -338,29 +337,6 @@ func TestReconnect(t *testing.T) {
 	t.Fatalf("no new session: %+v", h.mgr.List())
 }
 
-// startTURN runs a TURN server on 127.0.0.1 for the test and returns its
-// ICE server entry.
-func startTURN(t *testing.T) proto.ICEServer {
-	t.Helper()
-	pc, err := net.ListenPacket("udp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	s, err := turn.NewServer(turn.ServerConfig{
-		Realm: "vnvr-test",
-		AuthHandler: func(ra *turn.RequestAttributes) (string, []byte, bool) {
-			return ra.Username, turn.GenerateAuthKey(ra.Username, ra.Realm, "pass"), true
-		},
-		PacketConnConfigs: []turn.PacketConnConfig{{PacketConn: pc,
-			RelayAddressGenerator: &turn.RelayAddressGeneratorStatic{RelayAddress: net.IPv4(127, 0, 0, 1), Address: "127.0.0.1"}}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close() })
-	return proto.ICEServer{URLs: []string{"turn:" + pc.LocalAddr().String()}, Username: "viewer", Credential: "pass"}
-}
-
 // TestAlwaysViewable: the Hub is over its plan's TURN cap. The relay still
 // gives TURN with the limit (docs/reference/relay-licence.md): a viewer that can only go
 // through TURN connects, and the Hub sends the sub stream in place of the
@@ -382,7 +358,7 @@ func TestAlwaysViewable(t *testing.T) {
 			v := fakes.NewMemVault()
 			ck, _ := identity.Load(v, identity.ClientKey)
 			h := newHub(t, ck.Public().(ed25519.PublicKey))
-			h.relay.ICE = []proto.ICEServer{startTURN(t)}
+			h.relay.ICE = []proto.ICEServer{hubtest.StartTURN(t)}
 			h.relay.Limit = tc.limit
 			cs := newClientWith(t, h, v, true)
 			waitState(t, cs.c, "online", 20*time.Second)
@@ -436,7 +412,7 @@ func TestStandardFallsBackToMain(t *testing.T) {
 	v := fakes.NewMemVault()
 	ck, _ := identity.Load(v, identity.ClientKey)
 	h := newHub(t, ck.Public().(ed25519.PublicKey))
-	h.relay.ICE = []proto.ICEServer{startTURN(t)}
+	h.relay.ICE = []proto.ICEServer{hubtest.StartTURN(t)}
 	h.relay.Limit = proto.RelayLimitQuota
 	cs := newClientWith(t, h, v, true)
 	waitState(t, cs.c, "online", 20*time.Second)

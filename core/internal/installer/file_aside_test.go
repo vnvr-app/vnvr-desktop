@@ -15,10 +15,10 @@ func TestSetAside(t *testing.T) {
 	mustCall(t, s, MethodCustomerSave, map[string]any{"name": "Nam"})
 	mustCall(t, s, MethodCustomerSave, map[string]any{"name": "Ha"})
 
-	if _, err := s.Call(MethodSetAside, `{"dir":"`+dir+`","key":"`+lost+`"}`); err == nil {
+	if _, err := s.Call(MethodSetAside, toJSON(open(lost))); err == nil {
 		t.Fatal("a readable store was set aside")
 	}
-	if _, err := s.Call(MethodOpen, `{"dir":"`+dir+`","key":"`+mine+`"}`); err == nil {
+	if _, err := s.Call(MethodOpen, toJSON(open(mine))); err == nil {
 		t.Fatal("opened with the wrong key")
 	}
 	mustCall(t, s, MethodSetAside, open(mine))
