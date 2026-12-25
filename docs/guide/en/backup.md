@@ -8,15 +8,22 @@ VNVR makes an **encrypted backup** on a schedule: settings, cameras, device logi
 
 You find it in **Settings › Backup**.
 
-## Turn on scheduled backups
+## Turn on automatic backup
 
-1. Turn on **Back up automatically**.
-2. Choose **Where backups go**: the folder of Google Drive, OneDrive or iCloud Drive (if installed), or **Another folder** such as a USB drive or a NAS share. To upload directly only (next section), choose **No folder** after connecting.
-3. Choose **How often** and the time. If the computer is off then, the backup runs when it is on again.
-4. Set a **backup passphrase** of at least 8 characters.
-5. Click **Save**, read the confirmation and accept.
+The top of the page says whether automatic backup is **on** or **off**. To turn it on, do three steps and press the button.
+
+1. **Where backups go**: pick a folder on the computer (the folder of Google Drive, OneDrive or iCloud Drive if installed, a USB drive, a NAS share), or connect your own account in the box below, or both. To upload to the account only, choose **No folder** after connecting.
+2. **Backup passphrase**: at least 8 characters.
+3. **Backup schedule**: how often, the time and how many copies to keep. If the computer is off then, the backup runs when it is on again.
+4. Click **Turn on automatic backup**, read the confirmation and click **Turn on**.
+
+Not ready for a schedule? Click **Save without turning on**: **Back up now** still works. While it is on, apply edits with **Save changes**.
 
 > **Write the passphrase down and keep it somewhere else.** Without it nobody can open the backups, VNVR included.
+
+## Turn off automatic backup
+
+Click **Turn off** at the top of the page. VNVR says what will no longer be saved; confirm and it stops at once. Existing backups and connected accounts stay.
 
 ## Upload straight to your own storage
 

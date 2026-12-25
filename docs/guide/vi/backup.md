@@ -10,13 +10,20 @@ Cài đặt ở **Cài đặt › Sao lưu**.
 
 ## Bật sao lưu tự động
 
-1. Bật **Tự động sao lưu**.
-2. Chọn **Nơi lưu bản sao lưu**: thư mục của Google Drive, OneDrive, iCloud Drive (nếu máy có cài), hoặc **Thư mục khác** như ổ USB, thư mục chia sẻ trên NAS. Nếu chỉ muốn tải thẳng lên mạng (mục sau), chọn **Không dùng thư mục** sau khi đã kết nối.
-3. Chọn **Tần suất** và giờ chạy. Máy tắt vào giờ đó thì VNVR sao lưu khi máy bật lại.
-4. Đặt **mật khẩu sao lưu**, ít nhất 8 ký tự.
-5. Bấm **Lưu**, đọc lại hộp xác nhận rồi đồng ý.
+Đầu trang cho biết sao lưu tự động đang **bật** hay **tắt**. Để bật, làm ba bước rồi bấm nút bật.
+
+1. **Nơi lưu bản sao lưu**: chọn một thư mục trên máy (thư mục của Google Drive, OneDrive, iCloud Drive nếu có cài, ổ USB, thư mục chia sẻ trên NAS), hoặc kết nối tài khoản của bạn ở ô bên dưới, hoặc cả hai. Chỉ muốn tải lên tài khoản thì chọn **Không dùng thư mục** sau khi đã kết nối.
+2. **Mật khẩu sao lưu**: ít nhất 8 ký tự.
+3. **Lịch sao lưu**: tần suất, giờ chạy, số bản giữ lại. Máy tắt vào giờ đó thì VNVR sao lưu khi máy bật lại.
+4. Bấm **Bật sao lưu tự động**, đọc hộp xác nhận rồi bấm **Bật**.
+
+Chưa muốn chạy theo lịch thì bấm **Lưu nhưng chưa bật**: bạn vẫn dùng được **Sao lưu ngay**. Khi đang bật, sửa gì cũng cần bấm **Lưu thay đổi**.
 
 > **Ghi mật khẩu sao lưu ra giấy và cất riêng.** Mất mật khẩu thì không ai mở được bản sao lưu, kể cả VNVR.
+
+## Tắt sao lưu tự động
+
+Bấm **Tắt** ở đầu trang. VNVR cho biết điều gì sẽ không còn được lưu; xác nhận thì tắt ngay. Các bản đã tạo và tài khoản đã kết nối vẫn giữ nguyên.
 
 ## Tải thẳng lên kho lưu trữ của bạn
 

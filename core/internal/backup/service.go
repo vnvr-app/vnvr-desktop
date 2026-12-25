@@ -191,7 +191,7 @@ func (s *Service) Set(ctx context.Context, c Config, passphrase *string) (Config
 	if passphrase != nil && utf8.RuneCountInString(*passphrase) < MinPassphrase {
 		return c, errors.New("passphrase")
 	}
-	_, has := s.Config(ctx)
+	old, has := s.Config(ctx)
 	if c.Enabled && passphrase == nil && !has {
 		return c, ErrNoPassphrase
 	}
@@ -201,8 +201,11 @@ func (s *Service) Set(ctx context.Context, c Config, passphrase *string) (Config
 	}
 	if c.Folder != "" {
 		c.Folder = filepath.Clean(c.Folder)
-		if err := Writable(c.Folder); err != nil {
-			return c, err
+		// An unplugged drive must not stop anyone turning backups off.
+		if c.Enabled || c.Folder != old.Folder {
+			if err := Writable(c.Folder); err != nil {
+				return c, err
+			}
 		}
 	}
 	if passphrase != nil {

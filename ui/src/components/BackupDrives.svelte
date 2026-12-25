@@ -10,7 +10,6 @@
   import { openExternal } from '../core/index.ts';
   import type { BackupDrive, BackupDriveKind, BackupInfo, BackupRemoteFile } from '../core/index.ts';
   import Dialog from './Dialog.svelte';
-  import CloudUpload from '@lucide/svelte/icons/cloud-upload';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
   let { info, onchange, onrestore }: { info: BackupInfo; onchange: (i: BackupInfo) => void; onrestore: (path: string) => void } = $props();
@@ -143,10 +142,9 @@
 </script>
 
 {#if drives.length}
-  <section class="vn-section">
-    <div class="vn-section__head"><CloudUpload class="vn-ico--lg" /><h2>{t('Send to your cloud storage')}</h2></div>
-    <div class="vn-card vn-col" style:gap="var(--space-3)">
-      <p class="app-settings__note">{t('VNVR uploads each encrypted backup straight from this computer to your account. It needs no other app, and nothing goes through VNVR.')}</p>
+  <div class="vn-card vn-col bd-block">
+    <h3 class="bd-title">{t('Upload to your account')}</h3>
+    <p class="app-settings__note">{t('VNVR uploads each encrypted backup itself: no drive app is needed, and nothing goes through VNVR servers.')}</p>
       {#if failed}<div class="vn-banner vn-banner--danger" role="alert"><TriangleAlert /><div>{failed}</div></div>{/if}
       <ul class="bd-list">
         {#each drives as d (d.kind)}
@@ -181,8 +179,7 @@
           </li>
         {/each}
       </ul>
-    </div>
-  </section>
+  </div>
 {/if}
 
 <Dialog open={!!connecting} size="md" title={connecting ? t('Connect {name}', { name: NAMES[connecting] }) : ''} onclose={() => { if (!busy) connecting = null; }}>
@@ -251,6 +248,8 @@
 </Dialog>
 
 <style>
+  .bd-block { gap: var(--space-2); }
+  .bd-title { margin: 0; font-size: 13px; font-weight: 600; }
   .bd-list { list-style: none; margin: 0; padding: 0; }
   .bd-list li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--line-100); flex-wrap: wrap; }
   .bd-text { flex: 1; min-width: 220px; gap: 2px; overflow-wrap: anywhere; }

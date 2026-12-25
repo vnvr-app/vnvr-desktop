@@ -250,3 +250,24 @@ func TestDisconnectStopsUpload(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 }
+
+func TestTurnOffWithFolderGone(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	pass := "đúng mật khẩu"
+	dir := filepath.Join(t.TempDir(), "usb", "VNVR")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	c := Config{Enabled: true, Folder: dir, Schedule: "daily", Time: "02:30", Keep: 3}
+	if _, err := e.svc.Set(ctx, c, &pass); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Dir(dir)); err != nil {
+		t.Fatal(err)
+	}
+	c.Enabled = false
+	if _, err := e.svc.Set(ctx, c, nil); err != nil {
+		t.Fatal(err)
+	}
+}
