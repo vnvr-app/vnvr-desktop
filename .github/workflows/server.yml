@@ -3,7 +3,7 @@
 # builds and publishes nothing.
 #
 #   gh workflow run server.yml --ref <branch>                      # test build, artifacts only
-#   gh workflow run server.yml --ref v0.6.0 -f publish=true        # release
+#   gh workflow run server.yml --ref v0.6.1 -f publish=true        # release
 #
 # publish=true builds with VNVR's servers (the repository variables, as
 # release.yml does), pushes the image to ghcr.io/vnvr-app/vnvr-server and adds
