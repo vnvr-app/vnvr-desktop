@@ -80,9 +80,11 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 	defer c.Close()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	interrupted := make(chan struct{})
 	go func() {
 		<-ctx.Done()
 		_ = c.SetReadDeadline(time.Now())
+		close(interrupted)
 	}()
 
 	br := bufio.NewReaderSize(c, 64<<10)
@@ -261,6 +263,10 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 	// Half-close so the core reads every message before EOF.
 	if tc, ok := c.(*net.TCPConn); ok {
 		_ = tc.CloseWrite()
+		// The interrupt above also sets a read deadline: let it run first,
+		// or it could cut the wait short.
+		cancel()
+		<-interrupted
 		linger(c)
 	}
 }
