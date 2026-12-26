@@ -28,6 +28,36 @@ Với **Địa chỉ luồng RTSP**, dán địa chỉ `rtsp://…`. Nếu đị
 
 **Về bảo mật:** VNVR nói chuyện thẳng với thiết bị trong mạng nội bộ. Video không ra internet, thiết bị không cần mở cổng hay bật P2P.
 
+## Camera EZVIZ
+
+Camera EZVIZ **thường tắt sẵn dịch vụ trong mạng nội bộ**, nên phải bật RTSP một lần trước khi thêm vào VNVR.
+
+### 1. Bật RTSP trên camera
+
+- Mở app EZVIZ (hoặc phần mềm EZVIZ Studio trên máy tính), vào phần cài đặt dịch vụ nội bộ của camera (thường có tên **LAN Live View** › **Local Service Settings**) và bật **RTSP**. Tên và vị trí mục này có thể khác theo mẫu và phiên bản app.
+- Tắt **mã hóa video** cho camera.
+- Tìm **mã xác minh** (verification code) 6 chữ cái trên nhãn camera. Đây là mật khẩu, không phải mật khẩu tài khoản EZVIZ.
+
+### 2. Chọn camera trong kết quả quét
+
+Camera có mã mẫu bắt đầu bằng `CS-` được nhận là **EZVIZ**. Bấm **Chọn**.
+
+### 3. Nhập mã xác minh
+
+VNVR điền sẵn hãng, loại **Địa chỉ luồng RTSP** và địa chỉ dạng `rtsp://<địa chỉ camera>:554/Streaming/Channels/101`. Tên đăng nhập là `admin`, mật khẩu là mã xác minh. Bấm **Thêm thiết bị**.
+
+Nếu nhập tay mà không quét: chọn **Hãng** là EZVIZ rồi thay địa chỉ camera vào địa chỉ luồng.
+
+Thêm bằng RTSP thì xem trực tiếp được và ghi được trên máy này, nhưng không điều khiển xoay camera. Một số mẫu có ONVIF: đổi **Loại** sang ONVIF nếu EZVIZ công bố mẫu của bạn [có hỗ trợ](https://support.ezviz.com/faq/article/Whether-EZVIZ-devices-support-ONVIF-protocol).
+
+### Khi không thêm được
+
+| VNVR báo | Cách xử lý |
+|---|---|
+| Không kết nối được camera | Kiểm tra RTSP đã bật chưa (một số người dùng cho biết nó tự tắt lại sau khi cập nhật firmware), địa chỉ camera, và máy tính có cùng mạng. |
+| Sai tên đăng nhập hoặc mật khẩu | Dùng tên `admin` và mã xác minh. Nếu bạn đã đổi mật khẩu mã hóa trong app EZVIZ, thử mật khẩu mới đó. |
+| Camera không có luồng video ở đường dẫn này | Mẫu của bạn dùng đường dẫn khác. Xem tài liệu của mẫu camera, rồi sửa phần sau `:554/`. |
+
 ## Qua cloud của hãng (số serial)
 
 Dùng khi đầu ghi **không ở trong mạng này** nhưng đang bật **P2P của hãng**, tức là bạn vẫn xem được nó qua ứng dụng điện thoại của hãng. Hiện có **Dahua / KBVision qua P2P, bằng số serial**.

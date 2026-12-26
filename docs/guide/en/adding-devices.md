@@ -28,6 +28,36 @@ For an **RTSP stream address**, paste the `rtsp://…` address. If it contains a
 
 **Security:** VNVR talks to the device directly on your local network. Video does not go to the internet, and the device needs no open port and no P2P.
 
+## EZVIZ cameras
+
+EZVIZ cameras **usually ship with local network services off**, so turn on RTSP once before adding one to VNVR.
+
+### 1. Turn on RTSP on the camera
+
+- Open the EZVIZ app (or EZVIZ Studio on a computer), go to the camera's local service settings (usually **LAN Live View** › **Local Service Settings**) and turn on **RTSP**. The name and place of this setting vary by model and app version.
+- Turn off **video encryption** for the camera.
+- Find the 6-letter **verification code** on the camera's label. This is the password, not your EZVIZ account password.
+
+### 2. Select the camera in the scan results
+
+A camera whose model starts with `CS-` is shown as **EZVIZ**. Click **Select**.
+
+### 3. Enter the verification code
+
+VNVR fills in the brand, the type **RTSP stream address** and an address like `rtsp://<camera address>:554/Streaming/Channels/101`. The user name is `admin` and the password is the verification code. Click **Add device**.
+
+Adding by hand without a scan: choose EZVIZ as the **Brand**, then put the camera's address into the stream address.
+
+A camera added by RTSP plays live and can be recorded on this computer, but cannot be moved from VNVR. Some models have ONVIF: change **Type** to ONVIF if EZVIZ [lists your model](https://support.ezviz.com/faq/article/Whether-EZVIZ-devices-support-ONVIF-protocol).
+
+### If it cannot be added
+
+| VNVR says | What to do |
+|---|---|
+| Cannot connect to the camera | Check that RTSP is on (some users report it switches off again after a firmware update), the camera's address, and that the computer is on the same network. |
+| Wrong user name or password | Use `admin` and the verification code. If you changed the encryption password in the EZVIZ app, try that one. |
+| The camera has no video stream at this path | Your model uses another path. Check the model's documentation, then change the part after `:554/`. |
+
 ## Via vendor cloud (serial)
 
 Use this when the recorder is **not on this network** but has the **vendor P2P** turned on, that is, you can already watch it with the vendor's phone app. Available now: **Dahua / KBVision through P2P, by serial number**.

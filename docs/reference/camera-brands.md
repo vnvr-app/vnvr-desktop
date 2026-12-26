@@ -9,12 +9,14 @@ Availability of RTSP/ONVIF depends on the model and firmware. In the app: *Add d
 | Dahua / KBVision | Dahua | `/cam/realmonitor?channel=1&subtype=0` / `subtype=1` | admin | set at first setup | — |
 | Imou | Dahua (falls back to ONVIF) | as Dahua | admin | safety code on the label, or set in the phone app | RTSP/ONVIF in the phone app |
 | Hikvision / HiLook | Hikvision | `/Streaming/Channels/101` / `102` | admin | set at activation | — |
-| EZVIZ | ONVIF | `/Streaming/Channels/101` / `102` | admin | 6-letter code on the label | RTSP on, video encryption off |
+| EZVIZ | RTSP `rtsp://<ip>:554/Streaming/Channels/101` (ONVIF on some models) | `/Streaming/Channels/101` / `102` | admin | 6-letter code on the label | RTSP on, video encryption off |
 | XMeye / iCSee | ONVIF, 8899 | `/user=U_password=P_channel=1_stream=0.sdp` / `stream=1` | admin | device password (may ship empty) | — |
 | Yoosee | RTSP `rtsp://<ip>:554/onvif1` | `/onvif1` / `/onvif2` | admin | RTSP password set in the app | RTSP |
 | TP-Link Tapo | ONVIF, 2020 | `/stream1` / `/stream2` | camera account | camera account | create a camera account; no battery models |
 | Tuya / Smart Life | RTSP `rtsp://<ip>:554/live/ch00_0` | model dependent | admin | set in the app | ONVIF/RTSP switch, if present |
 | Xiaomi | none | — | — | — | no local stream with stock firmware |
+
+A scanned model starting with `CS-` is treated as EZVIZ: these cameras answer Hikvision's SADP. EZVIZ lists ONVIF support only for some models and firmware versions ([FAQ](https://support.ezviz.com/faq/article/Whether-EZVIZ-devices-support-ONVIF-protocol)).
 
 ## Discovery ports
 
