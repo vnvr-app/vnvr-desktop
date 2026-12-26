@@ -2,6 +2,7 @@
 // element and reports a failure so the surface can reopen with a fresh ticket.
 
 import type { LiveTicket } from '../../core/types.ts';
+import type { VideoStep } from './diag.ts';
 import { WebRtcPlayer } from './webrtc.ts';
 import { MsePlayer } from './mse.ts';
 
@@ -14,6 +15,8 @@ export interface Player {
   bytesReceived?(): number;
   /** The state of the picture for the log, when it failed. */
   detail?(): string;
+  /** The step the picture is held up at, while there is none. */
+  step?(): VideoStep;
   /** Seconds the picture runs behind the newest data received. */
   lag?(): number;
   /** Whether the negotiated stream has an audio track. */

@@ -5,6 +5,7 @@
 
 import type { FailHandler, Player } from './player.ts';
 import { cure } from './health.ts';
+import type { VideoStep } from './diag.ts';
 import { HevcFilter } from './hevc.ts';
 import { Keyframes } from './keyframes.ts';
 
@@ -141,6 +142,8 @@ export class MsePlayer implements Player {
   private readonly keys = new Keyframes();
   private readonly hevc = new HevcFilter();
   private joined = false;
+  /** The gateway's WebSocket opened. */
+  private linked = false;
   /** Up to where media was removed. Removing may free nothing, so never twice. */
   private cutAt = 0;
   /** Times in a row the next data did not fit. */
@@ -184,6 +187,7 @@ export class MsePlayer implements Player {
 
     await new Promise<void>((resolve, reject) => {
       ws.onopen = () => {
+        this.linked = true;
         ws.send(JSON.stringify({ type: 'mse', value: supportedCodecs((m) => MS.isTypeSupported(m)) }));
       };
       ws.onmessage = (ev) => {
@@ -343,6 +347,22 @@ export class MsePlayer implements Player {
   private cutBefore(time: number): number {
     const key = this.keys.before(time);
     return key === null ? 0 : Math.max(0, key - 0.001);
+  }
+
+  step(): VideoStep {
+    if (!this.linked) return 'gateway';
+    if (!this.sb) return 'format';
+    if (this.hevc.waiting) return 'keyframe';
+    const v = this.video;
+    if (v.getVideoPlaybackQuality?.().totalVideoFrames) return 'screen';
+    // The buffer holds pictures and none came out: the decoder.
+    let buffered = 0;
+    try {
+      buffered = this.sb.buffered.length;
+    } catch {
+      return 'decode';
+    }
+    return buffered ? 'decode' : 'data';
   }
 
   detail(): string {

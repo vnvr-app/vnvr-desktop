@@ -17,6 +17,10 @@
   import { OPEN_TIMEOUT_MS, quickReopen, retryDelay, STEADY_MS, type RetryKind } from '../lib/video/retry.ts';
   import { app } from '../lib/app.svelte.ts';
   import { createPlayer, type Player } from '../lib/video/player.ts';
+  import { supportedCodecs } from '../lib/video/mse.ts';
+  import { HISTORY, STUCK_MS, videoReport, type VideoStep } from '../lib/video/diag.ts';
+  import { updates } from '../lib/updates.svelte.ts';
+  import VideoDiag from './VideoDiag.svelte';
   import type { PictureZoom } from '../lib/zoom.svelte.ts';
   import { saveThumbFromVideo } from '../lib/thumbs.ts';
   import { ErrorCode, RpcError, type Codec, type StreamKind } from '../core/index.ts';
@@ -105,6 +109,63 @@
 
   const core = app.core!;
 
+  // For the report on a video that does not show (lib/video/diag.ts).
+  let history: string[] = [];
+  let tries = 0;
+  let since = Date.now();
+  let stuck = $state(false);
+  $effect(() => {
+    void deviceId;
+    void channel;
+    void stream;
+    void playbackStart;
+    void speed;
+    stuck = false;
+    history = [];
+    tries = 0;
+  });
+  // Counts across retries: only a picture, or another video, starts it again.
+  $effect(() => {
+    void deviceId;
+    void channel;
+    void stream;
+    void playbackStart;
+    void speed;
+    if (shown) {
+      stuck = false;
+      return;
+    }
+    since = Date.now();
+    const id = setTimeout(() => (stuck = true), STUCK_MS);
+    return () => clearTimeout(id);
+  });
+
+  const stepNow = (): VideoStep => (player ? (player.step?.() ?? 'format') : 'service');
+
+  function report(): { step: VideoStep; text: string } {
+    // Between two tries there is no player: the last failure says where.
+    const last = history.at(-1)?.split(' ')[1]?.replace(':', '') as VideoStep | undefined;
+    const step = player || !last ? stepNow() : last;
+    const MS = window.MediaSource;
+    const q = video.getVideoPlaybackQuality?.();
+    const text = videoReport({
+      version: updates.appVersion,
+      userAgent: navigator.userAgent,
+      codecs: MS ? supportedCodecs((m) => MS.isTypeSupported(m)) : 'no MediaSource',
+      stream,
+      codec,
+      playback: !!playbackStart,
+      step,
+      status,
+      attempts: tries,
+      seconds: Math.round((Date.now() - since) / 1000),
+      player: player?.detail?.() ?? '',
+      video: `state ${video.readyState}, ${video.videoWidth}x${video.videoHeight}, at ${video.currentTime.toFixed(1)}, frames ${q?.totalVideoFrames ?? '?'}, paused ${video.paused}, error ${video.error ? `${video.error.code} ${video.error.message}` : 0}`,
+      history,
+    });
+    return { step, text };
+  }
+
   const unsubscribe = core.onStreamState((s) => {
     if (s.trackId !== trackId) return;
     if (s.state === 'playing') {
@@ -117,6 +178,7 @@
   });
 
   async function open(gen: number): Promise<void> {
+    tries++;
     try {
       const opening = playbackStart
         ? core.openPlayback({ deviceId, channel, stream, start: playbackStart, ...(speed > 1 ? { speed } : {}) })
@@ -125,7 +187,7 @@
       if (ticket === 'timeout') {
         // A track that opens after all is nobody's: close it.
         void opening.then((t) => core.closeLive(t.trackId)).catch(() => undefined);
-        if (gen === generation) reopen('offline', t('The device did not answer in time.'));
+        if (gen === generation) reopen('offline', t('The device did not answer in time.'), 'live.open did not answer');
         return;
       }
       if (gen !== generation) {
@@ -144,7 +206,7 @@
       const res = await within(p.start().then(() => 'ok' as const), START_TIMEOUT_MS);
       if (gen !== generation) return;
       if (res === 'timeout') {
-        reopen('offline', t('The device did not answer in time.'));
+        reopen('offline', t('The device did not answer in time.'), `no video in time (${p.detail?.() ?? ''})`);
         return;
       }
       hasSound = p.hasAudio?.() ?? false;
@@ -159,7 +221,10 @@
         return;
       }
       const offline = err.code === ErrorCode.Unreachable || err.code === ErrorCode.NotFound;
-      reopen(offline ? 'offline' : 'reconnecting', errorText(e));
+      // The player's own errors reach errorText as "cannot reach the service":
+      // the log keeps what really failed.
+      const own = e instanceof Error && !(e instanceof RpcError) ? e.message : undefined;
+      reopen(offline ? 'offline' : 'reconnecting', errorText(e), own);
     }
   }
 
@@ -213,7 +278,10 @@
     const quick = quickReopen(!!playbackStart, next, played);
     const wait = retryDelay(!!playbackStart, next, attempt++);
     const delay = quick ? 0 : wait;
-    again = `${log || next}, after ${Math.round(played / 1000)} s`;
+    const step = stepNow();
+    history = [...history, `${new Date().toLocaleTimeString('en-GB')} ${step}: ${log || next}`].slice(-HISTORY);
+    // The core logs this with the next try.
+    again = `${step}: ${log || next}, after ${Math.round(played / 1000)} s`;
     teardown();
     if (delay === null) {
       reason = why;
@@ -303,6 +371,9 @@
 <!-- svelte-ignore a11y_media_has_caption -->
 <video bind:this={video} class="app-decoder" muted playsinline autoplay disablepictureinpicture></video>
 <canvas class="app-picture" style:opacity={shown || held ? null : 0} use:paintVideo={{ video, fit, aspect, view: zoom?.view }}></canvas>
+{#if stuck && !shown && !failed && status !== 'login' && status !== 'locked'}
+  <VideoDiag {report} />
+{/if}
 {#if failed && notice}
   <div data-theme="dark" class="vn-tile__state app-tile__state--off app-tile__state--failed">
     <VideoOff />
