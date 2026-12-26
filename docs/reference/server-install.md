@@ -21,6 +21,26 @@ the machine a disk with room well above that.
 - You need the address of the server afterwards: give it a fixed address in
   your router or pfSense (a DHCP reservation).
 
+## One command
+
+Without downloading anything first. On the Proxmox host (the version is in the second address):
+
+```bash
+wget -q https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/create-lxc.sh && sh create-lxc.sh https://github.com/vnvr-app/vnvr-desktop/releases/download/v0.6.1/vnvr-server_0.6.1_amd64.deb
+```
+
+On Debian or Ubuntu:
+
+```bash
+wget -qO- https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/install.sh | sudo sh
+```
+
+With Docker Compose:
+
+```bash
+mkdir -p vnvr && cd vnvr && wget -q https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/compose.yaml && docker compose up -d
+```
+
 ## Proxmox (recommended): an LXC container
 
 1. From the release page, download `vnvr-server_<version>_amd64.deb` and

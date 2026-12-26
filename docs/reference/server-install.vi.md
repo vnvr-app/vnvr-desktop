@@ -21,6 +21,26 @@ dư nhiều hơn mức đó.
 - Sau này bạn mở máy chủ theo địa chỉ IP: nên đặt IP cố định cho nó trong
   router hoặc pfSense (DHCP reservation).
 
+## Cài bằng một lệnh
+
+Không cần tải file trước. Trên máy Proxmox (địa chỉ thứ hai có số phiên bản):
+
+```bash
+wget -q https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/create-lxc.sh && sh create-lxc.sh https://github.com/vnvr-app/vnvr-desktop/releases/download/v0.6.1/vnvr-server_0.6.1_amd64.deb
+```
+
+Trên Debian hoặc Ubuntu:
+
+```bash
+wget -qO- https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/install.sh | sudo sh
+```
+
+Với Docker Compose:
+
+```bash
+mkdir -p vnvr && cd vnvr && wget -q https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/compose.yaml && docker compose up -d
+```
+
 ## Proxmox (khuyên dùng): container LXC
 
 1. Từ trang phát hành, tải `vnvr-server_<phiên bản>_amd64.deb` và
