@@ -2704,6 +2704,7 @@
   "The bot token does not look right. Copy it again from BotFather.": "Token của bot có vẻ không đúng. Hãy chép lại từ BotFather.",
   "The bot token does not look right. Copy it again from the Zalo Bot page.": "Token của bot có vẻ không đúng. Hãy chép lại từ trang Zalo Bot.",
   "The built-in model cannot be removed.": "Không gỡ được model tích hợp.",
+  "The camera has no video stream at this path. Check the path after the port, for example after :554/": "Camera không có luồng video ở đường dẫn này. Hãy kiểm tra đường dẫn sau cổng, ví dụ sau :554/",
   "The camera did not answer. It checks the password before it connects: check the user name and password (the safety code on the label, unless you changed it), and that the camera is online.": "Camera không trả lời. Camera này kiểm tra mật khẩu trước khi cho kết nối: hãy kiểm tra tên đăng nhập và mật khẩu (mã an toàn trên tem, nếu bạn chưa đổi), và camera đang trực tuyến.",
   "The camera is analysed on its main stream, which is far more work for this computer. Use one or two cameras at the door.": "AI sẽ phân tích luồng chính của camera, tốn sức máy hơn nhiều. Chỉ nên dùng cho một hai camera ở cửa.",
   "The camera now": "Hình camera lúc này",

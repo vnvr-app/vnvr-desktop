@@ -78,3 +78,14 @@ export function errorText(e: unknown): string {
       return t(err.message);
   }
 }
+
+/**
+ * errorText for adding or editing a device. For a stream address, "not found"
+ * is the camera refusing its path, not a missing item in the list.
+ */
+export function deviceErrorText(e: unknown, rtsp: boolean): string {
+  if (rtsp && RpcError.from(e).code === ErrorCode.NotFound && RpcError.from(e).message === 'Channel not found') {
+    return t('The camera has no video stream at this path. Check the path after the port, for example after :554/');
+  }
+  return errorText(e);
+}
