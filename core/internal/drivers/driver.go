@@ -151,3 +151,17 @@ func MergeRecordings(in []model.Recording, from, to time.Time) []model.Recording
 	}
 	return out
 }
+
+// LiveResolver is a driver that has to ask the device for a live stream's
+// address. LiveSource then gives a form the video engine does not take.
+type LiveResolver interface {
+	ResolveLive(ctx context.Context, t Target, channel int, kind model.StreamKind) (string, error)
+}
+
+// LiveAddress is the source to give the video engine for a live stream.
+func LiveAddress(ctx context.Context, d Driver, t Target, channel int, kind model.StreamKind) (string, error) {
+	if r, ok := d.(LiveResolver); ok {
+		return r.ResolveLive(ctx, t, channel, kind)
+	}
+	return d.LiveSource(t, channel, kind)
+}

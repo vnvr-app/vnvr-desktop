@@ -103,6 +103,15 @@ export function hasAudioCodec(mime: string): boolean {
   return /mp4a|flac|opus/i.test(mime);
 }
 
+/**
+ * go2rtc leaves out video it cannot send with the codecs offered, without an
+ * error, and sends the sound alone: the picture would never come.
+ */
+export function hasVideoCodec(mime: string): boolean {
+  return /avc[13]|hvc1|hev1|av01|vp0?[89]|mp4v/i.test(mime);
+}
+export const NO_VIDEO = 'The camera sent no video this computer can play.';
+
 /** Adds the token to the WebSocket URL, keeping any query already there. */
 export function withToken(url: string, token: string): string {
   return `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
@@ -198,6 +207,11 @@ export class MsePlayer implements Player {
           if (msg.type === 'mse') {
             this.audio = hasAudioCodec(msg.value);
             this.mime = msg.value;
+            if (!hasVideoCodec(msg.value)) {
+              reject(new Error(NO_VIDEO));
+              this.onfail(NO_VIDEO);
+              return;
+            }
             try {
               this.sb = ms.addSourceBuffer(playableMime(msg.value, (t) => MS.isTypeSupported(t)));
               this.sb.mode = 'segments';

@@ -19,7 +19,7 @@
   import { OPEN_TIMEOUT_MS, quickReopen, retryDelay, STEADY_MS, type RetryKind } from '../lib/video/retry.ts';
   import { app } from '../lib/app.svelte.ts';
   import { createPlayer, type Player } from '../lib/video/player.ts';
-  import { supportedCodecs } from '../lib/video/mse.ts';
+  import { NO_VIDEO, supportedCodecs } from '../lib/video/mse.ts';
   import { graphics, HISTORY, STUCK_MS, videoReport, type VideoStep } from '../lib/video/diag.ts';
   import { updates } from '../lib/updates.svelte.ts';
   import type { PictureZoom } from '../lib/zoom.svelte.ts';
@@ -253,9 +253,10 @@
       const p = createPlayer(ticket, video, (msg) => {
         if (gen !== generation) return;
         // The core's own words (stream/transcode.go), or the gateway's when
-        // it has no H.265 to send.
+        // it has no H.265 to send. Sound alone means the same: the camera's
+        // video is not what it said (ONVIF cannot say H.265).
         if (converting && msg.includes('stream: convert:')) return failedH265();
-        if (!converting && msg.includes('H265') && !canPlayHevc()) return failedH265();
+        if (!converting && (msg.includes('H265') || msg === NO_VIDEO) && !canPlayHevc()) return failedH265();
         reopen('reconnecting', '', p.detail ? `${msg} (${p.detail()})` : msg);
       }, !playbackStart);
       player = p;

@@ -31,7 +31,7 @@ export function graphics(): string {
 export function scrub(text: string): string {
   return text
     .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"']+/gi, '<url>')
-    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?/g, '<ip>');
+    .replace(/(?<![\w./])(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?/g, '<ip>');
 }
 
 export interface Facts {
