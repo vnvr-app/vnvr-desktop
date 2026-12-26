@@ -11,7 +11,7 @@ VNVR Server is VNVR without a screen: it runs on Proxmox, a mini PC or a NAS, re
 - Give the machine a **fixed address** in your router (DHCP reservation), so you find it again.
 - **Keep it on your own network.** Do not forward VNVR's port to the internet. To watch from away, use the [Hub](hub.md) or a VPN.
 
-The files are on the [release page](https://github.com/vnvr-app/vnvr-desktop/releases/latest). In the commands below, replace `<version>` with the version in the name of the file you downloaded.
+Each way below is **one command** to paste into the machine's terminal (or SSH), so there is nothing to download and copy into a virtual machine. To download by hand, the files are on the [release page](https://github.com/vnvr-app/vnvr-desktop/releases/latest).
 
 ## Install
 
@@ -19,27 +19,25 @@ Pick one of the three ways.
 
 ### Proxmox (recommended)
 
-Download `vnvr-server_<version>_amd64.deb` and `create-lxc.sh` to the Proxmox host, then run in the host's Shell:
+Paste into the **Shell** of the Proxmox host:
 
 ```bash
-sh create-lxc.sh vnvr-server_<version>_amd64.deb
+wget -q https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/create-lxc.sh && sh create-lxc.sh https://github.com/vnvr-app/vnvr-desktop/releases/download/v0.6.1/vnvr-server_0.6.1_amd64.deb
 ```
 
-The script creates a Debian 12 container, installs VNVR and prints the **address** and the **setup code**. To set the address, the disk size or a folder for recordings, put them before the command:
+The script creates a Debian 12 container, installs VNVR and prints the **address** and the **setup code**. `0.6.1` in the command is the version; change it when a newer one is out. To set the address, the disk size or a folder for recordings, put them before `sh create-lxc.sh`, for example:
 
 ```bash
-IP=192.168.1.50/24 GATEWAY=192.168.1.1 DISK=64 RECORDINGS=/mnt/disk/vnvr sh create-lxc.sh vnvr-server_<version>_amd64.deb
+IP=192.168.1.50/24 GATEWAY=192.168.1.1 DISK=64 RECORDINGS=/mnt/disk/vnvr sh create-lxc.sh https://github.com/vnvr-app/vnvr-desktop/releases/download/v0.6.1/vnvr-server_0.6.1_amd64.deb
 ```
 
 ### Debian or Ubuntu
 
-Download `install.sh` from the release page and run it:
-
 ```bash
-sudo sh install.sh
+wget -qO- https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/install.sh | sudo sh
 ```
 
-It picks the package for the machine, checks the download and installs it. Run it again to upgrade. To see the setup code:
+Signed in as `root` on a machine without `sudo`, leave `sudo` out. The command gets the latest release, picks the package for the machine, checks it and installs it. To read the script first, download it with `wget`, then `sudo sh install.sh`. To see the setup code:
 
 ```bash
 sudo cat /var/lib/vnvr/web/setup-code
@@ -49,10 +47,8 @@ Recordings go to `/srv/vnvr`; mount your recording disk there before installing.
 
 ### Docker Compose
 
-Download `compose.yaml` from the release page, set your time zone in `TZ`, then run in that folder:
-
 ```bash
-docker compose up -d
+mkdir -p vnvr && cd vnvr && wget -q https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/compose.yaml && docker compose up -d
 ```
 
 The log shows the setup code:
@@ -60,6 +56,8 @@ The log shows the setup code:
 ```bash
 docker compose logs vnvr
 ```
+
+The time zone is `Asia/Ho_Chi_Minh` by default; to change it, edit `TZ` in `compose.yaml` and run `docker compose up -d`.
 
 ## First visit: set the password
 
@@ -101,7 +99,7 @@ To record, see [Recording](recording.md). To watch on your phone, open **Hub** a
 
 | Installed with | Command |
 |---|---|
-| Debian, Ubuntu | `sudo sh install.sh` |
+| Debian, Ubuntu | Run the install command above again |
 | Proxmox | `pct push` the new `.deb` into the container, then `apt install` it |
 | Docker | `docker compose pull && docker compose up -d` |
 

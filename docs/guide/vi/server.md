@@ -11,7 +11,7 @@ VNVR Server là VNVR không cần màn hình: chạy trên Proxmox, mini PC ho�
 - Đặt **IP cố định** cho máy trong router (DHCP reservation) để lần sau mở đúng địa chỉ.
 - **Chỉ để trong mạng của bạn.** Đừng mở cổng của VNVR ra internet. Muốn xem từ xa, dùng [Hub](hub.md) hoặc VPN.
 
-Các file cài đặt nằm ở [trang phát hành](https://github.com/vnvr-app/vnvr-desktop/releases/latest). Trong các lệnh dưới, thay `<phiên bản>` bằng số phiên bản trong tên file bạn tải.
+Mỗi cách dưới đây là **một lệnh** dán thẳng vào cửa sổ dòng lệnh (hoặc SSH) của máy, không cần tải file rồi chép sang máy ảo. Muốn tự tải, các file nằm ở [trang phát hành](https://github.com/vnvr-app/vnvr-desktop/releases/latest).
 
 ## Cài đặt
 
@@ -19,27 +19,25 @@ Chọn một trong ba cách.
 
 ### Proxmox (khuyên dùng)
 
-Tải `vnvr-server_<phiên bản>_amd64.deb` và `create-lxc.sh` về máy Proxmox, rồi chạy trong Shell của máy chủ:
+Dán vào **Shell** của máy chủ Proxmox:
 
 ```bash
-sh create-lxc.sh vnvr-server_<phiên bản>_amd64.deb
+wget -q https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/create-lxc.sh && sh create-lxc.sh https://github.com/vnvr-app/vnvr-desktop/releases/download/v0.6.1/vnvr-server_0.6.1_amd64.deb
 ```
 
-Script tạo một container Debian 12, cài VNVR rồi in ra **địa chỉ** và **mã thiết lập**. Muốn đặt IP, dung lượng ổ hoặc thư mục chứa bản ghi thì ghi trước lệnh:
+Script tạo một container Debian 12, cài VNVR rồi in ra **địa chỉ** và **mã thiết lập**. Số `0.6.1` trong lệnh là phiên bản; khi có bản mới, đổi số này. Muốn đặt IP, dung lượng ổ hoặc thư mục chứa bản ghi thì ghi trước `sh create-lxc.sh`, ví dụ:
 
 ```bash
-IP=192.168.1.50/24 GATEWAY=192.168.1.1 DISK=64 RECORDINGS=/mnt/disk/vnvr sh create-lxc.sh vnvr-server_<phiên bản>_amd64.deb
+IP=192.168.1.50/24 GATEWAY=192.168.1.1 DISK=64 RECORDINGS=/mnt/disk/vnvr sh create-lxc.sh https://github.com/vnvr-app/vnvr-desktop/releases/download/v0.6.1/vnvr-server_0.6.1_amd64.deb
 ```
 
 ### Debian hoặc Ubuntu
 
-Tải `install.sh` từ trang phát hành rồi chạy:
-
 ```bash
-sudo sh install.sh
+wget -qO- https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/install.sh | sudo sh
 ```
 
-Script chọn đúng gói cho máy, kiểm file tải về rồi cài. Chạy lại lệnh này để nâng cấp. Xem mã thiết lập:
+Đang đăng nhập bằng `root` mà máy không có `sudo` thì bỏ chữ `sudo`. Lệnh tải bản mới nhất, chọn đúng gói cho máy, kiểm file rồi cài. Muốn đọc script trước khi chạy: tải bằng `wget` rồi `sudo sh install.sh`. Xem mã thiết lập:
 
 ```bash
 sudo cat /var/lib/vnvr/web/setup-code
@@ -49,10 +47,8 @@ Bản ghi nằm ở `/srv/vnvr`; nên gắn ổ ghi hình vào đó trước khi
 
 ### Docker Compose
 
-Tải `compose.yaml` từ trang phát hành, sửa múi giờ `TZ` nếu cần, rồi chạy trong thư mục đó:
-
 ```bash
-docker compose up -d
+mkdir -p vnvr && cd vnvr && wget -q https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/compose.yaml && docker compose up -d
 ```
 
 Xem mã thiết lập trong nhật ký:
@@ -60,6 +56,8 @@ Xem mã thiết lập trong nhật ký:
 ```bash
 docker compose logs vnvr
 ```
+
+Múi giờ mặc định là `Asia/Ho_Chi_Minh`; muốn đổi, sửa `TZ` trong `compose.yaml` rồi chạy `docker compose up -d`.
 
 ## Mở lần đầu và đặt mật khẩu
 
@@ -101,7 +99,7 @@ Video phát theo khả năng của trình duyệt. Camera nào không hiện hì
 
 | Cách cài | Lệnh |
 |---|---|
-| Debian, Ubuntu | `sudo sh install.sh` |
+| Debian, Ubuntu | Chạy lại lệnh cài ở trên |
 | Proxmox | `pct push` file `.deb` mới vào container rồi `apt install` |
 | Docker | `docker compose pull && docker compose up -d` |
 
