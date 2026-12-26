@@ -159,6 +159,10 @@ type endpoint struct {
 	// handshakes skip it until relayUntil. Guarded by mu.
 	relayRoute string
 	relayUntil time.Time
+
+	// The device refused a channel without a login, or opened one only with
+	// it: later handshakes send the login first-hand. Guarded by mu.
+	needsLogin bool
 }
 
 // relayMemory is how long a failed direct path is remembered for a route.
@@ -376,38 +380,77 @@ func (ep *endpoint) acquire() (*dahua.Client, error) {
 	route := LocalRoute()
 	ep.mu.Lock()
 	cfg.SkipDirect = route != "" && route == ep.relayRoute && time.Now().Before(ep.relayUntil)
+	needsLogin := ep.needsLogin
 	ep.mu.Unlock()
-	var err error
-	for i := 0; i < handshakeAttempts; i++ {
-		var c *dahua.Client
+	var opened time.Duration
+	var attempt int
+	c, withLogin, err := handshake(needsLogin, func(withLogin bool) (*dahua.Client, error) {
+		try := cfg
+		if !withLogin {
+			try.Username, try.Password = "", ""
+		}
+		attempt++
 		start := time.Now()
 		ep.hsStart.Store(0, start)
-		if c, err = ep.m.sm.Acquire(cfg); err == nil {
-			if d := time.Since(start); d > 50*time.Millisecond {
-				// A new handshake (a reused tunnel takes microseconds).
-				ep.m.log.Info("dahua p2p: tunnel ready", "serial", Mask(ep.serial), "ms", d.Milliseconds(), "attempt", i+1, "relayed", c.Relayed())
-				path := "direct"
-				if c.Relayed() {
-					path = "vendor relay"
-				}
-				ep.m.remember(ep.serial, fmt.Sprintf("%d ms tunnel ready (%s), attempt %d", d.Milliseconds(), path, i+1))
-				ep.mu.Lock()
-				if c.Relayed() && !cfg.SkipDirect {
-					ep.relayRoute, ep.relayUntil = route, time.Now().Add(relayMemory)
-				} else if !c.Relayed() {
-					ep.relayRoute = ""
-				}
-				ep.mu.Unlock()
-			}
-			return c, nil
-		}
-		if errors.Is(err, dh.ErrDeviceNotFound) || errors.Is(err, dh.ErrAuthenticationFailed) || errors.Is(err, dahua.ErrSessionManagerClosed) {
+		c, err := ep.m.sm.Acquire(try)
+		opened = time.Since(start)
+		return c, err
+	})
+	if err != nil {
+		ep.m.remember(ep.serial, "no tunnel: "+failure(err))
+		ep.m.log.Info("dahua p2p: no tunnel", "serial", Mask(ep.serial), "err", strings.ReplaceAll(err.Error(), ep.serial, Mask(ep.serial)))
+		return nil, err
+	}
+	if opened <= 50*time.Millisecond {
+		return c, nil // a reused tunnel takes microseconds
+	}
+	path := "direct"
+	if c.Relayed() {
+		path = "vendor relay"
+	}
+	if !withLogin {
+		path += ", channel without login"
+	}
+	ep.m.log.Info("dahua p2p: tunnel ready", "serial", Mask(ep.serial), "ms", opened.Milliseconds(), "attempt", attempt, "relayed", c.Relayed(), "login", withLogin)
+	ep.m.remember(ep.serial, fmt.Sprintf("%d ms tunnel ready (%s), attempt %d", opened.Milliseconds(), path, attempt))
+	ep.mu.Lock()
+	ep.needsLogin = withLogin
+	if c.Relayed() && !cfg.SkipDirect {
+		ep.relayRoute, ep.relayUntil = route, time.Now().Add(relayMemory)
+	} else if !c.Relayed() {
+		ep.relayRoute = ""
+	}
+	ep.mu.Unlock()
+	return c, nil
+}
+
+// handshake runs open up to handshakeAttempts times and reports whether the
+// tunnel was opened with the login.
+//
+// The channel is first asked for without the login. Some cameras (seen on an
+// IPC-F22-D) never answer a request that carries it, although the password is
+// right, and then ignore every request for the next 20 to 30 seconds, so the
+// login cannot be tried first. A device that wants the login refuses at once
+// and gets it. Without it here, the camera still checks the password itself,
+// on HTTP and RTSP through the tunnel.
+func handshake[T any](needsLogin bool, open func(withLogin bool) (T, error)) (c T, withLogin bool, err error) {
+	withLogin = needsLogin
+	for i := 0; i < handshakeAttempts; i++ {
+		c, err = open(withLogin)
+		if err == nil || errors.Is(err, dh.ErrDeviceNotFound) || errors.Is(err, dahua.ErrSessionManagerClosed) {
 			break
 		}
+		refused := errors.Is(err, dh.ErrAuthenticationFailed)
+		if withLogin && refused {
+			break // a wrong password
+		}
+		// Refused without the login: send it. Silence twice (one lost packet
+		// is common): the last attempt sends it too.
+		if refused || i == handshakeAttempts-2 {
+			withLogin = true
+		}
 	}
-	ep.m.remember(ep.serial, "no tunnel: "+failure(err))
-	ep.m.log.Info("dahua p2p: no tunnel", "serial", Mask(ep.serial), "err", strings.ReplaceAll(err.Error(), ep.serial, Mask(ep.serial)))
-	return nil, err
+	return c, withLogin, err
 }
 
 // serve joins the listener's connections to a port of the device (0: its RTSP port).

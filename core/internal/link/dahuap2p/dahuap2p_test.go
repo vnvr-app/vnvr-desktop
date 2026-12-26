@@ -58,3 +58,36 @@ func TestCheckErrors(t *testing.T) {
 		t.Fatalf("not found: %v", err)
 	}
 }
+
+// The channel is asked for without the login first; the login is sent to a
+// device that refuses that, or stays silent twice.
+func TestHandshakeLoginOrder(t *testing.T) {
+	silent := fmt.Errorf("%w: timeout", dh.ErrNoAnswerToLogin)
+	refused := dh.ErrAuthenticationFailed
+	for _, c := range []struct {
+		name      string
+		known     bool
+		answers   []error
+		tries     []bool // with the login?
+		withLogin bool
+		err       error
+	}{
+		{"opens without", false, []error{nil}, []bool{false}, false, nil},
+		{"wants the login", false, []error{refused, nil}, []bool{false, true}, true, nil},
+		{"remembered", true, []error{nil}, []bool{true}, true, nil},
+		{"one lost packet", false, []error{silent, nil}, []bool{false, false}, false, nil},
+		{"silent without", false, []error{silent, silent, nil}, []bool{false, false, true}, true, nil},
+		{"wrong password", false, []error{refused, refused}, []bool{false, true}, true, refused},
+		{"all silent", false, []error{silent, silent, silent}, []bool{false, false, true}, true, dh.ErrNoAnswerToLogin},
+		{"unknown serial", false, []error{dh.ErrDeviceNotFound}, []bool{false}, false, dh.ErrDeviceNotFound},
+	} {
+		var tries []bool
+		_, withLogin, err := handshake(c.known, func(login bool) (int, error) {
+			tries = append(tries, login)
+			return 0, c.answers[len(tries)-1]
+		})
+		if fmt.Sprint(tries) != fmt.Sprint(c.tries) || !errors.Is(err, c.err) || withLogin != c.withLogin {
+			t.Errorf("%s: tries %v, with login %t, err %v", c.name, tries, withLogin, err)
+		}
+	}
+}
