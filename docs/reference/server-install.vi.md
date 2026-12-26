@@ -57,6 +57,13 @@ sau (xem "Thêm ổ đĩa"). Xem mã thiết lập:
 sudo cat /var/lib/vnvr/web/setup-code
 ```
 
+Hoặc để script làm: tải `install.sh` từ trang phát hành rồi chạy. Script tự
+chọn gói hợp với máy, kiểm tra tệp tải về và cài; chạy lại là nâng cấp.
+
+```bash
+sudo sh install.sh
+```
+
 ## Docker Compose
 
 Chỉ dùng trên máy Linux (máy chủ dùng mạng của máy). Tải `compose.yaml` từ

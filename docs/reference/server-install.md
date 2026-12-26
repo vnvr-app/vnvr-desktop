@@ -58,6 +58,14 @@ installing, or add it later (see "Another disk"). The setup code:
 sudo cat /var/lib/vnvr/web/setup-code
 ```
 
+Or let the script do it: download `install.sh` from the release page and run
+it. It picks the package for the machine, checks the download and installs it;
+running it again upgrades.
+
+```bash
+sudo sh install.sh
+```
+
 ## Docker Compose
 
 Linux hosts only (the server uses the host's network). Download

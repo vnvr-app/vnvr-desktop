@@ -101,7 +101,7 @@ jobs:
           path: core/third_party/bin/linux_arm64
       - run: REQUIRE_FFMPEG=1 scripts/build-server.sh
       - run: go -C scripts/package-server run . -version ${{ steps.version.outputs.version }}
-      - run: cp packaging/proxmox/create-lxc.sh packaging/docker/compose.yaml dist/server/packages/
+      - run: cp packaging/proxmox/create-lxc.sh packaging/docker/compose.yaml packaging/linux/install.sh dist/server/packages/
       - uses: actions/upload-artifact@v4
         with:
           name: vnvr-server
