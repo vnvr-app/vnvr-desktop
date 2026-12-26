@@ -325,7 +325,7 @@
       {#if pinned}<span class="vn-chip app-tile__pin" title={t('Pinned')}><Pin size={12} /></span>{/if}
       {#if original}<span class="vn-chip vn-chip--data">{t('Original')}</span>{/if}
       {#if noHevc}<span class="vn-chip vn-chip--data" title={noHevcText}>{t('No H.265')}</span>{/if}
-      {#if converted}<span class="vn-chip vn-chip--data" title={t('This computer cannot play H.265, so VNVR converts it. This uses more processor power.')}>{t('Converted')}</span>{/if}
+      {#if converted}<span class="vn-chip vn-chip--data" title={t('This computer cannot play H.265, so VNVR converts it. This uses more processor power.')}>H265c</span>{/if}
       <!-- One state top-right: who is watching through this Hub, else LIVE. -->
       {#if replay}
         {@const at = inlinePlayback.position}

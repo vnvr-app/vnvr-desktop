@@ -2,7 +2,6 @@
   ", and the picture": " và ảnh",
   "? stands for one character, * for any: 27H*, *2222, 27?2222.": "? thay cho một ký tự, * thay cho nhiều ký tự: 27H*, *2222, 27?2222.",
   "After that, devices that cannot connect directly cannot watch until the month starts again or you upgrade. Devices that connect directly still watch.": "Sau đó thiết bị không kết nối trực tiếp được sẽ không xem được cho đến đầu tháng sau hoặc khi bạn nâng cấp. Thiết bị kết nối trực tiếp vẫn xem bình thường.",
-  "Converted": "Đã chuyển mã",
   "Devices that cannot connect directly cannot watch until {date}. Devices that connect directly still watch.": "Thiết bị không kết nối trực tiếp được sẽ không xem được đến {date}. Thiết bị kết nối trực tiếp vẫn xem bình thường.",
   "No H.265": "Không có H.265",
   "Set the video to H.264 in the camera settings.": "Hãy đặt video của camera sang H.264 trong cài đặt camera.",
