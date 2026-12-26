@@ -15,6 +15,8 @@
   import InstallerSettings from './InstallerSettings.svelte';
   import AuditLog from './AuditLog.svelte';
   import BackupSettings from './BackupSettings.svelte';
+  import { isWeb } from '../core/platform.ts';
+  import WebAccess from './web/WebAccess.svelte';
   import { updates, plainNotes } from '../lib/updates.svelte.ts';
   import type { Device, RecordingConfig, SystemInfo } from '../core/index.ts';
   import HardDriveDownload from '@lucide/svelte/icons/hard-drive-download';
@@ -224,6 +226,7 @@
         {/if}
 
         <DebugSettings />
+        {#if isWeb}<WebAccess />{/if}
       {:else if app.settingsTab === 'devices'}
         <section class="vn-section">
           <div class="vn-section__head"><HardDrive class="vn-ico--lg" /><h2>{t('Devices')}</h2></div>
@@ -347,7 +350,7 @@
           <div class="vn-section__head"><CloudDownload class="vn-ico--lg" /><h2>{t('Updates')}</h2></div>
           <div class="vn-card">
             {#if !updates.supported}
-              <p class="app-settings__note">{t('Updates are installed by the VNVR app. This preview in the browser cannot update.')}</p>
+              <p class="app-settings__note">{isWeb ? t('This server is updated where it was installed: run the Docker or install command again. Your data is kept.') : t('Updates are installed by the VNVR app. This preview in the browser cannot update.')}</p>
             {:else}
               <div class="app-setting app-setting--first">
                 <div class="app-setting__label">
@@ -432,8 +435,8 @@
 <Dialog open={confirmRecording} size="sm" title={t('Record on this computer?')} onclose={() => (confirmRecording = false)}>
   <p>{t('VNVR will record the cameras you turn on here, in parallel with the recorder. While recording:')}</p>
   <ul class="app-confirm-list">
-    <li>{t('The VNVR service keeps running after you close the app.')}</li>
-    <li>{t('This computer does not go to sleep on its own. The screen can still turn off; a laptop still sleeps when its lid is closed.')}</li>
+    <li>{isWeb ? t('The server records all day and night, with no browser open.') : t('The VNVR service keeps running after you close the app.')}</li>
+    {#if !isWeb}<li>{t('This computer does not go to sleep on its own. The screen can still turn off; a laptop still sleeps when its lid is closed.')}</li>{/if}
     <li>{t('Recordings use disk space; the oldest are deleted when space runs low.')}</li>
   </ul>
   {#snippet footer()}

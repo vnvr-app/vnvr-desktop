@@ -79,6 +79,10 @@ type config struct {
 	AI        string // vnvr-ai binary; empty means ai.DefaultBinary(), "off" disables
 	DevOrigin string // extra allowed browser origin for the media gateway (dev only)
 	MediaDir  string // where clips and pictures go; empty means the user's Movies/Videos and Pictures
+	Web       webConfig
+	// onServer, if set, sees the API server once every method is registered
+	// (tests).
+	onServer func(*rpc.Server)
 	// ready, if set, is called once the server is listening (tests).
 	ready func()
 	// fileVault is for tests of real mode: they must never touch the user's
@@ -99,6 +103,7 @@ func parseFlags(args []string) (config, error) {
 	fs.StringVar(&c.Go2rtc, "go2rtc", "", "path to the go2rtc binary (default: next to vnvr-core, else core/third_party/bin/<os>_<arch>)")
 	fs.StringVar(&c.DevOrigin, "dev-origin", "", "extra browser origin allowed by the media gateway, e.g. http://localhost:1420 (development only)")
 	fs.StringVar(&c.MediaDir, "media-dir", "", "folder for saved clips and pictures (default: VNVR in the user's Movies/Videos and Pictures folders)")
+	webFlags := c.Web.register(fs)
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {
 		return c, err
@@ -127,6 +132,13 @@ func parseFlags(args []string) (config, error) {
 		return c, err
 	}
 	c.DataDir = abs
+	if err := webFlags(); err != nil {
+		return c, err
+	}
+	if c.Web.Addr != "" && c.MediaDir == "" {
+		// A server has no Movies folder of a user to put clips in.
+		c.MediaDir = filepath.Join(c.DataDir, "media")
+	}
 	return c, nil
 }
 
@@ -341,7 +353,10 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 		}
 		opts := ai.Options{Binary: bin, Store: st, Streams: a.AIStreams(), EventDir: deps.EventDir, Notify: a.NotifyEvent, Logger: log, OnChange: a.NotifyAIStatus,
 			Objects: a.RecordObject, Violation: a.RecordViolation, People: a.People, Person: a.RecordPerson, Away: a.Away, Tracks: a.LiveTracks}
-		a.SetLocalClients(srv.LocalClients)
+		// A server has no app window to be closed: its AI always runs.
+		if c.Web.Addr == "" {
+			a.SetLocalClients(srv.LocalClients)
+		}
 		// Model packs and HTTP plugins (docs/reference/ai-detectors.md); vnvr-ai
 		// checks each before it is added.
 		var runtimeArgs func() []string
@@ -459,6 +474,16 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 	auditLog.Register(srv, audit.ExportDir(c.MediaDir))
 	auditLog.Instrument(srv, st)
 
+	if c.onServer != nil {
+		c.onServer(srv)
+	}
+
+	stopWeb, err := startWeb(c, log, srv, deps.Gateway, auditLog)
+	if err != nil {
+		return err
+	}
+	defer stopWeb()
+
 	l, err := ipc.Listen(icfg)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
@@ -520,6 +545,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "service" {
 		os.Exit(serviceCommand(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "web-reset" {
+		os.Exit(webReset(os.Args[2:]))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "uninstall-ping" {
 		uninstallPing()
 		return
@@ -578,7 +606,8 @@ func defaultRecordingDir(mediaDir string) string {
 // at login (only for a core inside VNVR.app); elsewhere only the flag that
 // asks the app to leave it running.
 func backgroundRunner(c config) background.Runner {
-	if c.Service {
+	// A server with the web interface is kept running by its supervisor.
+	if c.Service || c.Web.Addr != "" {
 		return background.Service{}
 	}
 	if runtime.GOOS == "darwin" {

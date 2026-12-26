@@ -128,7 +128,31 @@ cpu = '%s'
 endian = 'little'
 `, flags, flags, cpu, cpu)
 	}
+	linux := func(arch string, cross bool) string {
+		p := ""
+		if cross {
+			p = arch + "-linux-gnu-"
+		}
+		return fmt.Sprintf(`[binaries]
+c = '%sgcc'
+ar = '%sar'
+strip = '%sstrip'
+pkg-config = 'pkg-config'
+
+[host_machine]
+system = 'linux'
+cpu_family = '%s'
+cpu = '%s'
+endian = 'little'
+`, p, p, p, arch, arch)
+	}
 	switch tgt {
+	case "linux_amd64", "linux_arm64":
+		if runtime.GOOS != "linux" {
+			return "", fmt.Errorf("%s: build on Linux", tgt)
+		}
+		arch := map[string]string{"linux_arm64": "aarch64", "linux_amd64": "x86_64"}[tgt]
+		return linux(arch, tgt != "linux_"+runtime.GOARCH), nil
 	case "darwin_arm64", "darwin_amd64":
 		if runtime.GOOS != "darwin" {
 			return "", fmt.Errorf("%s: build on a Mac", tgt)

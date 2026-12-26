@@ -51,6 +51,10 @@ const (
 	KindExportAudit       = "export.audit"
 	KindInstaller         = "installer.mode"
 	KindAuditPruned       = "audit.pruned"
+	KindWebSetup          = "web.setup"
+	KindWebLogin          = "web.login"
+	KindWebLoginFailed    = "web.loginFailed"
+	KindWebPassword       = "web.password"
 	// KindAISearch: a search of recordings with AI.
 	KindAISearch = "ai.search"
 	// KindAIViolationReview: a rule violation confirmed, dismissed or put
@@ -200,7 +204,7 @@ func (l *Log) append(ctx context.Context, a rpc.Actor, kind, target string, deta
 	if a.Kind == "" {
 		a.Kind = rpc.ActorLocal
 	}
-	if a.Kind != rpc.ActorRemote {
+	if a.Kind != rpc.ActorRemote && a.Kind != rpc.ActorWeb {
 		a.ID, a.Name = "", ""
 	}
 	detail = clean(detail)

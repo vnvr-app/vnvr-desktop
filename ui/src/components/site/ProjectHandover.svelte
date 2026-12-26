@@ -3,6 +3,8 @@
   // the devices, read the customer's receive code and compare its digits, then
   // send the sealed package over the network, as a file or as a QR code. One
   // customer per package: nobody else's cameras can be in it.
+  import { revealLabel } from '../../lib/reveal.ts';
+  import { isWeb } from '../../core/platform.ts';
   import { t, currentLanguage } from '../../lib/i18n.svelte.ts';
   import { app } from '../../lib/app.svelte.ts';
   import { site } from '../../lib/site/store.svelte.ts';
@@ -256,7 +258,7 @@
     </div>
     {#if savedPath}
       <p role="status">{t('Saved: {path}', { path: savedPath })}</p>
-      {#if isTauri()}<button class="vn-btn vn-btn--ghost" onclick={() => void revealPath(savedPath).catch(() => undefined)}><FolderOpen />{t('Show in folder')}</button>{/if}
+      {#if isTauri() || isWeb}<button class="vn-btn vn-btn--ghost" onclick={() => void revealPath(savedPath).catch(() => undefined)}><FolderOpen />{revealLabel()}</button>{/if}
     {/if}
     {#if qr}
       <p>{t('Or let the customer scan this code.')}</p>

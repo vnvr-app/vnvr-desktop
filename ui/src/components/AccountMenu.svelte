@@ -8,6 +8,8 @@
   import { openExternal } from '../core/tauri.ts';
   import { hubErrorText } from '../lib/hub.ts';
   import Dialog from './Dialog.svelte';
+  import { isWeb } from '../core/platform.ts';
+  import { webSignOut } from '../lib/web-sign-out.ts';
   import LogOut from '@lucide/svelte/icons/log-out';
   import type { HubCloud } from '../core/types.ts';
   import CircleUserRound from '@lucide/svelte/icons/circle-user-round';
@@ -131,6 +133,10 @@
         <Info /><span class="app-spacer">{t('About VNVR')}</span>
         {#if app.hello?.coreVersion}<span class="app-account__ver">{app.hello.coreVersion}</span>{/if}
       </button>
+      {#if isWeb}
+        <span class="app-account__sep" role="separator"></span>
+        <button role="menuitem" onclick={() => go(() => void webSignOut())}><LogOut />{t('Sign out of this browser')}</button>
+      {/if}
       {#if cloud?.account?.email}
         <span class="app-account__sep" role="separator"></span>
         <button role="menuitem" onclick={() => go(() => ((failed = ''), (asking = true)))}><LogOut />{t('Sign out')}</button>

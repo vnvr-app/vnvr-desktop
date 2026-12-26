@@ -14,5 +14,7 @@
 | [webhooks-and-files.md](webhooks-and-files.md) | Webhook payloads and backup file format |
 | [cloud-backup.md](cloud-backup.md) | Uploading backups to the user’s own storage; app registrations |
 | [camera-brands.md](camera-brands.md) | Connection settings per camera brand |
+| [server-install.md](server-install.md) | Installing VNVR Server on Proxmox, Debian, Ubuntu or Docker (beta) |
+| [server.md](server.md) | The web interface of VNVR Server: flags, paths, security |
 
 Relay environment variables: [relay/README.md](../../relay/README.md#configuration-environment-variables).

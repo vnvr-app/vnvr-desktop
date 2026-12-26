@@ -50,6 +50,12 @@ Bản build từ mã nguồn này không có địa chỉ VNVR Cloud. Hãy chạ
 
 Trong hộp thoại thêm thiết bị hoặc menu của camera, mở **Thông tin lỗi**, sao chép báo cáo và dán vào một [issue mới](https://github.com/vnvr-app/vnvr-desktop/issues/new/choose). Báo cáo đã bỏ mật khẩu, tên đăng nhập, địa chỉ và số serial. Hãy đọc lại trước khi gửi.
 
+## VNVR Server cho Linux (beta)
+
+VNVR không cần màn hình, chạy trên Proxmox, mini PC, NAS hoặc Docker, quản lý bằng trình duyệt trong
+mạng nhà bạn. Chưa phát hành gói nào. Xem [cài đặt](docs/reference/server-install.vi.md) và
+[giao diện web](docs/reference/server.vi.md).
+
 ## Build từ mã nguồn
 
 Cần Go, Node.js kèm pnpm và Rust.

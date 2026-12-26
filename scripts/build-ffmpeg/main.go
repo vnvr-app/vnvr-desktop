@@ -25,6 +25,8 @@
 //	darwin_arm64   a Mac with Xcode command line tools
 //	darwin_amd64   a Mac with Xcode command line tools and nasm
 //	windows_amd64  mingw-w64 (x86_64-w64-mingw32-gcc) and nasm, on Linux or macOS
+//	linux_amd64    Linux with gcc and nasm (cross: gcc-x86-64-linux-gnu)
+//	linux_arm64    Linux with gcc (cross: gcc-aarch64-linux-gnu)
 //
 // The tarball is kept in core/third_party/build/ (gitignored) between runs;
 // the build tree there is made anew each time and removed after a good build
@@ -69,7 +71,7 @@ type lock struct {
 func main() {
 	var (
 		root    = flag.String("root", "", "repository root (default: found by walking up from the working directory)")
-		tgt     = flag.String("target", runtime.GOOS+"_"+runtime.GOARCH, "target as <goos>_<goarch>: darwin_arm64, darwin_amd64 or windows_amd64")
+		tgt     = flag.String("target", runtime.GOOS+"_"+runtime.GOARCH, "target as <goos>_<goarch>: darwin_arm64, darwin_amd64, windows_amd64, linux_amd64 or linux_arm64")
 		archive = flag.String("archive", "", "local source tarball instead of downloading (still verified)")
 		jobs    = flag.Int("jobs", runtime.NumCPU(), "parallel make jobs")
 		keep    = flag.Bool("keep", false, "keep the build tree in core/third_party/build/ (for config.log)")
@@ -260,8 +262,19 @@ func configureArgs(tgt string) ([]string, error) {
 			"--enable-hwaccel=h264_d3d11va,h264_d3d11va2,hevc_d3d11va,hevc_d3d11va2,h264_dxva2,hevc_dxva2",
 			"--enable-mediafoundation", "--enable-encoder=h264_mf",
 		)
+	case "linux_amd64", "linux_arm64":
+		// VNVR Server: decoding runs on the CPU, so no hardware library.
+		// Build in the oldest distribution to support (docs/release.md).
+		if runtime.GOOS != "linux" {
+			return nil, fmt.Errorf("%s: build on Linux", tgt)
+		}
+		arch := map[string]string{"linux_arm64": "aarch64", "linux_amd64": "x86_64"}[tgt]
+		args = append(args, "--arch="+arch, "--target-os=linux", "--enable-pthreads")
+		if tgt != "linux_"+runtime.GOARCH {
+			args = append(args, "--enable-cross-compile", "--cross-prefix="+arch+"-linux-gnu-")
+		}
 	default:
-		return nil, fmt.Errorf("unsupported target %q (darwin_arm64, darwin_amd64 or windows_amd64)", tgt)
+		return nil, fmt.Errorf("unsupported target %q (darwin_arm64, darwin_amd64, windows_amd64, linux_amd64 or linux_arm64)", tgt)
 	}
 	for _, a := range args {
 		if a == "--enable-gpl" || a == "--enable-nonfree" || a == "--enable-version3" {
@@ -296,6 +309,15 @@ func checkTools(tgt string) error {
 		}
 	case "windows_amd64":
 		need = append(need, "x86_64-w64-mingw32-gcc", "nasm")
+	case "linux_amd64", "linux_arm64":
+		cc := "gcc"
+		if tgt != "linux_"+runtime.GOARCH {
+			cc = map[string]string{"linux_arm64": "aarch64", "linux_amd64": "x86_64"}[tgt] + "-linux-gnu-gcc"
+		}
+		need = append(need, cc)
+		if tgt == "linux_amd64" {
+			need = append(need, "nasm")
+		}
 	}
 	var missing []string
 	for _, n := range need {

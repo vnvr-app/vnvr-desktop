@@ -13,6 +13,8 @@ if [ "$what" = all ] || [ "$what" = core ]; then
   (cd "$root/core" && go vet ./... && GOOS=windows go vet ./...)
   step "core: go test"
   (cd "$root/core" && go test ./...)
+step "server packages: go test"
+(cd "$root/scripts/package-server" && go test ./...)
   if [ -d "$root/relay" ] && [ -f "$root/relay/go.mod" ]; then
     step "relay: go vet + test"
     (cd "$root/relay" && go vet ./... && go test ./...)

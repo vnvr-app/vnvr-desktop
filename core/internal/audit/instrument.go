@@ -94,8 +94,8 @@ func (p *ptzSeen) first(key string, now time.Time) bool {
 func (l *Log) hooks() map[string]hook {
 	ptz := &ptzSeen{}
 	ptzHook := func(c *call) (string, string, map[string]any, bool) {
-		if !c.x.Remote() {
-			return "", "", nil, false // local PTZ is not logged: only remote users'
+		if !c.x.Remote() && !c.x.Web() {
+			return "", "", nil, false // local PTZ is not logged: only remote and web users'
 		}
 		p, _ := decode[struct {
 			DeviceID string `json:"deviceId"`

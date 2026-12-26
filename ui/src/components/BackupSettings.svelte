@@ -11,6 +11,9 @@
   import { ErrorCode } from '../core/types.ts';
   import { formatBytes } from '../lib/ai.ts';
   import { isTauri } from '../core/tauri.ts';
+  import { isWeb } from '../core/platform.ts';
+  import { webDownload, webStatus, webUpload } from '../core/web.ts';
+  import { webError } from '../lib/web-error.ts';
   import type { BackupConfig, BackupInfo, BackupManifest } from '../core/index.ts';
   import Dialog from './Dialog.svelte';
   import BackupDrives from './BackupDrives.svelte';
@@ -30,6 +33,10 @@
   }
   const KEEP = [3, 7, 14, 30, 60, 90];
 
+  // A server has no drive apps: it offers its own folders instead. The cloud
+  // accounts below are signed in to on the computer VNVR runs on, so the web
+  // interface does not offer them.
+  let roots = $state<string[]>([]);
   let info = $state<BackupInfo | null>(null);
   let unavailable = $state(false);
   let draft = $state<BackupConfig | null>(null);
@@ -42,6 +49,9 @@
   let busy = $state(false);
   let confirmSave = $state(false);
 
+  const places = $derived(
+    isWeb ? roots.map((path) => ({ path, name: t('Folder of this server'), kind: '' })) : (info?.locations ?? []),
+  );
   function take(i: BackupInfo, keepDraft = false) {
     // An untouched form follows what the service changed on its own.
     if (keepDraft && draft && info) {
@@ -50,7 +60,8 @@
     info = i;
     if (!keepDraft || !draft) {
       draft = structuredClone(i.config);
-      other = !!i.config.folder && !i.locations.some((l) => l.path === i.config.folder);
+      const known = isWeb ? roots : i.locations.map((l) => l.path);
+      other = !!i.config.folder && !known.includes(i.config.folder);
     }
     draft.enabled = i.config.enabled;
   }
@@ -58,7 +69,8 @@
   $effect(() => {
     if (!app.core) return;
     let gone = false;
-    app.core.backup().then(
+    const ready = isWeb ? webStatus().then((s) => { roots = s.roots ?? []; }, () => undefined) : Promise.resolve();
+    ready.then(() => app.core!.backup()).then(
       (i) => { if (!gone) take(i); },
       () => { if (!gone) unavailable = true; },
     );
@@ -86,7 +98,7 @@
   const canSave = $derived(!!draft && !busy && (enabled ? hasTarget && passReady : !passTyped || passReady));
   const missing = $derived([!hasTarget && t('a place for the backups'), !passReady && t('a passphrase')].filter(Boolean).join(t(' and ')));
   const locationName = $derived.by(() => {
-    const l = info?.locations.find((x) => x.path === draft?.folder);
+    const l = places.find((x) => x.path === draft?.folder);
     return l ? l.name : t('Another folder');
   });
 
@@ -184,6 +196,24 @@
     const p = await invoke<string | null>('pick_backup', { title: t('Choose a VNVR backup') }).catch(() => null);
     if (p) { rPath = p; rCheck = null; rError = ''; }
   }
+  let uploading = $state(false);
+  let uploadInput = $state<HTMLInputElement>();
+  async function uploaded() {
+    const file = uploadInput?.files?.[0];
+    if (!file) return;
+    uploading = true;
+    rError = '';
+    try {
+      rPath = await webUpload(file);
+      rFromList = true;
+      rCheck = null;
+    } catch (e) {
+      rError = webError(e);
+    } finally {
+      uploading = false;
+      if (uploadInput) uploadInput.value = '';
+    }
+  }
   async function check() {
     rBusy = true;
     rError = '';
@@ -241,7 +271,9 @@
         {#if enabled}<button class="vn-btn vn-btn--secondary" disabled={busy} onclick={() => (confirmOff = true)}>{t('Turn off')}</button>{/if}
       </div>
       <p class="app-settings__note bk-intro">
-        {t('Each backup is an encrypted copy of settings, cameras, logins, alerts, vehicle log and audit log. It runs while the VNVR service is on, even with the app closed. Recordings are not included.')}
+        {isWeb
+          ? t('The server saves an encrypted copy of its settings, cameras, logins, alerts, vehicle log and audit log to a folder you choose. A folder on another disk is best; download a copy now and then to keep it elsewhere. Recordings are not included.')
+          : t('Each backup is an encrypted copy of settings, cameras, logins, alerts, vehicle log and audit log. It runs while the VNVR service is on, even with the app closed. Recordings are not included.')}
       </p>
 
     </div>
@@ -249,12 +281,12 @@
 
   <section class="vn-section">
     <div class="vn-section__head"><span class="bk-step" aria-hidden="true">1</span><h2>{t('Where backups go')}</h2></div>
-    <p class="app-settings__note">{t('A folder, an account of your own, or both.')}</p>
+    {#if !isWeb}<p class="app-settings__note">{t('A folder, an account of your own, or both.')}</p>{/if}
     <div class="vn-card vn-col" style:gap="var(--space-2)">
-        <h3 class="bk-sub">{t('A folder on this computer')}</h3>
-        <p class="app-settings__note">{t('The folder of a drive app is uploaded by that app. VNVR makes a “VNVR Backups” folder inside it.')}</p>
+        <h3 class="bk-sub">{isWeb ? t('A folder of this server') : t('A folder on this computer')}</h3>
+        <p class="app-settings__note">{isWeb ? t('Folders outside these are added with --web-root when the server starts.') : t('The folder of a drive app is uploaded by that app. VNVR makes a “VNVR Backups” folder inside it.')}</p>
         <div class="bk-places" role="radiogroup" aria-label={t('Where backups go')}>
-          {#each info.locations as l (l.path)}
+          {#each places as l (l.path)}
             <label class="bk-place" class:bk-place--on={!other && draft.folder === l.path}>
               <input type="radio" name="bk-place" checked={!other && draft.folder === l.path} onchange={() => { other = false; draft!.folder = l.path; }} />
               <span><b>{l.name}</b><small>{l.path}</small></span>
@@ -267,11 +299,11 @@
             </label>
           {/if}
           <label class="bk-place" class:bk-place--on={other}>
-            <input type="radio" name="bk-place" checked={other} onchange={() => { other = true; if (info!.locations.some((l) => l.path === draft!.folder)) draft!.folder = ''; }} />
-            <span><b>{t('Another folder')}</b><small>{t('A NAS share, a USB drive, or the folder of another drive app.')}</small></span>
+            <input type="radio" name="bk-place" checked={other} onchange={() => { other = true; if (places.some((l) => l.path === draft!.folder)) draft!.folder = ''; }} />
+            <span><b>{t('Another folder')}</b><small>{isWeb ? t('A folder inside one of the folders of this server.') : t('A NAS share, a USB drive, or the folder of another drive app.')}</small></span>
           </label>
         </div>
-        {#if info.locations.length === 0}
+        {#if !isWeb && info.locations.length === 0}
           <p class="app-settings__note">{t('No drive app was found on this computer. Install Google Drive, OneDrive, Dropbox or iCloud Drive, or choose another folder.')}</p>
         {/if}
         {#if other}
@@ -281,7 +313,7 @@
           </div>
         {/if}
     </div>
-    <BackupDrives {info} onchange={(i) => take(i, true)} onrestore={(p) => startRestore(p)} />
+    {#if !isWeb}<BackupDrives {info} onchange={(i) => take(i, true)} onrestore={(p) => startRestore(p)} />{/if}
   </section>
 
   <section class="vn-section">
@@ -380,6 +412,7 @@
             <li>
               <span class="vn-col" style:gap="2px"><b>{when(f.modified)}</b><small>{f.name}</small></span>
               <span class="bk-size">{formatBytes(f.size)}</span>
+              {#if isWeb}<button class="vn-btn vn-btn--ghost" onclick={() => void webDownload(f.path)}>{t('Download')}</button>{/if}
               <button class="vn-btn vn-btn--ghost" onclick={() => startRestore(f.path)}>{t('Restore')}</button>
             </li>
           {/each}
@@ -440,6 +473,11 @@
           <button class="vn-btn vn-btn--ghost" disabled={rBusy} onclick={() => { if (desktop) void pickBackup(); else { rPath = ''; rFromList = false; rCheck = null; } }}>{t('Change file')}</button>
         </div>
       {:else}
+        {#if isWeb}
+          <input bind:this={uploadInput} type="file" accept=".vnvrbak" hidden onchange={() => void uploaded()} />
+          <button class="vn-btn vn-btn--secondary" disabled={uploading} onclick={() => uploadInput?.click()}><FolderOpen />{uploading ? t('Sending the file…') : t('Choose a file on this computer')}</button>
+          <span class="app-settings__note">{t('Or type where the file is on the server.')}</span>
+        {/if}
         <div class="bk-folder">
           <input class="vn-input" aria-label={t('Backup file')} placeholder={t('Full path of the .vnvrbak file')} bind:value={rPath} readonly={desktop} oninput={() => (rCheck = null)} />
           {#if desktop}<button class="vn-btn vn-btn--secondary" onclick={pickBackup}><FolderOpen />{t('Choose file')}</button>{/if}

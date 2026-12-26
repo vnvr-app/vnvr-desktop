@@ -313,6 +313,12 @@ func (a *App) installerBulkAdd(ctx context.Context, x *rpc.Session, raw json.Raw
 	}
 	if p.Password != nil {
 		pass = *p.Password
+	} else if pass != "" {
+		// The shared password would be sent to every host named.
+		if err := x.Confirm(MethodInstallerBulkAdd); err != nil {
+			a.inst.mu.Unlock()
+			return nil, err
+		}
 	}
 	job := &BulkJob{ID: newJobID(), Running: true, Total: len(p.Devices)}
 	for i, d := range p.Devices {

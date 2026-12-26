@@ -50,6 +50,12 @@ Builds made from this source have no VNVR Cloud address. Run [your own Relay](re
 
 In the add-device dialog or the camera's menu, open **Error details**, copy the report and paste it into a [new issue](https://github.com/vnvr-app/vnvr-desktop/issues/new/choose). The report leaves out passwords, user names, addresses and serial numbers. Read it before you send it.
 
+## VNVR Server for Linux (beta)
+
+VNVR without a screen, on Proxmox, a mini PC, a NAS or Docker, managed in a web browser on your own
+network. No packages are published yet. See [installation](docs/reference/server-install.md) and
+[the web interface](docs/reference/server.md).
+
 ## Build from source
 
 You need Go, Node.js with pnpm, and Rust.

@@ -130,6 +130,12 @@ func (a *App) devicesUpdate(ctx context.Context, x *rpc.Session, raw json.RawMes
 			return nil, errDuplicate
 		}
 		changed["address"] = map[string]any{"from": addressText(d), "to": addressText(&nd)}
+		// The stored password would be sent to whatever answers there.
+		if t.Creds.Password != "" && c.Password == t.Creds.Password && (p.Password == nil || *p.Password == "") {
+			if err := x.Confirm("devices.update"); err != nil {
+				return nil, err
+			}
+		}
 	}
 
 	if addrChanged || credsChanged {

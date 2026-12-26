@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+# Settings (/var/lib/vnvr) and recordings (/srv/vnvr) are kept, also on purge.
+if [ -d /run/systemd/system ]; then
+	systemctl daemon-reload || true
+fi

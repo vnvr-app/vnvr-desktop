@@ -14,5 +14,7 @@
 | [webhooks-and-files.vi.md](webhooks-and-files.vi.md) | Nội dung webhook và định dạng tệp sao lưu |
 | [cloud-backup.vi.md](cloud-backup.vi.md) | Tải bản sao lưu lên kho của người dùng; đăng ký ứng dụng |
 | [camera-brands.vi.md](camera-brands.vi.md) | Thông số kết nối theo hãng camera |
+| [server-install.vi.md](server-install.vi.md) | Cài VNVR Server trên Proxmox, Debian, Ubuntu hoặc Docker (beta) |
+| [server.vi.md](server.vi.md) | Giao diện web của VNVR Server: cờ, đường dẫn, bảo mật |
 
 Biến môi trường của Relay: [relay/README.vi.md](../../relay/README.vi.md).

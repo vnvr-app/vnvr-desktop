@@ -302,7 +302,7 @@ func (a *App) aiGatesList(ctx context.Context, _ *rpc.Session, raw json.RawMessa
 	return res, nil
 }
 
-func (a *App) aiGatesSet(ctx context.Context, _ *rpc.Session, raw json.RawMessage) (any, error) {
+func (a *App) aiGatesSet(ctx context.Context, x *rpc.Session, raw json.RawMessage) (any, error) {
 	gs := a.gates.Load()
 	if gs == nil {
 		return nil, errNoGates
@@ -314,6 +314,15 @@ func (a *App) aiGatesSet(ctx context.Context, _ *rpc.Session, raw json.RawMessag
 	ok := func(deviceID string, channel int) bool { return a.aiChannel(ctx, deviceID, channel) == nil }
 	if err := p.Gate.Check(ok); err != nil {
 		return nil, gateErr(err)
+	}
+	if w := p.Gate.Webhook; w != nil && w.Enabled && w.URL != "" {
+		// Passes and plate pictures would go to an address not used before.
+		old, err := gs.Gate(ctx, p.Gate.ID)
+		if err != nil || old.Webhook == nil || !old.Webhook.Enabled || old.Webhook.URL != w.URL {
+			if err := x.Confirm(rpc.MethodAIGatesSet); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if p.TurnOnPlates {
 		for _, l := range p.Gate.Lanes {

@@ -2,6 +2,8 @@
   // Backup of the installer's records (customers, projects, camera logins and
   // the handover key) under a password, as one .vnvrbak file the phone reads
   // too (docs/reference/handover.md).
+  import { revealLabel } from '../../lib/reveal.ts';
+  import { isWeb } from '../../core/platform.ts';
   import { t, currentLanguage } from '../../lib/i18n.svelte.ts';
   import { site } from '../../lib/site/store.svelte.ts';
   import { fileBase64 } from '../../lib/export-file.ts';
@@ -123,7 +125,7 @@
   {#if savedPath}
     <p role="status">{t('Saved: {path}', { path: savedPath })}</p>
     <p class="bk-muted">{t('Copy it somewhere other than this computer.')}</p>
-    {#if isTauri()}<button class="vn-btn vn-btn--ghost" onclick={() => void revealPath(savedPath).catch(() => undefined)}><FolderOpen />{t('Show in folder')}</button>{/if}
+    {#if isTauri() || isWeb}<button class="vn-btn vn-btn--ghost" onclick={() => void revealPath(savedPath).catch(() => undefined)}><FolderOpen />{revealLabel()}</button>{/if}
   {/if}
   {#if saveError}<div class="vn-banner vn-banner--danger" role="alert"><TriangleAlert /><div>{saveError}</div></div>{/if}
 </section>

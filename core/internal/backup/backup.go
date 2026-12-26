@@ -33,6 +33,9 @@ import (
 	"filippo.io/age"
 )
 
+// maxWorkFactor is age's default scrypt cost (log2 N), about 256 MB.
+const maxWorkFactor = 18
+
 // Ext is the backup file extension.
 const Ext = ".vnvrbak"
 
@@ -368,6 +371,9 @@ func open(path, passphrase string) (*tar.Reader, io.Closer, error) {
 		f.Close()
 		return nil, nil, err
 	}
+	// A crafted file must not make opening it take gigabytes of memory:
+	// accept nothing costlier than what Run writes (age's default).
+	id.SetMaxWorkFactor(maxWorkFactor)
 	dec, err := age.Decrypt(f, id)
 	if err != nil {
 		f.Close()

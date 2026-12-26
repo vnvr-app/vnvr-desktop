@@ -59,6 +59,19 @@ XWIN_ACCEPT_LICENSE=1 scripts/build-windows-on-mac.sh
   `TAURI_SIGNING_PRIVATE_KEY` (and its password) and add `--config src-tauri/tauri.updater.conf.json`.
   Authenticode signing is not possible this way.
 
+### VNVR Server packages for Linux on a Mac
+
+```sh
+colima start
+scripts/build-server-on-mac.sh            # amd64 and arm64, or one of them
+```
+
+Writes `.deb`, `tar.gz` and `SHA256SUMS-server.txt` to `dist/server/packages/`. Only ffmpeg is
+compiled in a container (Ubuntu 22.04) and is kept until its pins change. No GitHub-hosted runner is
+needed, unlike the `server.yml` workflow, which also makes the Docker image and publishes only when
+started with `publish` from a version tag. Official builds set `VNVR_API_URL` and `VNVR_RELAY_URL`.
+Install a package on Linux before publishing it.
+
 ## Sidecars: `vnvr-core`, `vnvr-ai`, `go2rtc`, ffmpeg
 
 `scripts/build-sidecars` builds `vnvr-core` (pure Go, `CGO_ENABLED=0`, except macOS: cgo is on because the secret

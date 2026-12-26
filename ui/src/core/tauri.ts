@@ -4,6 +4,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { Transport } from './client.ts';
+import { webDownload } from './web.ts';
 import type { Notification } from './types.ts';
 
 export function isTauri(): boolean {
@@ -38,9 +39,10 @@ export async function setTrayLabels(show: string, quit: string): Promise<void> {
   if (isTauri()) await invoke('set_tray_labels', { show, quit });
 }
 
-/** Selects a saved file in Finder / Explorer. Returns false outside the app. */
+/** Selects a saved file in Finder / Explorer; a browser on a server downloads
+ *  it. Returns false in the browser preview. */
 export async function revealPath(path: string): Promise<boolean> {
-  if (!isTauri()) return false;
+  if (!isTauri()) return import.meta.env.DEV ? false : webDownload(path);
   await invoke('reveal_path', { path });
   return true;
 }

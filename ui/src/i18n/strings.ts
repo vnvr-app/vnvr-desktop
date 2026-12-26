@@ -44,6 +44,8 @@ export const seedStrings = () => [
   t('Enter the password of this device first (Edit device)'),
   // Backups (core/internal/app/backup.go)
   t('Backups are not available on this computer'), t('The passphrase does not open this backup'), t('This file is not a VNVR backup, or it is damaged'), t('VNVR cannot write to this folder'), t('Set a backup passphrase first'), t('A backup is already running'), t('The file was not found'), t('The passphrase needs at least 8 characters'), t('Pick a VNVR backup file (.vnvrbak)'),
+  // The web interface (core/internal/web and core/web.ts)
+  t('Cancelled: the password was not typed.'), t('Type the administrator password to continue'), t('This folder is outside the folders of this server'), t('Not available in the web interface'),
   t('{count, plural, one {# camera} other {# cameras}}', { count: 0 }),
   t('{count, plural, one {# device} other {# devices}}', { count: 0 }),
 ];

@@ -1,0 +1,26 @@
+[Unit]
+Description=VNVR Server (camera recording and web interface)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=vnvr
+Group=vnvr
+# Extra flags of vnvr-core, e.g. VNVR_ARGS=--web-allow=100.64.0.0/10
+EnvironmentFile=-/etc/default/vnvr
+ExecStart=/opt/vnvr/vnvr-core --data-dir /var/lib/vnvr --media-dir /srv/vnvr --go2rtc /opt/vnvr/go2rtc --web :8480 $VNVR_ARGS
+# The core stops itself to apply a restored backup; systemd starts it again.
+Restart=always
+# Only the core is asked to stop: it stops go2rtc itself.
+KillMode=mixed
+RestartSec=2
+StateDirectory=vnvr
+StateDirectoryMode=0700
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

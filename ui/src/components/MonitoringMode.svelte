@@ -4,6 +4,7 @@
   import { t } from '../lib/i18n.svelte.ts';
   import { app } from '../lib/app.svelte.ts';
   import { aiErrorText } from '../lib/ai-text.ts';
+  import { isWeb } from '../core/platform.ts';
   import type { AIStatus } from '../core/index.ts';
   import Dialog from './Dialog.svelte';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -42,6 +43,8 @@
   </div></div>
 {/if}
 
+<!-- A server has no app to quit: it always monitors. -->
+{#if !isWeb}
 <section class="vn-card mm">
   {#if !status.background && enabled}
     <div class="mm-warn" role="note"><TriangleAlert /><div>{t('Monitoring only runs while VNVR is open on this computer, also for phones and other computers connected to it.')}</div></div>
@@ -58,6 +61,7 @@
     </label>
   </div>
 </section>
+{/if}
 {#if error}<div class="vn-banner vn-banner--danger" role="alert"><TriangleAlert /><div>{error}</div></div>{/if}
 
 <Dialog open={asking !== null} size="sm" title={asking ? t('Keep monitoring after VNVR is quit?') : t('Stop monitoring when VNVR is quit?')} onclose={() => (asking = null)}>
