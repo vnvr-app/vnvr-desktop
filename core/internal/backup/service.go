@@ -17,6 +17,7 @@ import (
 
 	_ "modernc.org/sqlite" // reading the restored database's audit head
 
+	"github.com/vnvr-app/vnvr-desktop/core/internal/backup/remote"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/vault"
 )
 
@@ -64,9 +65,6 @@ func (c *Config) Check() error {
 	}
 	if c.Keep < 1 || c.Keep > MaxKeep {
 		return errors.New("keep")
-	}
-	if c.Enabled && c.Folder == "" {
-		return errors.New("folder")
 	}
 	if c.Folder != "" && (!filepath.IsAbs(c.Folder) || utf8.RuneCountInString(c.Folder) > 1024) {
 		return errors.New("folder")
@@ -119,8 +117,26 @@ type Service struct {
 	// soon after the computer starts). Default 2 minutes.
 	StartDelay time.Duration
 
+	// Open replaces remote.Open in tests.
+	Open func(remote.Kind, remote.Saved) (remote.Target, error)
+	// OnSignInFail hears of a drive sign-in that did not finish.
+	OnSignInFail func(remote.Kind, error)
+
 	mu      sync.Mutex
 	running bool
+
+	cmu       sync.Mutex // the state of the drive connections
+	uploading bool
+	sending   remote.Kind
+	signing   *remote.SignIn
+	signKind  remote.Kind
+	// gen changes when a connection is replaced or removed: work started on
+	// the old one must not write anything back.
+	gen     map[remote.Kind]int
+	cancels map[remote.Kind]context.CancelFunc
+
+	// OnSignedIn hears of a connection made on a sign-in page.
+	OnSignedIn func(k remote.Kind, account string)
 }
 
 func (s *Service) now() time.Time {
@@ -175,14 +191,21 @@ func (s *Service) Set(ctx context.Context, c Config, passphrase *string) (Config
 	if passphrase != nil && utf8.RuneCountInString(*passphrase) < MinPassphrase {
 		return c, errors.New("passphrase")
 	}
-	_, has := s.Config(ctx)
+	old, has := s.Config(ctx)
 	if c.Enabled && passphrase == nil && !has {
 		return c, ErrNoPassphrase
 	}
+	// No folder is fine when a drive is connected.
+	if c.Enabled && c.Folder == "" && !s.anyConnected() {
+		return c, errors.New("folder")
+	}
 	if c.Folder != "" {
 		c.Folder = filepath.Clean(c.Folder)
-		if err := Writable(c.Folder); err != nil {
-			return c, err
+		// An unplugged drive must not stop anyone turning backups off.
+		if c.Enabled || c.Folder != old.Folder {
+			if err := Writable(c.Folder); err != nil {
+				return c, err
+			}
 		}
 	}
 	if passphrase != nil {
@@ -232,8 +255,15 @@ var ErrBusy = errors.New("backup running")
 // RunNow writes a backup with the saved setup.
 func (s *Service) RunNow(ctx context.Context) (Result, error) {
 	c, _ := s.Config(ctx)
-	if c.Folder == "" {
-		return Result{}, fmt.Errorf("%w: no folder", ErrFolder)
+	folder, keep := c.Folder, c.Keep
+	if folder == "" {
+		if !s.anyConnected() {
+			return Result{}, fmt.Errorf("%w: no folder", ErrFolder)
+		}
+		folder, keep = filepath.Join(s.DataDir, "backups", "outbox"), outboxKeep
+		if err := os.MkdirAll(folder, 0o700); err != nil {
+			return Result{}, err
+		}
 	}
 	pass, err := s.Vault.Get(VaultPassphrase)
 	if err != nil {
@@ -255,12 +285,15 @@ func (s *Service) RunNow(ctx context.Context) (Result, error) {
 		s.running = false
 		s.mu.Unlock()
 	}()
-	if err := Writable(c.Folder); err != nil {
+	if err := Writable(folder); err != nil {
 		s.finish(ctx, c, Result{}, err)
 		return Result{}, err
 	}
-	res, err := Run(ctx, s.Source, Options{Folder: c.Folder, Passphrase: string(pass), Keep: c.Keep, Pictures: c.Pictures, WorkFactor: s.WorkFactor}, s.now())
+	res, err := Run(ctx, s.Source, Options{Folder: folder, Passphrase: string(pass), Keep: keep, Pictures: c.Pictures, WorkFactor: s.WorkFactor}, s.now())
 	s.finish(ctx, c, res, err)
+	if err == nil {
+		s.queue(ctx, res.Path)
+	}
 	return res, err
 }
 
@@ -311,6 +344,8 @@ func (s *Service) Loop(ctx context.Context) {
 		if c.Enabled && has && !st.Running && !st.NextAt.IsZero() && !s.now().Before(st.NextAt) {
 			_, _ = s.RunNow(ctx)
 		}
+		// In its own goroutine: a slow line must not delay the next backup.
+		go s.Upload(ctx)
 		select {
 		case <-ctx.Done():
 			return

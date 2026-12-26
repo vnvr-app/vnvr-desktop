@@ -9,6 +9,10 @@ const ALLOWED: &[&str] = &[
     // The VNVR Cloud sign-in page.
     "https://account.vnvr.app/login?",
     "https://api.vnvr.app/login?",
+    // The sign-in pages of the drives VNVR can back up to.
+    "https://accounts.google.com/o/oauth2/v2/auth?",
+    "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?",
+    "https://www.dropbox.com/oauth2/authorize?",
 ];
 
 /// True for an https URL on VNVR's own pages, with no spaces or control
@@ -46,6 +50,8 @@ mod tests {
         assert!(allowed_url("https://github.com/vnvr-app/vnvr-desktop/tree/main/docs/guide/vi"));
         assert!(allowed_url("https://github.com/vnvr-app/vnvr-desktop/issues/new?title=a&body=b%20c"));
         assert!(allowed_url("https://vnvr.app/guide"));
+        assert!(allowed_url("https://accounts.google.com/o/oauth2/v2/auth?client_id=a"));
+        assert!(!allowed_url("https://accounts.google.com/signin"));
         assert!(allowed_url("https://api.vnvr.app/login?id=abc_-1"));
         assert!(allowed_url("https://account.vnvr.app/login?id=abc_-1"));
         assert!(!allowed_url("https://api.vnvr.app/v1/installs"));

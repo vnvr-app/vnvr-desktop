@@ -71,6 +71,8 @@ import {
   type ExportFile,
   type BackupConfig,
   type BackupInfo,
+  type BackupDriveKind,
+  type BackupDriveParams,
   type ExportFormat,
   type FleetVehicle,
   type PlateClasses,
@@ -748,6 +750,23 @@ export class CoreClient {
   /** Stages a restore; the service restarts to apply it. */
   restoreBackup(path: string, passphrase: string) {
     return this.call('backup.restore', { path, passphrase });
+  }
+  connectBackupDrive(kind: BackupDriveKind, params: BackupDriveParams) {
+    return this.call('backup.connect', { kind, ...params });
+  }
+  disconnectBackupDrive(kind: BackupDriveKind) {
+    return this.call('backup.disconnect', { kind });
+  }
+  backupDriveFiles(kind: BackupDriveKind) {
+    return this.call('backup.remoteFiles', { kind });
+  }
+  fetchBackup(kind: BackupDriveKind, id: string) {
+    return this.call('backup.fetch', { kind, id });
+  }
+  onBackupSignInFail(fn: (p: { kind: BackupDriveKind; error: string }) => void): () => void {
+    return this.transport.subscribe((n) => {
+      if (n.method === 'backup.signInFailed' && n.params) fn(n.params as { kind: BackupDriveKind; error: string });
+    });
   }
   onBackup(fn: (i: BackupInfo) => void): () => void {
     return this.transport.subscribe((n) => {

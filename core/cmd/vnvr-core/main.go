@@ -42,6 +42,7 @@ import (
 	"github.com/vnvr-app/vnvr-desktop/core/internal/app"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/audit"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/backup"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/backup/remote"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/discovery"
 	_ "github.com/vnvr-app/vnvr-desktop/core/internal/drivers/dahua"
 	_ "github.com/vnvr-app/vnvr-desktop/core/internal/drivers/hikvision"
@@ -291,6 +292,13 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 			}
 			auditLog.Record(ctx, rpc.Actor{Kind: rpc.ActorSystem}, audit.KindBackupRestored, restored.Manifest.Machine, d)
 		}
+		bk.OnSignInFail = func(k remote.Kind, err error) {
+			srv.Notify(rpc.NotifyBackupSignInFail, rpc.BackupSignInFail{Kind: k, Error: err.Error()})
+		}
+		bk.OnSignedIn = func(k remote.Kind, account string) {
+			auditLog.Record(ctx, rpc.Actor{Kind: rpc.ActorSystem}, audit.KindBackupConfig, string(k),
+				map[string]any{"drive": string(k), "action": "connect", "account": account})
+		}
 		a.SetBackup(&app.BackupHost{Service: bk, Restored: restored, Restart: func() { restart.Store(true); cancel() }})
 		go bk.Loop(ctx)
 		// Three failed backups in a row: the user should know.
@@ -298,7 +306,11 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 			Key: notices.KindBackupFailed, Kind: notices.KindBackupFailed, Level: rpc.LevelWarn, Link: "settings/backup",
 			Check: func(ctx context.Context) (bool, map[string]string) {
 				st := bk.Status(ctx)
-				return st.Failures >= 3, map[string]string{"error": st.LastError}
+				if st.Failures >= 3 {
+					return true, map[string]string{"error": st.LastError}
+				}
+				msg, bad := bk.DriveFailing(ctx)
+				return bad, map[string]string{"error": msg}
 			},
 		})
 	}

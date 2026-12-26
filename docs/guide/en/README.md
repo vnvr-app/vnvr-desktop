@@ -12,7 +12,8 @@ VNVR is an open-source (AGPL-3.0) app for viewing, playing back, controlling and
 6. [Recording on this computer](recording.md)
 7. [Remote access with the Hub](hub.md)
 8. [Telegram alerts](telegram.md)
-9. [Troubleshooting](troubleshooting.md)
+9. [Backup and restore](backup.md)
+10. [Troubleshooting](troubleshooting.md)
 
 ## Conventions
 
