@@ -3,8 +3,9 @@
 // (PasswordDigest) and, when the device asks for it, HTTP Digest.
 //
 // v0.1 exposes one channel per device: the first video source, with the first
-// media profile as main stream and the second as sub stream. Live view goes
-// through go2rtc's onvif:// source, which resolves the stream URI itself.
+// media profile as main stream and the second as sub stream. For live view the
+// driver asks the device for its RTSP address (ResolveLive): the video engine
+// is not let loose on whatever address a device answers with.
 package onvif
 
 import (
@@ -100,8 +101,8 @@ func (Driver) Channels(ctx context.Context, t drivers.Target) ([]model.Channel, 
 	return []model.Channel{ch}, nil
 }
 
-// LiveSource returns onvif://user:pass@host:port?subtype=0 (main) or 1 (sub):
-// go2rtc calls GetProfiles and GetStreamUri itself.
+// LiveSource returns onvif://user:pass@host:port?subtype=0 (main) or 1 (sub),
+// naming the stream without a network call; ResolveLive gives what plays.
 func (Driver) LiveSource(t drivers.Target, channel int, kind model.StreamKind) (string, error) {
 	if channel != 1 {
 		return "", drivers.ErrNoChannel
@@ -122,6 +123,51 @@ func (Driver) LiveSource(t drivers.Target, channel int, kind model.StreamKind) (
 		}
 	}
 	u := &url.URL{Scheme: "onvif", Host: net.JoinHostPort(t.Host, strconv.Itoa(port)), RawQuery: "subtype=" + sub}
+	return rtsp.WithCredentials(u, t.Creds), nil
+}
+
+// ResolveLive asks the device for the RTSP address of its stream.
+func (d Driver) ResolveLive(ctx context.Context, t drivers.Target, channel int, kind model.StreamKind) (string, error) {
+	if _, err := d.LiveSource(t, channel, kind); err != nil {
+		return "", err
+	}
+	s := newSession(ctx, t)
+	profiles, err := s.profiles()
+	if err != nil {
+		return "", err
+	}
+	if len(profiles) == 0 {
+		return "", fmt.Errorf("%w: no media profile", drivers.ErrUnsupported)
+	}
+	p := profiles[0]
+	if kind == model.StreamSub && len(profiles) > 1 && profiles[1].VideoSource.SourceToken == p.VideoSource.SourceToken {
+		p = profiles[1]
+	}
+	var r struct {
+		URI string `xml:"Body>GetStreamUriResponse>MediaUri>Uri"`
+	}
+	body := `<GetStreamUri xmlns="http://www.onvif.org/ver10/media/wsdl"><StreamSetup>` +
+		`<Stream xmlns="http://www.onvif.org/ver10/schema">RTP-Unicast</Stream>` +
+		`<Transport xmlns="http://www.onvif.org/ver10/schema"><Protocol>RTSP</Protocol></Transport>` +
+		`</StreamSetup><ProfileToken>` + xmlEscape(p.Token) + `</ProfileToken></GetStreamUri>`
+	if err := s.call(s.mediaURL, body, &r); err != nil {
+		return "", err
+	}
+	u, err := url.Parse(strings.TrimSpace(r.URI))
+	if err != nil || (u.Scheme != "rtsp" && u.Scheme != "rtsps") || u.Hostname() == "" {
+		return "", fmt.Errorf("%w: the device gave no RTSP address", drivers.ErrUnsupported)
+	}
+	// Devices behind NAT or with several interfaces often report another
+	// address than the one we reach them on. Its port is kept.
+	port := u.Port()
+	if port == "" {
+		port = strconv.Itoa(rtsp.DefaultPort)
+	}
+	if t.RTSPPort > 0 {
+		port = strconv.Itoa(t.RTSPPort)
+	}
+	u.Host = net.JoinHostPort(t.Host, port)
+	u.User = nil
 	return rtsp.WithCredentials(u, t.Creds), nil
 }
 

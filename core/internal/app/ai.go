@@ -9,6 +9,7 @@ import (
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/rules"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/zone"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/rpc"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/stream"
@@ -84,6 +85,10 @@ func (a *App) acquireStream(ctx context.Context, deviceID string, channel int, k
 		return "", nil, err
 	}
 	name := StreamName(d.ID, channel, kind)
+	// Outside the lock: some drivers ask the device for the address.
+	sctx, scancel := context.WithTimeout(ctx, a.probeTimeout(d))
+	src, srcErr := drivers.LiveAddress(sctx, drv, t, channel, kind)
+	scancel()
 	a.streamMu.Lock()
 	defer a.streamMu.Unlock()
 	if a.closed {
@@ -91,9 +96,8 @@ func (a *App) acquireStream(ctx context.Context, deviceID string, channel int, k
 	}
 	ref := a.streams[name]
 	if ref == nil {
-		src, err := drv.LiveSource(t, channel, kind)
-		if err != nil {
-			return "", nil, mapErr(err)
+		if srcErr != nil {
+			return "", nil, mapErr(srcErr)
 		}
 		if err := a.d.Streams.Ensure(ctx, name, src); err != nil {
 			return "", nil, err

@@ -63,6 +63,11 @@ func (a *App) liveOpen(ctx context.Context, s *rpc.Session, raw json.RawMessage)
 		}
 	}
 
+	// Outside the lock: some drivers ask the device for the address.
+	sctx, scancel := context.WithTimeout(ctx, a.probeTimeout(d))
+	src, srcErr := drivers.LiveAddress(sctx, drv, t, p.Channel, p.Stream)
+	scancel()
+
 	a.streamMu.Lock()
 	if a.closed {
 		a.streamMu.Unlock()
@@ -71,10 +76,9 @@ func (a *App) liveOpen(ctx context.Context, s *rpc.Session, raw json.RawMessage)
 	ref := a.streams[name]
 	if ref == nil {
 		// Not in go2rtc yet (or removed after idling): add it.
-		src, err := drv.LiveSource(t, p.Channel, p.Stream)
-		if err != nil {
+		if srcErr != nil {
 			a.streamMu.Unlock()
-			return nil, mapErr(err)
+			return nil, mapErr(srcErr)
 		}
 		if err := a.d.Streams.Ensure(ctx, name, src); err != nil {
 			a.streamMu.Unlock()

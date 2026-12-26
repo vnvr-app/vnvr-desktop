@@ -45,14 +45,16 @@ func fx(t *testing.T, name string) string {
 // device is a fake ONVIF camera. Its clock runs skew ahead of ours and it
 // rejects WS-Security timestamps more than 5 s off its clock.
 type device struct {
-	t        *testing.T
-	skew     time.Duration
-	wsAuth   bool // require WS-UsernameToken
-	noCaps   bool // GetCapabilities not supported
-	port     string
-	mu       sync.Mutex
-	actions  []string
-	failures int
+	t      *testing.T
+	skew   time.Duration
+	wsAuth bool // require WS-UsernameToken
+	noCaps bool // GetCapabilities not supported
+	port   string
+	// streamURI overrides what GetStreamUri answers.
+	streamURI string
+	mu        sync.Mutex
+	actions   []string
+	failures  int
 }
 
 func (d *device) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +70,7 @@ func (d *device) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	action := ""
-	for _, a := range []string{"GetSystemDateAndTime", "GetDeviceInformation", "GetCapabilities", "GetProfiles", "GetSnapshotUri"} {
+	for _, a := range []string{"GetSystemDateAndTime", "GetDeviceInformation", "GetCapabilities", "GetProfiles", "GetSnapshotUri", "GetStreamUri"} {
 		if strings.Contains(b, "<"+a) {
 			action = a
 		}
@@ -79,7 +81,7 @@ func (d *device) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/soap+xml; charset=utf-8")
 	wantPath := "/onvif/device_service"
-	if action == "GetProfiles" || action == "GetSnapshotUri" {
+	if action == "GetProfiles" || action == "GetSnapshotUri" || action == "GetStreamUri" {
 		wantPath = "/onvif/Media"
 		if d.noCaps {
 			wantPath = "/onvif/device_service"
@@ -116,6 +118,17 @@ func (d *device) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, fx(d.t, "capabilities.xml"))
 	case "GetProfiles":
 		io.WriteString(w, fx(d.t, "profiles.xml"))
+	case "GetStreamUri":
+		// Another host than the one reached, as behind NAT.
+		token := "1"
+		if strings.Contains(b, "<ProfileToken>Profile_1</ProfileToken>") {
+			token = "0"
+		}
+		uri := d.streamURI
+		if uri == "" {
+			uri = "rtsp://10.9.9.9:8554/stream?subtype=" + token
+		}
+		io.WriteString(w, `<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Body><GetStreamUriResponse><MediaUri><Uri>`+uri+`</Uri></MediaUri></GetStreamUriResponse></s:Body></s:Envelope>`)
 	case "GetSnapshotUri":
 		if !strings.Contains(b, "<ProfileToken>Profile_1</ProfileToken>") {
 			w.WriteHeader(400)
@@ -268,5 +281,32 @@ func TestLiveSource(t *testing.T) {
 	}
 	if _, err := (onvif.Driver{}).LiveSource(tg, 2, model.StreamMain); !errors.Is(err, drivers.ErrNoChannel) {
 		t.Fatal(err)
+	}
+}
+
+func TestResolveLive(t *testing.T) {
+	d := &device{t: t, wsAuth: true}
+	srv := httptest.NewServer(d)
+	defer srv.Close()
+	host, port, _ := net.SplitHostPort(srv.Listener.Addr().String())
+	n, _ := strconv.Atoi(port)
+	tg := drivers.Target{Host: host, Port: n, Creds: model.Credentials{Username: user, Password: pass}}
+	for kind, subtype := range map[model.StreamKind]string{model.StreamMain: "0", model.StreamSub: "1"} {
+		got, err := drivers.LiveAddress(context.Background(), onvif.Driver{}, tg, 1, kind)
+		if err != nil {
+			t.Fatal(kind, err)
+		}
+		u, err := url.Parse(got)
+		if err != nil || u.Scheme != "rtsp" || u.Host != net.JoinHostPort(host, "8554") || u.Query().Get("subtype") != subtype {
+			t.Fatalf("%s: %v %s", kind, err, got)
+		}
+		if p, _ := u.User.Password(); u.User.Username() != user || p != pass {
+			t.Fatalf("%s: login lost", kind)
+		}
+	}
+	// An address that is not RTSP never reaches the video engine.
+	d.streamURI = "exec:calc.exe"
+	if got, err := (onvif.Driver{}).ResolveLive(context.Background(), tg, 1, model.StreamMain); !errors.Is(err, drivers.ErrUnsupported) {
+		t.Fatalf("%q %v", got, err)
 	}
 }
