@@ -337,7 +337,9 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 		return fmt.Errorf("start events: %w", err)
 	}
 	installation := startCloud(ctx, c, srv, log)
-	remote, err := startHub(ctx, hubDeps{cloud: installation, srv: srv, notify: hubWatch.Wrap(srv.Notify), app: a, vault: v, store: st, log: log, media: media, gateway: deps.Gateway, version: version,
+	transcoder := stream.NewTranscoder(labFFmpeg(""), log)
+	a.SetTranscoder(transcoder)
+	remote, err := startHub(ctx, hubDeps{cloud: installation, srv: srv, notify: hubWatch.Wrap(srv.Notify), app: a, vault: v, store: st, log: log, media: media, gateway: deps.Gateway, transcoder: transcoder, version: version,
 		audit: auditLog, installer: a.InstallerMode, handedOver: a.HandedOver})
 	if err != nil {
 		return fmt.Errorf("start remote access: %w", err)

@@ -155,6 +155,7 @@ type App struct {
 	snapMu sync.Map // device id -> *sync.Mutex
 	// ffmpeg takes a still from the video when a camera gives no snapshot.
 	ffmpeg          string
+	transcoder      *stream.Transcoder
 	ptz             sync.Map // ptzKey -> *ptzState
 	talk            talks
 	aiAssets        AIAssets

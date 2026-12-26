@@ -13,6 +13,7 @@ import (
 	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/rpc"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/stream"
 )
 
 // StreamName is the go2rtc stream name of a channel: d<id>c<ch><m|s>.
@@ -87,7 +88,7 @@ func (a *App) liveOpen(ctx context.Context, s *rpc.Session, raw json.RawMessage)
 		ref.timer = nil
 		ref.gen++
 	}
-	ticket, err := a.d.Gateway.Issue(name, a.d.TicketTTL)
+	ticket, converted, err := a.issue(name, p.Transcode)
 	if err != nil {
 		if ref.refs == 0 {
 			a.scheduleIdleLocked(name, ref)
@@ -122,8 +123,29 @@ func (a *App) liveOpen(ctx context.Context, s *rpc.Session, raw json.RawMessage)
 		}
 		cancel()
 	}
-	a.log.Debug("live opened", "track", ticket.TrackID, "stream", name)
-	return rpc.LiveOpenResult{Ticket: ticket, Codec: codec}, nil
+	a.log.Debug("live opened", "track", ticket.TrackID, "stream", name, "converted", converted)
+	return rpc.LiveOpenResult{Ticket: ticket, Codec: codec, Converted: converted}, nil
+}
+
+// SetTranscoder turns H.265 into H.264 for a webview that cannot decode it.
+func (a *App) SetTranscoder(t *stream.Transcoder) { a.transcoder = t }
+
+// issue gives the ticket for a stream; converted says its H.265 will arrive as
+// H.264. Where that cannot be done the plain ticket is given and the UI
+// decides what to show.
+func (a *App) issue(name string, transcode bool) (stream.Ticket, bool, error) {
+	gw, _ := a.d.Gateway.(stream.SourceGateway)
+	media, _ := a.d.Streams.(stream.MSESource)
+	if !transcode || gw == nil || media == nil || !a.transcoder.Available() {
+		t, err := a.d.Gateway.Issue(name, a.d.TicketTTL)
+		return t, false, err
+	}
+	t, err := gw.IssueSource(func(ctx context.Context, _ string) (stream.MSEStream, error) {
+		return a.transcoder.Open(ctx, func(ctx context.Context, codecs string) (stream.MSEStream, error) {
+			return media.MSE(ctx, name, codecs)
+		})
+	}, a.d.TicketTTL)
+	return t, true, err
 }
 
 func (a *App) liveClose(ctx context.Context, s *rpc.Session, raw json.RawMessage) (any, error) {

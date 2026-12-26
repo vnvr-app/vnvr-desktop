@@ -33,9 +33,11 @@ const Prefix = "r-"
 type Options struct {
 	RPC     *rpc.Server
 	Gateway stream.SourceGateway
-	Vault   vault.Vault
-	Logger  *slog.Logger
-	Version string
+	// Transcoder converts another Hub's H.265 for a webview without it.
+	Transcoder *stream.Transcoder
+	Vault      vault.Vault
+	Logger     *slog.Logger
+	Version    string
 	// OnChange is called when Status changes (hub.changed).
 	OnChange func()
 	// Find looks for the Hub on the local network (discovery.FindHub).

@@ -32,6 +32,7 @@ type hubDeps struct {
 	log        *slog.Logger
 	media      stream.MSESource // nil in fake mode
 	gateway    stream.Gateway
+	transcoder *stream.Transcoder
 	version    string
 	cloud      *cloud.Client // nil for --fake
 }
@@ -66,14 +67,15 @@ func startHub(ctx context.Context, d hubDeps) (*hub.Service, error) {
 	})
 	gw, _ := d.gateway.(stream.SourceGateway)
 	remote := client.New(client.Options{
-		RPC:      d.srv,
-		Gateway:  gw,
-		Vault:    d.vault,
-		Logger:   d.log,
-		Version:  d.version,
-		OnChange: func() { svc.Changed() },
-		Find:     discovery.FindHub,
-		OnDirect: func(id string, addrs []string) { svc.RemoteDirect(id, addrs) },
+		Transcoder: d.transcoder,
+		RPC:        d.srv,
+		Gateway:    gw,
+		Vault:      d.vault,
+		Logger:     d.log,
+		Version:    d.version,
+		OnChange:   func() { svc.Changed() },
+		Find:       discovery.FindHub,
+		OnDirect:   func(id string, addrs []string) { svc.RemoteDirect(id, addrs) },
 	})
 	var account hub.Account
 	if d.cloud != nil && d.cloud.Available() {

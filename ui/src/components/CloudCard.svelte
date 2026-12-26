@@ -139,7 +139,7 @@
           {:else if account.login}
             <div class="app-setting__label">
               <b>{t('Finish signing in in your browser')}</b>
-              <span>{t('Continue only if the page shows this code.')}</span>
+              <span>{t('Type this code on the sign-in page. Never give it to anyone.')}</span>
             </div>
             <p class="vn-mono app-cloud__code">{account.login.code}</p>
             <div class="app-inline">

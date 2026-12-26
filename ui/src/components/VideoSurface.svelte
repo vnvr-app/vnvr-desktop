@@ -12,11 +12,16 @@
   import { onDestroy, untrack } from 'svelte';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import VideoOff from '@lucide/svelte/icons/video-off';
+  import { canPlayHevc, plan } from '../lib/video/codec.ts';
+  import { keyOf } from '../lib/wall.ts';
   import { t } from '../lib/i18n.svelte.ts';
   import { errorText } from '../lib/errors.ts';
   import { OPEN_TIMEOUT_MS, quickReopen, retryDelay, STEADY_MS, type RetryKind } from '../lib/video/retry.ts';
   import { app } from '../lib/app.svelte.ts';
   import { createPlayer, type Player } from '../lib/video/player.ts';
+  import { supportedCodecs } from '../lib/video/mse.ts';
+  import { graphics, HISTORY, STUCK_MS, videoReport, type VideoStep } from '../lib/video/diag.ts';
+  import { updates } from '../lib/updates.svelte.ts';
   import type { PictureZoom } from '../lib/zoom.svelte.ts';
   import { saveThumbFromVideo } from '../lib/thumbs.ts';
   import { ErrorCode, RpcError, type Codec, type StreamKind } from '../core/index.ts';
@@ -58,8 +63,13 @@
     failed?: boolean;
     /** False: the parent draws its own message for `failed`. */
     notice?: boolean;
+    /** Set once a video has had no picture for a while: the text to send to the VNVR team. */
+    report?: (() => string) | null;
+    /** This computer cannot play H.265: 'converted' it arrives as H.264, 'sub'
+     *  the SD stream plays instead, 'none' nothing can. */
+    fallback?: '' | 'converted' | 'sub' | 'none';
   }
-  let { deviceId, channel, stream, status = $bindable('connecting'), codec = $bindable(''), quality = $bindable(''), kbps = $bindable(0), fit = 'fill', aspect, playbackStart, speed = 1, thumbKey, track = $bindable(null), shown = $bindable(false), zoom, failed = $bindable(false), notice = true, held = $bindable(false), sound = false, hasSound = $bindable(false) }: Props = $props();
+  let { deviceId, channel, stream, status = $bindable('connecting'), codec = $bindable(''), quality = $bindable(''), kbps = $bindable(0), fit = 'fill', aspect, playbackStart, speed = 1, thumbKey, track = $bindable(null), shown = $bindable(false), zoom, failed = $bindable(false), notice = true, held = $bindable(false), sound = false, hasSound = $bindable(false), report = $bindable(null), fallback = $bindable('') }: Props = $props();
 
   /** The frame on screen as a full-size JPEG (base64, no data: prefix), or null before the first frame. */
   export function frameJpeg(): string | null {
@@ -105,6 +115,70 @@
 
   const core = app.core!;
 
+  // For the report on a video that does not show (lib/video/diag.ts).
+  let history: string[] = [];
+  let tries = 0;
+  let since = Date.now();
+  let stuck = $state(false);
+  $effect(() => {
+    void deviceId;
+    void channel;
+    void stream;
+    void playbackStart;
+    void speed;
+    stuck = false;
+    history = [];
+    tries = 0;
+  });
+  // Counts across retries: only a picture, or another video, starts it again.
+  $effect(() => {
+    void deviceId;
+    void channel;
+    void stream;
+    void playbackStart;
+    void speed;
+    if (shown) {
+      stuck = false;
+      return;
+    }
+    since = Date.now();
+    const id = setTimeout(() => (stuck = true), STUCK_MS);
+    return () => clearTimeout(id);
+  });
+
+  const stepNow = (): VideoStep => (player ? (player.step?.() ?? 'format') : 'service');
+
+  function reportText(): string {
+    // Between two tries there is no player: the last failure says where.
+    const last = history.at(-1)?.split(' ')[1]?.replace(':', '') as VideoStep | undefined;
+    const step = player || !last ? stepNow() : last;
+    const MS = window.MediaSource;
+    const q = video.getVideoPlaybackQuality?.();
+    return videoReport({
+      version: updates.appVersion,
+      userAgent: navigator.userAgent,
+      gpu: graphics(),
+      codecs: MS ? supportedCodecs((m) => MS.isTypeSupported(m)) : 'no MediaSource',
+      stream: used,
+      codec,
+      converted: converting,
+      playback: !!playbackStart,
+      step,
+      status,
+      attempts: tries,
+      seconds: Math.round((Date.now() - since) / 1000),
+      player: player?.detail?.() ?? '',
+      video: `state ${video.readyState}, ${video.videoWidth}x${video.videoHeight}, at ${video.currentTime.toFixed(1)}, frames ${q?.totalVideoFrames ?? '?'}, paused ${video.paused}, error ${video.error ? `${video.error.code} ${video.error.message}` : 0}`,
+      history,
+    });
+  }
+
+  // A video that says it is offline has given up for now: no need to wait.
+  $effect(() => {
+    const due = !shown && !failed && fallback !== 'none' && status !== 'login' && status !== 'locked' && (stuck || status === 'offline');
+    report = due ? reportText : null;
+  });
+
   const unsubscribe = core.onStreamState((s) => {
     if (s.trackId !== trackId) return;
     if (s.state === 'playing') {
@@ -116,16 +190,53 @@
     }
   });
 
+  /** Streams found to be H.265 although the device did not say so. */
+  const h265 = new Set<StreamKind>();
+  /** Streams the core could not convert. */
+  const unconverted = new Set<StreamKind>();
+  /** The stream really opened. */
+  let used: StreamKind = 'main';
+  let converting = false;
+
+  /** Opens again by another plan: what was tried cannot be shown here. */
+  function replan(): void {
+    teardown();
+    status = 'connecting';
+    void open(generation);
+  }
+
+  /** The player or the core says the H.265 of the open stream does not get through. */
+  function failedH265(): void {
+    if (converting || h265.has(used)) unconverted.add(used);
+    h265.add(used);
+    replan();
+  }
+
+  function unplayable(): void {
+    teardown();
+    fallback = 'none';
+    status = 'offline';
+    if (playbackStart) failed = true;
+  }
+
   async function open(gen: number): Promise<void> {
+    const found = app.lookup(keyOf(deviceId, channel)).channel;
+    const next = plan(stream, (k) => h265.has(k) || found?.[k]?.codec === 'h265', canPlayHevc(), (k) => unconverted.has(k));
+    if (!next) return unplayable();
+    used = next.stream;
+    converting = next.transcode;
+    fallback = used !== stream ? 'sub' : converting ? 'converted' : '';
+    const transcode = converting ? { transcode: true } : {};
+    tries++;
     try {
       const opening = playbackStart
-        ? core.openPlayback({ deviceId, channel, stream, start: playbackStart, ...(speed > 1 ? { speed } : {}) })
-        : core.openLive({ deviceId, channel, stream, ...(check ? { check } : {}), ...(again ? { again } : {}) });
+        ? core.openPlayback({ deviceId, channel, stream: used, start: playbackStart, ...transcode, ...(speed > 1 ? { speed } : {}) })
+        : core.openLive({ deviceId, channel, stream: used, ...transcode, ...(check ? { check } : {}), ...(again ? { again } : {}) });
       const ticket = await within(opening, OPEN_TIMEOUT_MS);
       if (ticket === 'timeout') {
         // A track that opens after all is nobody's: close it.
         void opening.then((t) => core.closeLive(t.trackId)).catch(() => undefined);
-        if (gen === generation) reopen('offline', t('The device did not answer in time.'));
+        if (gen === generation) reopen('offline', t('The device did not answer in time.'), 'live.open did not answer');
         return;
       }
       if (gen !== generation) {
@@ -134,17 +245,24 @@
       }
       trackId = ticket.trackId;
       track = trackId;
+      // H.265 that would arrive as it is: ask again, converted or another stream.
+      if (ticket.codec === 'h265' && !canPlayHevc() && !ticket.converted) return failedH265();
       watchFirstFrame(gen);
       codec = ticket.codec;
       quality = ticket.quality ?? '';
       const p = createPlayer(ticket, video, (msg) => {
-        if (gen === generation) reopen('reconnecting', '', p.detail ? `${msg} (${p.detail()})` : msg);
+        if (gen !== generation) return;
+        // The core's own words (stream/transcode.go), or the gateway's when
+        // it has no H.265 to send.
+        if (converting && msg.includes('stream: convert:')) return failedH265();
+        if (!converting && msg.includes('H265') && !canPlayHevc()) return failedH265();
+        reopen('reconnecting', '', p.detail ? `${msg} (${p.detail()})` : msg);
       }, !playbackStart);
       player = p;
       const res = await within(p.start().then(() => 'ok' as const), START_TIMEOUT_MS);
       if (gen !== generation) return;
       if (res === 'timeout') {
-        reopen('offline', t('The device did not answer in time.'));
+        reopen('offline', t('The device did not answer in time.'), `no video in time (${p.detail?.() ?? ''})`);
         return;
       }
       hasSound = p.hasAudio?.() ?? false;
@@ -159,7 +277,10 @@
         return;
       }
       const offline = err.code === ErrorCode.Unreachable || err.code === ErrorCode.NotFound;
-      reopen(offline ? 'offline' : 'reconnecting', errorText(e));
+      // The player's own errors reach errorText as "cannot reach the service":
+      // the log keeps what really failed.
+      const own = e instanceof Error && !(e instanceof RpcError) ? e.message : undefined;
+      reopen(offline ? 'offline' : 'reconnecting', errorText(e), own);
     }
   }
 
@@ -213,7 +334,10 @@
     const quick = quickReopen(!!playbackStart, next, played);
     const wait = retryDelay(!!playbackStart, next, attempt++);
     const delay = quick ? 0 : wait;
-    again = `${log || next}, after ${Math.round(played / 1000)} s`;
+    const step = stepNow();
+    history = [...history, `${new Date().toLocaleTimeString('en-GB')} ${step}: ${log || next}`].slice(-HISTORY);
+    // The core logs this with the next try.
+    again = `${step}: ${log || next}, after ${Math.round(played / 1000)} s`;
     teardown();
     if (delay === null) {
       reason = why;
@@ -272,6 +396,9 @@
     attempt = 0;
     playingSince = 0;
     failed = false;
+    h265.clear();
+    unconverted.clear();
+    fallback = '';
     reason = '';
     check = false;
     again = '';
@@ -291,6 +418,7 @@
   }
 
   onDestroy(() => {
+    report = null;
     unsubscribe();
     teardown();
   });
@@ -306,8 +434,13 @@
 {#if failed && notice}
   <div data-theme="dark" class="vn-tile__state app-tile__state--off app-tile__state--failed">
     <VideoOff />
-    <span>{t('Could not play this recording.')}</span>
-    {#if reason}<small>{reason}</small>{/if}
-    <button class="vn-btn vn-btn--sm" onclick={retry} ondblclick={(e) => e.stopPropagation()}><RotateCcw size={14} />{t('Try again')}</button>
+    {#if fallback === 'none'}
+      <span>{t('This computer cannot play H.265.')}</span>
+      <small>{t('Set the video to H.264 in the camera settings.')}</small>
+    {:else}
+      <span>{t('Could not play this recording.')}</span>
+      {#if reason}<small>{reason}</small>{/if}
+      <button class="vn-btn vn-btn--sm" onclick={retry} ondblclick={(e) => e.stopPropagation()}><RotateCcw size={14} />{t('Try again')}</button>
+    {/if}
   </div>
 {/if}

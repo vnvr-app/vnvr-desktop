@@ -263,8 +263,12 @@ export interface LiveOpenParams {
   check?: boolean;
   /** Why this video is opened a second time, for the core's log. */
   again?: string;
+  /** Convert H.265 to H.264: this webview cannot decode it. */
+  transcode?: boolean;
 }
 export interface LiveTicket {
+  /** The video comes as H.264 converted from H.265. */
+  converted?: boolean;
   trackId: string;
   /** POST an SDP offer here with `Authorization: Bearer <token>` (WebRTC, H.264). */
   webrtcUrl: string;
