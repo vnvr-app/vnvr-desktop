@@ -56,6 +56,13 @@ const DEVICE_METHODS: &[&str] = &[
 
 /// How long the shell waits for the core's answer to `method`.
 fn call_timeout(method: &str) -> Duration {
+    // A backup is downloaded from the user's storage before this answers.
+    if method == "backup.fetch" {
+        return Duration::from_secs(3600);
+    }
+    if method == "backup.connect" || method == "backup.remoteFiles" {
+        return DEVICE_CALL_TIMEOUT;
+    }
     if DEVICE_METHODS.contains(&method) { DEVICE_CALL_TIMEOUT } else { CALL_TIMEOUT }
 }
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);

@@ -69,6 +69,9 @@ Kiểu Go ở `core/internal/rpc` và `core/internal/model`; kiểu TypeScript �
 | `ai.vehicles.export` / `ai.vehicles.parse` | xem [Sổ xe](#sổ-xe-ra-vào-aigates-aivisits-aivehicles) | Xuất danh sách hoặc tệp mẫu (Excel/CSV); đọc tệp nhập, không lưu |
 | `backup.get` / `backup.set` / `backup.run` | xem [webhooks-and-files.vi.md](webhooks-and-files.vi.md) | Cài đặt sao lưu định kỳ, trạng thái, các bản trong thư mục; sao lưu ngay. Chỉ trên máy |
 | `backup.inspect` / `backup.restore` | `{path, passphrase}` | Xem trước một bản sao lưu; xếp lịch khôi phục rồi khởi động lại dịch vụ |
+| `backup.connect` | `{kind, url?, user?, password?, region?, bucket?, vietnamese?}` | Trả `{url?, info}`; `url` là trang đăng nhập cần mở. Xem [cloud-backup.vi.md](cloud-backup.vi.md). Chỉ trên máy |
+| `backup.disconnect` | `{kind}` | Quên kết nối; file đã tải lên vẫn còn |
+| `backup.remoteFiles` / `backup.fetch` | `{kind}` / `{kind, id}` | Liệt kê bản sao lưu trên kho; tải một bản về để khôi phục |
 | `ai.pause` | `{paused}` | Tạm dừng hoặc bật lại AI trên mọi camera, cài đặt giữ nguyên. Trả `ai.status` (có `paused`, `features`) |
 | `ai.scan.status` / `ai.scan.cancel` | `{jobId}` | `ScanProgress {jobId, state: running\|done\|cancelled\|failed, chunksDone, chunksTotal, failed, found, etaSec, query, created, error?}` / `{}`. Dừng thì giữ những gì đã tìm thấy. `1003` nếu không có job |
 | `ai.scan.list` | `{}` | `{jobs: ScanProgress[]}`: job đang chạy và job đã xong trong 7 ngày, mới nhất trước |

@@ -51,6 +51,7 @@ func (a *App) registerBackup(s *rpc.Server) {
 	s.Handle(rpc.MethodBackupRun, a.backupRun)
 	s.Handle(rpc.MethodBackupInspect, a.backupInspect)
 	s.Handle(rpc.MethodBackupRestore, a.backupRestore)
+	a.registerBackupCloud(s)
 }
 
 func (a *App) backupInfo(ctx context.Context, h *BackupHost) (rpc.BackupInfo, error) {
@@ -60,7 +61,7 @@ func (a *App) backupInfo(ctx context.Context, h *BackupHost) (rpc.BackupInfo, er
 		locs = []backup.Location{}
 	}
 	info := rpc.BackupInfo{Config: c, HasPassphrase: has, Status: h.Service.Status(ctx), Locations: locs,
-		Kind: backup.KindOf(c.Folder, locs), Restored: h.Restored, Machine: h.Service.Source.Machine, Files: []backup.BackupFile{}}
+		Kind: backup.KindOf(c.Folder, locs), Clouds: h.Service.Clouds(ctx), Restored: h.Restored, Machine: h.Service.Source.Machine, Files: []backup.BackupFile{}}
 	if c.Folder != "" {
 		if fs := backup.List(c.Folder, ""); fs != nil {
 			if len(fs) > 20 {
@@ -134,6 +135,8 @@ func (a *App) backupRun(ctx context.Context, _ *rpc.Session, _ json.RawMessage) 
 	if _, err := h.Service.RunNow(ctx); err != nil {
 		return nil, backupErr(err)
 	}
+	// Sending may take long: the reply does not wait for it.
+	go h.Service.Upload(ctx)
 	return a.backupInfo(ctx, h)
 }
 

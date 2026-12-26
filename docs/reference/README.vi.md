@@ -12,6 +12,7 @@
 | [media.vi.md](media.vi.md) | go2rtc và cổng media |
 | [ai-detectors.vi.md](ai-detectors.vi.md) | Gói model AI, plugin HTTP và RPC |
 | [webhooks-and-files.vi.md](webhooks-and-files.vi.md) | Nội dung webhook và định dạng tệp sao lưu |
+| [cloud-backup.vi.md](cloud-backup.vi.md) | Tải bản sao lưu lên kho của người dùng; đăng ký ứng dụng |
 | [camera-brands.vi.md](camera-brands.vi.md) | Thông số kết nối theo hãng camera |
 
 Biến môi trường của Relay: [relay/README.vi.md](../../relay/README.vi.md).

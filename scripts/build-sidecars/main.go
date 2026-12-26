@@ -148,6 +148,11 @@ func run(root, tgt, version, archive, ffmpeg string, release bool) error {
 	for _, v := range []struct{ env, name string }{
 		{"VNVR_RELAY_URL", "hub.DefaultCloudRelay"},
 		{"VNVR_API_URL", "cloud.APIURL"},
+		// Cloud backup: without these a drive is not offered.
+		{"VNVR_GOOGLE_DRIVE_CLIENT_ID", "backup/remote.GoogleClientID"},
+		{"VNVR_GOOGLE_DRIVE_CLIENT_SECRET", "backup/remote.GoogleClientSecret"},
+		{"VNVR_ONEDRIVE_CLIENT_ID", "backup/remote.OneDriveClientID"},
+		{"VNVR_DROPBOX_APP_KEY", "backup/remote.DropboxAppKey"},
 	} {
 		if u := os.Getenv(v.env); u != "" {
 			ldflags += " -X " + pkg + v.name + "=" + u
