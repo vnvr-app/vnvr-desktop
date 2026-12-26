@@ -53,7 +53,13 @@ In the add-device dialog or the camera's menu, open **Error details**, copy the 
 ## VNVR Server for Linux (beta)
 
 VNVR without a screen, on Proxmox, a mini PC, a NAS or Docker, managed in a web browser on your own
-network. No packages are published yet. See [installation](docs/reference/server-install.md) and
+network. On Debian or Ubuntu:
+
+```bash
+wget -qO- https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/install.sh | sudo sh
+```
+
+Proxmox and Docker are in the [guide](docs/guide/en/server.md). See also [installation](docs/reference/server-install.md) and
 [the web interface](docs/reference/server.md).
 
 ## Build from source

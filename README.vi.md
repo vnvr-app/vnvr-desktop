@@ -53,7 +53,13 @@ Trong hộp thoại thêm thiết bị hoặc menu của camera, mở **Thông t
 ## VNVR Server cho Linux (beta)
 
 VNVR không cần màn hình, chạy trên Proxmox, mini PC, NAS hoặc Docker, quản lý bằng trình duyệt trong
-mạng nhà bạn. Chưa phát hành gói nào. Xem [cài đặt](docs/reference/server-install.vi.md) và
+mạng nhà bạn. Trên Debian hoặc Ubuntu:
+
+```bash
+wget -qO- https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/install.sh | sudo sh
+```
+
+Proxmox và Docker có trong [hướng dẫn](docs/guide/vi/server.md). Xem thêm [cài đặt](docs/reference/server-install.vi.md) và
 [giao diện web](docs/reference/server.vi.md).
 
 ## Build từ mã nguồn
