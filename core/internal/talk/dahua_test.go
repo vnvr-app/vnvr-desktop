@@ -88,6 +88,10 @@ func (d *dahuaDevice) serve(c net.Conn, creds model.Credentials, startFault stri
 				}
 				answer = "ParameterName:" + kv["ParameterName"] + "\r\nFaultCode:" + fault
 			}
+			// A busy device answers late, when the talk may be over already.
+			if kv["State"] == "0" {
+				time.Sleep(100 * time.Millisecond)
+			}
 			if answer != "" {
 				_, _ = c.Write(dhFrameOf(dhText, []byte(answer+"\r\n\r\n")))
 			}
