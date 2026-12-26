@@ -1,5 +1,6 @@
 <script lang="ts">
   import LoadRing from './LoadRing.svelte';
+  import CopyReport from './CopyReport.svelte';
   // Quick look at a detection without leaving the page: the recording from
   // a few seconds before it (QUICK_LEAD_MS), with its picture one click away
   // and a way into Playback for more.
@@ -30,6 +31,8 @@
   const zoom = new PictureZoom();
   let status = $state<SurfaceStatus>('connecting');
   let shown = $state(false);
+  let report = $state<(() => string) | null>(null);
+  let fallback = $state<'' | 'converted' | 'sub' | 'none'>('');
   let view = $state<'video' | 'picture'>('video');
   /** Bumped by Replay to open the recording again from the start. */
   let round = $state(0);
@@ -75,11 +78,14 @@
       <div class="app-qv__stage app-tile" class:app-zoom={zoom.on} use:zoomable={{ zoom, free: true }} data-theme="dark">
         {#if view === 'video'}
           {#key `${event.id}:${round}`}
-            <VideoSurface deviceId={event.deviceId} channel={event.channel} stream="main" fit="contain" playbackStart={start} {zoom} bind:status bind:shown notice={false} />
+            <VideoSurface deviceId={event.deviceId} channel={event.channel} stream="main" fit="contain" playbackStart={start} {zoom} bind:status bind:shown bind:report bind:fallback notice={false} />
           {/key}
           {#if !shown}
             <div class="app-qv__state">
-              {#if status === 'offline'}
+              {#if fallback === 'none'}
+                <span>{t('This computer cannot play H.265.')}</span>
+                <span>{t('Set the video to H.264 in the camera settings.')}</span>
+              {:else if status === 'offline'}
                 <span>{fresh ? t('The recording of this moment is not ready yet. Try again in a few seconds.') : t('No recording of this moment.')}</span>
                 <button class="vn-btn vn-btn--sm" onclick={replay}><RotateCcw size={14} />{t('Try again')}</button>
               {:else}
@@ -90,6 +96,7 @@
         {:else if picture}
           <img src={picture} style:transform={zoom.css} draggable="false" alt={t('Picture of the detection')} />
         {/if}
+        {#if view === 'video' && report}<div class="app-qv__report"><CopyReport {report} /></div>{/if}
         {#if view === 'video' ? shown : picture}<div class="app-qv__zoom"><ZoomControl {zoom} /></div>{/if}
       </div>
       <p class="app-qv__note">{t('From {lead} seconds before the detection. Found by the computer and may be wrong.', { lead: QUICK_LEAD_MS / 1000 })}</p>
@@ -112,5 +119,6 @@
   .app-qv__stage { position: relative; aspect-ratio: 16 / 9; width: min(100%, calc((100vh - 280px) * 16 / 9)); margin: 0 auto; background: #000; border-radius: var(--radius-md); overflow: hidden; }
   .app-qv__stage img { width: 100%; height: 100%; object-fit: contain; }
   .app-qv__state { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); color: #e5e7eb; font-size: 13px; text-align: center; padding: var(--space-4); }
+  .app-qv__report { position: absolute; top: var(--space-2); right: var(--space-2); }
   .app-qv__note { margin: 0; font-size: 12px; color: var(--ink-muted); }
 </style>

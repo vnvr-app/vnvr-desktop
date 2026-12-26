@@ -252,12 +252,14 @@ func (g *HTTPGateway) live(t *track) bool {
 func (g *HTTPGateway) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != g.Addr() {
+			g.refused(r, "host")
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
 		origin := r.Header.Get("Origin")
 		if origin != "" {
 			if !g.origins[origin] {
+				g.refused(r, "origin")
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
@@ -282,6 +284,14 @@ func (g *HTTPGateway) guard(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// refused logs a request the guard turned away: a user's video that never
+// shows is otherwise silent here. Only the first part of the path: the rest of
+// a file URL is its token.
+func (g *HTTPGateway) refused(r *http.Request, why string) {
+	kind, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
+	g.log.Warn("gateway refused a request", "why", why, "kind", kind, "origin", r.Header.Get("Origin"), "host", r.Host)
 }
 
 const maxSDP = 64 << 10
@@ -373,9 +383,11 @@ func (g *HTTPGateway) handleMSE(w http.ResponseWriter, r *http.Request) {
 	}
 	t, err := g.redeem(r.PathValue("track"), r.URL.Query().Get("token"))
 	if err != nil {
+		g.log.Warn("player refused: invalid or expired ticket", "track", r.PathValue("track"))
 		http.Error(w, err.Error(), http.StatusUnauthorized)
 		return
 	}
+	g.log.Info("player connected", "track", t.id)
 	if t.src != nil {
 		g.serveSource(w, r, t)
 		return
@@ -407,6 +419,7 @@ func (g *HTTPGateway) handleMSE(w http.ResponseWriter, r *http.Request) {
 			pr.Out.SetBasicAuth(ep.Username, ep.Password)
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, _ error) {
+			g.log.Warn("video engine did not take the player", "track", t.id)
 			http.Error(w, "media server error", http.StatusBadGateway)
 		},
 		ErrorLog: nil,

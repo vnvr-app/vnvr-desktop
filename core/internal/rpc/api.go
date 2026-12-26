@@ -165,6 +165,8 @@ type LiveOpenParams struct {
 	// Again says why the UI opens this video a second time (English, for the
 	// log only). Empty on a first open.
 	Again string `json:"again,omitempty"`
+	// Transcode asks for H.265 converted to H.264: this webview cannot decode it.
+	Transcode bool `json:"transcode,omitempty"`
 }
 type LiveOpenResult struct {
 	stream.Ticket
@@ -173,6 +175,8 @@ type LiveOpenResult struct {
 	// of the main one: the video goes through its relay and the Hub is over
 	// a relay limit of its plan (docs/reference/relay-licence.md). Empty otherwise.
 	Quality string `json:"quality,omitempty"`
+	// Converted says the video comes as H.264 converted from H.265.
+	Converted bool `json:"converted,omitempty"`
 }
 
 // RecordingsSearchParams asks for recordings that overlap [From, To).
@@ -195,6 +199,8 @@ type PlaybackOpenParams struct {
 	Stream   model.StreamKind `json:"stream"`
 	// Speed is 1, 2, 4 or 8 (0 means 1).
 	Speed int `json:"speed,omitempty"`
+	// Transcode is LiveOpenParams.Transcode.
+	Transcode bool `json:"transcode,omitempty"`
 }
 
 // ClipStartParams records what a track is playing into an MP4 file.

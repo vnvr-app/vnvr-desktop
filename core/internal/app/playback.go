@@ -135,7 +135,7 @@ func (a *App) playbackOpen(ctx context.Context, s *rpc.Session, raw json.RawMess
 	}
 	ref := &streamRef{}
 	a.streams[name] = ref
-	ticket, err := a.d.Gateway.Issue(name, a.d.TicketTTL)
+	ticket, converted, err := a.issue(name, p.Transcode)
 	if err != nil {
 		a.scheduleIdleLocked(name, ref)
 		a.streamMu.Unlock()
@@ -160,7 +160,7 @@ func (a *App) playbackOpen(ctx context.Context, s *rpc.Session, raw json.RawMess
 		codec = ch.Sub.Codec
 	}
 	a.log.Info("playback opened", "track", ticket.TrackID, "stream", name)
-	return rpc.LiveOpenResult{Ticket: ticket, Codec: codec}, nil
+	return rpc.LiveOpenResult{Ticket: ticket, Codec: codec, Converted: converted}, nil
 }
 
 // userInfo is the "user:password@" of an address, plain or percent-encoded.

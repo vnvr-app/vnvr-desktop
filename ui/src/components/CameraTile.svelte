@@ -1,6 +1,7 @@
 <script lang="ts">
   import LiveGuard from './LiveGuard.svelte';
   import LoadRing from './LoadRing.svelte';
+  import CopyReport from './CopyReport.svelte';
   import { untrack } from 'svelte';
   // One slot of the Live Wall: a camera (live, selected, offline, reconnecting)
   // or an empty slot that accepts a dropped channel.
@@ -75,6 +76,10 @@
   let quality = $state<'' | 'standard'>('');
   let shown = $state(false);
   let track = $state<string | null>(null);
+  let report = $state<(() => string) | null>(null);
+  let pbReport = $state<(() => string) | null>(null);
+  let liveFallback = $state<'' | 'converted' | 'sub' | 'none'>('');
+  let pbFallback = $state<'' | 'converted' | 'sub' | 'none'>('');
   let surface = $state<{ frameJpeg(): string | null; lag(): number } | undefined>();
   let liveSound = $state(false);
   let pbSound = $state(false);
@@ -175,9 +180,13 @@
   /** Last picture of the channel, shown until live video plays. */
   const poster = $derived(channelKey ? loadThumb(channelKey)?.url : undefined);
   const offline = $derived(!!channel && (!channel.online || status === 'offline'));
+  /** The SD stream is on screen because this computer cannot play the H.265 one. */
+  const noHevc = $derived((replay ? pbFallback : liveFallback) === 'sub');
+  const noHevcText = $derived(t('This computer cannot play H.265, so this camera shows in SD.'));
+  const converted = $derived((replay ? pbFallback : liveFallback) === 'converted');
   const dataChip = $derived.by(() => {
     if (!channel) return '';
-    const parts = [quality === 'standard' ? t('Standard quality') : stream === 'main' ? t('HD') : t('SD')];
+    const parts = [quality === 'standard' ? t('Standard quality') : stream === 'main' && !noHevc ? t('HD') : t('SD')];
     if (kbps > 0) parts.push(kbps >= 1000 ? `${(kbps / 1000).toFixed(1)} Mb/s` : `${kbps} kb/s`);
     return parts.join(' · ');
   });
@@ -279,14 +288,14 @@
     {/if}
     {#if live}
       {#key `${device.id}:${channel.index}`}
-        <VideoSurface deviceId={device.id} channel={channel.index} {stream} fit={original ? 'contain' : 'fill'} {aspect} thumbKey={channelKey ?? undefined} {zoom} bind:this={surface} bind:status bind:codec bind:quality bind:kbps bind:shown bind:held bind:track sound={listening} bind:hasSound={liveSound} />
+        <VideoSurface deviceId={device.id} channel={channel.index} {stream} fit={original ? 'contain' : 'fill'} {aspect} thumbKey={channelKey ?? undefined} {zoom} bind:this={surface} bind:status bind:codec bind:quality bind:kbps bind:shown bind:held bind:track sound={listening} bind:hasSound={liveSound} bind:report bind:fallback={liveFallback} />
       {/key}
     {/if}
 
     {#if replay}
       {#if inlinePlayback.playStart}
         {#key `${inlinePlayback.playStart}|${inlinePlayback.speed}|${stream}`}
-          <VideoSurface deviceId={device.id} channel={channel.index} {stream} speed={inlinePlayback.speed} playbackStart={inlinePlayback.playStart} fit={original ? 'contain' : 'fill'} {aspect} {zoom} bind:this={pbSurface} bind:status={pbStatus} bind:shown={pbShown} bind:failed={pbFailed} sound={listening} bind:hasSound={pbSound} />
+          <VideoSurface deviceId={device.id} channel={channel.index} {stream} speed={inlinePlayback.speed} playbackStart={inlinePlayback.playStart} fit={original ? 'contain' : 'fill'} {aspect} {zoom} bind:this={pbSurface} bind:status={pbStatus} bind:shown={pbShown} bind:failed={pbFailed} sound={listening} bind:hasSound={pbSound} bind:report={pbReport} bind:fallback={pbFallback} />
         {/key}
         {#if !pbShown && !pbFailed}<div data-theme="dark" class="vn-tile__state app-tile__state--busy"><LoadRing label={t('Connecting…')} /></div>{/if}
       {:else if inlinePlayback.still}
@@ -294,6 +303,8 @@
       {:else}
         <div data-theme="dark" class="vn-tile__state"><History /><span>{inlinePlayback.searching ? t('Searching recordings…') : inlinePlayback.recs.length ? t('Click the timeline to play.') : t('No recordings on this day.')}</span></div>
       {/if}
+    {:else if liveFallback === 'none'}
+      <div data-theme="dark" class="vn-tile__state app-tile__state--off"><VideoOff /><span>{t('This computer cannot play H.265.')}</span><small>{t('Set the video to H.264 in the camera settings.')}</small></div>
     {:else if offline}
       <div data-theme="dark" class="vn-tile__state app-tile__state--off"><VideoOff /><span>{t('Signal lost')}</span></div>
     {:else if status === 'login' || status === 'locked'}
@@ -313,6 +324,8 @@
       <span class="app-spacer"></span>
       {#if pinned}<span class="vn-chip app-tile__pin" title={t('Pinned')}><Pin size={12} /></span>{/if}
       {#if original}<span class="vn-chip vn-chip--data">{t('Original')}</span>{/if}
+      {#if noHevc}<span class="vn-chip vn-chip--data" title={noHevcText}>{t('No H.265')}</span>{/if}
+      {#if converted}<span class="vn-chip vn-chip--data" title={t('This computer cannot play H.265, so VNVR converts it. This uses more processor power.')}>H265c</span>{/if}
       <!-- One state top-right: who is watching through this Hub, else LIVE. -->
       {#if replay}
         {@const at = inlinePlayback.position}
@@ -322,6 +335,7 @@
       {:else if app.tileInfo && status === 'playing' && !offline}
         <span class="vn-badge vn-badge--live app-tile__live" title={device.remote ? t('Through the Hub {name}', { name: device.remote.hubName }) : t('LIVE')}><span class="app-tile__live-text">{t('LIVE')}</span></span>
       {/if}
+      {#if replay ? pbReport : report}<CopyReport report={(replay ? pbReport : report)!} />{/if}
     </div>
     <div class="vn-tile__bottom">
       {#if app.tileInfo}<span class="vn-chip vn-chip--data" title={quality === 'standard' ? t('The Hub has used this month\'s HD remote viewing. The Hub owner can upgrade to VNVR Cloud for HD.') : undefined}>{dataChip}</span>{/if}
@@ -334,8 +348,8 @@
             class="app-tile__btn app-tile__btn--text"
             title={stream === 'main' ? t('Switch to SD (sub stream, lower resolution)') : t('Switch to HD (main stream, full resolution)')}
             aria-label={stream === 'main' ? t('Switch to SD (sub stream, lower resolution)') : t('Switch to HD (main stream, full resolution)')}
-            onclick={(e) => { e.stopPropagation(); app.setStream(channelKey, stream === 'main' ? 'sub' : 'main'); }}
-          >{stream === 'main' ? t('HD') : t('SD')}</button>
+            onclick={(e) => { e.stopPropagation(); if (noHevc) toast(noHevcText); else app.setStream(channelKey, stream === 'main' ? 'sub' : 'main'); }}
+          >{stream === 'main' && !noHevc ? t('HD') : t('SD')}</button>
           <!-- Maximized, the detail below has a Playback tab. -->
           {#if !barred}
             <button class="app-tile__btn" title={t('Open this camera in Playback')} aria-label={t('Playback')} onclick={(e) => { e.stopPropagation(); app.openPlayback(channelKey); }}><History size={14} /></button>

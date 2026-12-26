@@ -1,5 +1,6 @@
 <script lang="ts">
   import LoadRing from './LoadRing.svelte';
+  import CopyReport from './CopyReport.svelte';
   // Playback: one camera, or every camera of a recorder at once on a shared
   // timeline. Click a tile to enlarge it in place (no new stream), double-click
   // to go back to the group. Every seek or speed change opens a new replay.
@@ -148,13 +149,15 @@
     kbps: number;
     track: string | null;
     shown: boolean;
+    report?: (() => string) | null;
+    fallback?: '' | 'converted' | 'sub' | 'none';
     surface?: { frameJpeg(): string | null };
     /** Real position of a local file player. */
     pos?: number | null;
     /** The frame on screen when playback was paused (base64 JPEG): shown, still, while paused. */
     still?: string | null;
   }
-  const blank = (): TileState => ({ zoom: new PictureZoom(), status: 'connecting', codec: '', kbps: 0, track: null, shown: false, failed: false });
+  const blank = (): TileState => ({ zoom: new PictureZoom(), status: 'connecting', codec: '', kbps: 0, track: null, shown: false, failed: false, report: null, fallback: '' });
   let tiles = $state<Record<string, TileState>>({});
 
   const group = $derived(keys.length > 1);
@@ -613,17 +616,17 @@
                   <div data-theme="dark" class="vn-tile__state">{@render unsupportedNote(k)}</div>
                 {:else}
                   {#key `${playStart}|${stream}|${speed}`}
-                    <VideoSurface zoom={ts.zoom} bind:this={ts.surface} deviceId={tg.deviceId} channel={tg.channel} {stream} {speed} playbackStart={playStart} bind:status={ts.status} bind:codec={ts.codec} bind:kbps={ts.kbps} bind:track={ts.track} bind:shown={ts.shown} bind:failed={ts.failed} />
+                    <VideoSurface zoom={ts.zoom} bind:this={ts.surface} deviceId={tg.deviceId} channel={tg.channel} {stream} {speed} playbackStart={playStart} bind:status={ts.status} bind:codec={ts.codec} bind:kbps={ts.kbps} bind:track={ts.track} bind:shown={ts.shown} bind:failed={ts.failed} bind:report={ts.report} bind:fallback={ts.fallback} />
                   {/key}
                 {/if}
                 {#if playStart && !ts.shown && !ts.failed && !unsupported(k)}
                   <div data-theme="dark" class="vn-tile__state app-tile__state--busy">{#if (recs[k] ?? []).length}<LoadRing label={t('Connecting…')} />{:else}<span>{t('No recordings on this day.')}</span>{/if}</div>
                 {/if}
-                {#if group}
-                  <div class="vn-tile__top"><span class="vn-chip">{ch?.name}</span></div>
+                {#if group || ts.report}
+                  <div class="vn-tile__top">{#if group}<span class="vn-chip">{ch?.name}</span>{/if}<span class="app-spacer"></span>{#if ts.report}<CopyReport report={ts.report} />{/if}</div>
                 {/if}
                 {#if (playStart && ts.shown) || ts.still}
-                  <div class="vn-tile__bottom"><span class="vn-chip vn-chip--data">{source === 'local' ? t('This computer') : [stream === 'main' ? t('HD') : t('SD'), rate(ts.kbps)].filter(Boolean).join(' · ')}</span><span class="app-spacer"></span><ZoomControl zoom={ts.zoom} /></div>
+                  <div class="vn-tile__bottom"><span class="vn-chip vn-chip--data">{source === 'local' ? t('This computer') : [stream === 'main' && ts.fallback !== 'sub' ? t('HD') : t('SD'), ts.fallback === 'sub' ? t('No H.265') : ts.fallback === 'converted' ? 'H265c' : '', rate(ts.kbps)].filter(Boolean).join(' · ')}</span><span class="app-spacer"></span><ZoomControl zoom={ts.zoom} /></div>
                 {/if}
               </div>
             {/if}
