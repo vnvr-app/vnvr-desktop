@@ -777,7 +777,7 @@
   "Connection to the Hub lost": "Mất kết nối tới Hub",
   "Constant: the same bitrate all the time": "Cố định: luôn giữ một mức bitrate",
   "Continue": "Tiếp tục",
-  "Continue only if the page shows this code.": "Chỉ tiếp tục nếu trang hiện đúng mã này.",
+  "Type this code on the sign-in page. Never give it to anyone.": "Nhập mã này vào trang đăng nhập. Không đưa mã cho bất kỳ ai.",
   "Continuous": "Liên tục",
   "Control (PTZ)": "Điều khiển (PTZ)",
   "Copied": "Đã chép",
