@@ -12,7 +12,7 @@
   import { onDestroy, untrack } from 'svelte';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import VideoOff from '@lucide/svelte/icons/video-off';
-  import { canPlayHevc, playableStream } from '../lib/video/codec.ts';
+  import { canPlayHevc, plan } from '../lib/video/codec.ts';
   import { keyOf } from '../lib/wall.ts';
   import { t } from '../lib/i18n.svelte.ts';
   import { errorText } from '../lib/errors.ts';
@@ -65,8 +65,9 @@
     notice?: boolean;
     /** Set once a video has had no picture for a while: the text to send to the VNVR team. */
     report?: (() => string) | null;
-    /** This computer cannot play H.265: 'sub' the SD stream plays instead, 'none' nothing can. */
-    fallback?: '' | 'sub' | 'none';
+    /** This computer cannot play H.265: 'converted' it arrives as H.264, 'sub'
+     *  the SD stream plays instead, 'none' nothing can. */
+    fallback?: '' | 'converted' | 'sub' | 'none';
   }
   let { deviceId, channel, stream, status = $bindable('connecting'), codec = $bindable(''), quality = $bindable(''), kbps = $bindable(0), fit = 'fill', aspect, playbackStart, speed = 1, thumbKey, track = $bindable(null), shown = $bindable(false), zoom, failed = $bindable(false), notice = true, held = $bindable(false), sound = false, hasSound = $bindable(false), report = $bindable(null), fallback = $bindable('') }: Props = $props();
 
@@ -160,6 +161,7 @@
       codecs: MS ? supportedCodecs((m) => MS.isTypeSupported(m)) : 'no MediaSource',
       stream: used,
       codec,
+      converted: converting,
       playback: !!playbackStart,
       step,
       status,
@@ -188,18 +190,26 @@
     }
   });
 
-  /** Set when the stream turned out to be H.265 although the device did not say so. */
-  let forceSub = false;
+  /** Streams found to be H.265 although the device did not say so. */
+  const h265 = new Set<StreamKind>();
+  /** Streams the core could not convert. */
+  const unconverted = new Set<StreamKind>();
   /** The stream really opened. */
   let used: StreamKind = 'main';
+  let converting = false;
 
-  /** The video is H.265 and this computer cannot play it: SD instead, or say so. */
-  function noHevc(): void {
-    if (used !== 'main') return unplayable();
-    forceSub = true;
+  /** Opens again by another plan: what was tried cannot be shown here. */
+  function replan(): void {
     teardown();
     status = 'connecting';
     void open(generation);
+  }
+
+  /** The player or the core says the H.265 of the open stream does not get through. */
+  function failedH265(): void {
+    if (converting || h265.has(used)) unconverted.add(used);
+    h265.add(used);
+    replan();
   }
 
   function unplayable(): void {
@@ -211,15 +221,17 @@
 
   async function open(gen: number): Promise<void> {
     const found = app.lookup(keyOf(deviceId, channel)).channel;
-    const can = forceSub ? 'sub' : playableStream(found, stream, canPlayHevc());
-    if (!can) return unplayable();
-    used = can;
-    fallback = used === stream ? '' : 'sub';
+    const next = plan(stream, (k) => h265.has(k) || found?.[k]?.codec === 'h265', canPlayHevc(), (k) => unconverted.has(k));
+    if (!next) return unplayable();
+    used = next.stream;
+    converting = next.transcode;
+    fallback = used !== stream ? 'sub' : converting ? 'converted' : '';
+    const transcode = converting ? { transcode: true } : {};
     tries++;
     try {
       const opening = playbackStart
-        ? core.openPlayback({ deviceId, channel, stream: used, start: playbackStart, ...(speed > 1 ? { speed } : {}) })
-        : core.openLive({ deviceId, channel, stream: used, ...(check ? { check } : {}), ...(again ? { again } : {}) });
+        ? core.openPlayback({ deviceId, channel, stream: used, start: playbackStart, ...transcode, ...(speed > 1 ? { speed } : {}) })
+        : core.openLive({ deviceId, channel, stream: used, ...transcode, ...(check ? { check } : {}), ...(again ? { again } : {}) });
       const ticket = await within(opening, OPEN_TIMEOUT_MS);
       if (ticket === 'timeout') {
         // A track that opens after all is nobody's: close it.
@@ -233,13 +245,17 @@
       }
       trackId = ticket.trackId;
       track = trackId;
-      if (ticket.codec === 'h265' && !canPlayHevc()) return noHevc();
+      // H.265 that would arrive as it is: ask again, converted or another stream.
+      if (ticket.codec === 'h265' && !canPlayHevc() && !ticket.converted) return failedH265();
       watchFirstFrame(gen);
       codec = ticket.codec;
       quality = ticket.quality ?? '';
       const p = createPlayer(ticket, video, (msg) => {
         if (gen !== generation) return;
-        if (msg.includes('H265') && !canPlayHevc()) return noHevc();
+        // The core's own words (stream/transcode.go), or the gateway's when
+        // it has no H.265 to send.
+        if (converting && msg.includes('stream: convert:')) return failedH265();
+        if (!converting && msg.includes('H265') && !canPlayHevc()) return failedH265();
         reopen('reconnecting', '', p.detail ? `${msg} (${p.detail()})` : msg);
       }, !playbackStart);
       player = p;
@@ -380,7 +396,8 @@
     attempt = 0;
     playingSince = 0;
     failed = false;
-    forceSub = false;
+    h265.clear();
+    unconverted.clear();
     fallback = '';
     reason = '';
     check = false;

@@ -32,7 +32,7 @@
   let status = $state<SurfaceStatus>('connecting');
   let shown = $state(false);
   let report = $state<(() => string) | null>(null);
-  let fallback = $state<'' | 'sub' | 'none'>('');
+  let fallback = $state<'' | 'converted' | 'sub' | 'none'>('');
   let view = $state<'video' | 'picture'>('video');
   /** Bumped by Replay to open the recording again from the start. */
   let round = $state(0);

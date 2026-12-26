@@ -150,7 +150,7 @@
     track: string | null;
     shown: boolean;
     report?: (() => string) | null;
-    fallback?: '' | 'sub' | 'none';
+    fallback?: '' | 'converted' | 'sub' | 'none';
     surface?: { frameJpeg(): string | null };
     /** Real position of a local file player. */
     pos?: number | null;
@@ -626,7 +626,7 @@
                   <div class="vn-tile__top">{#if group}<span class="vn-chip">{ch?.name}</span>{/if}<span class="app-spacer"></span>{#if ts.report}<CopyReport report={ts.report} />{/if}</div>
                 {/if}
                 {#if (playStart && ts.shown) || ts.still}
-                  <div class="vn-tile__bottom"><span class="vn-chip vn-chip--data">{source === 'local' ? t('This computer') : [stream === 'main' && ts.fallback !== 'sub' ? t('HD') : t('SD'), ts.fallback === 'sub' ? t('No H.265') : '', rate(ts.kbps)].filter(Boolean).join(' · ')}</span><span class="app-spacer"></span><ZoomControl zoom={ts.zoom} /></div>
+                  <div class="vn-tile__bottom"><span class="vn-chip vn-chip--data">{source === 'local' ? t('This computer') : [stream === 'main' && ts.fallback !== 'sub' ? t('HD') : t('SD'), ts.fallback === 'sub' ? t('No H.265') : ts.fallback === 'converted' ? t('Converted') : '', rate(ts.kbps)].filter(Boolean).join(' · ')}</span><span class="app-spacer"></span><ZoomControl zoom={ts.zoom} /></div>
                 {/if}
               </div>
             {/if}

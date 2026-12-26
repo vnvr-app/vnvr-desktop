@@ -1,7 +1,7 @@
 // A webview without an H.265 decoder (many Windows computers: it needs one in
-// the graphics hardware) never shows an H.265 stream, so none is asked for.
+// the graphics hardware) never shows an H.265 stream as it is.
 
-import type { Channel, StreamKind } from '../../core/types.ts';
+import type { StreamKind } from '../../core/types.ts';
 
 /** The codec string offered to the gateway (mse.ts). */
 const HEVC = 'video/mp4; codecs="hvc1.1.6.L153.B0"';
@@ -13,8 +13,21 @@ export function canPlayHevc(): boolean {
   return !ms || ms.isTypeSupported(HEVC);
 }
 
-/** The stream to open for the one wanted: the SD one instead of H.265 that cannot play; null when neither can. */
-export function playableStream(channel: Pick<Channel, 'main' | 'sub'> | undefined, wanted: StreamKind, hevc: boolean): StreamKind | null {
-  if (hevc || channel?.[wanted]?.codec !== 'h265') return wanted;
-  return wanted === 'main' && channel.sub?.codec !== 'h265' ? 'sub' : null;
+export interface Plan {
+  stream: StreamKind;
+  /** Ask the core to convert it to H.264. */
+  transcode: boolean;
+}
+
+/**
+ * What to open for the stream wanted. H.265 that cannot play here is
+ * converted; where that failed for the HD stream the SD one is taken. null:
+ * nothing can be shown.
+ */
+export function plan(wanted: StreamKind, isH265: (s: StreamKind) => boolean, hevc: boolean, convertFailed: (s: StreamKind) => boolean): Plan | null {
+  for (const stream of wanted === 'main' ? (['main', 'sub'] as const) : (['sub'] as const)) {
+    if (hevc || !isH265(stream)) return { stream, transcode: false };
+    if (!convertFailed(stream)) return { stream, transcode: true };
+  }
+  return null;
 }

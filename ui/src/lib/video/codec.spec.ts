@@ -1,18 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { playableStream } from './codec.ts';
+import { plan } from './codec.ts';
+import type { StreamKind } from '../../core/types.ts';
 
-const cam = (main: 'h264' | 'h265', sub: 'h264' | 'h265') => ({ main: { codec: main }, sub: { codec: sub } });
+const h265 = (...which: StreamKind[]) => (s: StreamKind) => which.includes(s);
 
-describe('playable stream', () => {
-  it('keeps what was asked for where it plays', () => {
-    expect(playableStream(cam('h265', 'h265'), 'main', true)).toBe('main');
-    expect(playableStream(cam('h264', 'h264'), 'main', false)).toBe('main');
-    expect(playableStream(undefined, 'main', false)).toBe('main');
+describe('what to open', () => {
+  it('opens what was asked for where it plays', () => {
+    expect(plan('main', h265('main'), true, () => false)).toEqual({ stream: 'main', transcode: false });
+    expect(plan('main', h265(), false, () => false)).toEqual({ stream: 'main', transcode: false });
   });
 
-  it('takes SD instead of H.265 that cannot play, and nothing when SD cannot either', () => {
-    expect(playableStream(cam('h265', 'h264'), 'main', false)).toBe('sub');
-    expect(playableStream(cam('h265', 'h265'), 'main', false)).toBeNull();
-    expect(playableStream(cam('h264', 'h265'), 'sub', false)).toBeNull();
+  it('converts H.265 that cannot play, and takes SD when that fails', () => {
+    expect(plan('main', h265('main'), false, () => false)).toEqual({ stream: 'main', transcode: true });
+    expect(plan('main', h265('main'), false, (s) => s === 'main')).toEqual({ stream: 'sub', transcode: false });
+    expect(plan('sub', h265('main', 'sub'), false, () => false)).toEqual({ stream: 'sub', transcode: true });
+  });
+
+  it('gives up when neither can be shown', () => {
+    expect(plan('main', h265('main', 'sub'), false, () => true)).toBeNull();
+    expect(plan('sub', h265('sub'), false, () => true)).toBeNull();
   });
 });

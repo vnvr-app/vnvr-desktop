@@ -236,6 +236,10 @@ func (c *Client) open(ctx context.Context, x *rpc.Session, s *session.Session, m
 	if c.o.Gateway == nil {
 		return nil, errUnsupported
 	}
+	// Converting is done here: the Hub, maybe an older one, is not asked.
+	asked, _ := params["transcode"].(bool)
+	delete(params, "transcode")
+	convert := asked && c.o.Transcoder.Available()
 	var r struct {
 		TrackID string `json:"trackId"`
 		Codec   string `json:"codec"`
@@ -245,13 +249,20 @@ func (c *Client) open(ctx context.Context, x *rpc.Session, s *session.Session, m
 		return nil, err
 	}
 	remote := r.TrackID
-	t, err := c.o.Gateway.IssueSource(func(ctx context.Context, codecs string) (stream.MSEStream, error) {
+	media := func(ctx context.Context, codecs string) (stream.MSEStream, error) {
 		m, err := s.OpenMedia(ctx, remote, codecs)
 		if err != nil {
 			return nil, err
 		}
 		return mediaStream{m}, nil
-	}, c.o.TicketTTL)
+	}
+	play := media
+	if convert {
+		play = func(ctx context.Context, _ string) (stream.MSEStream, error) {
+			return c.o.Transcoder.Open(ctx, media)
+		}
+	}
+	t, err := c.o.Gateway.IssueSource(play, c.o.TicketTTL)
 	if err != nil {
 		_ = s.RPC.Call(context.Background(), "live.close", rpc.LiveCloseParams{TrackID: remote}, nil)
 		return nil, err
@@ -264,7 +275,7 @@ func (c *Client) open(ctx context.Context, x *rpc.Session, s *session.Session, m
 		x.OnClose(func() { c.closeUI(id) })
 	}
 	c.mu.Unlock()
-	return rpc.LiveOpenResult{Ticket: t, Codec: r.Codec, Quality: r.Quality}, nil
+	return rpc.LiveOpenResult{Ticket: t, Codec: r.Codec, Quality: r.Quality, Converted: convert}, nil
 }
 
 func (c *Client) liveClose(ctx context.Context, x *rpc.Session, local string) (any, error) {

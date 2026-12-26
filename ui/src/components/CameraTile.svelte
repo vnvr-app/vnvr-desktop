@@ -78,8 +78,8 @@
   let track = $state<string | null>(null);
   let report = $state<(() => string) | null>(null);
   let pbReport = $state<(() => string) | null>(null);
-  let liveFallback = $state<'' | 'sub' | 'none'>('');
-  let pbFallback = $state<'' | 'sub' | 'none'>('');
+  let liveFallback = $state<'' | 'converted' | 'sub' | 'none'>('');
+  let pbFallback = $state<'' | 'converted' | 'sub' | 'none'>('');
   let surface = $state<{ frameJpeg(): string | null; lag(): number } | undefined>();
   let liveSound = $state(false);
   let pbSound = $state(false);
@@ -183,6 +183,7 @@
   /** The SD stream is on screen because this computer cannot play the H.265 one. */
   const noHevc = $derived((replay ? pbFallback : liveFallback) === 'sub');
   const noHevcText = $derived(t('This computer cannot play H.265, so this camera shows in SD.'));
+  const converted = $derived((replay ? pbFallback : liveFallback) === 'converted');
   const dataChip = $derived.by(() => {
     if (!channel) return '';
     const parts = [quality === 'standard' ? t('Standard quality') : stream === 'main' && !noHevc ? t('HD') : t('SD')];
@@ -324,6 +325,7 @@
       {#if pinned}<span class="vn-chip app-tile__pin" title={t('Pinned')}><Pin size={12} /></span>{/if}
       {#if original}<span class="vn-chip vn-chip--data">{t('Original')}</span>{/if}
       {#if noHevc}<span class="vn-chip vn-chip--data" title={noHevcText}>{t('No H.265')}</span>{/if}
+      {#if converted}<span class="vn-chip vn-chip--data" title={t('This computer cannot play H.265, so VNVR converts it. This uses more processor power.')}>{t('Converted')}</span>{/if}
       <!-- One state top-right: who is watching through this Hub, else LIVE. -->
       {#if replay}
         {@const at = inlinePlayback.position}
