@@ -261,7 +261,19 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 	// Half-close so the core reads every message before EOF.
 	if tc, ok := c.(*net.TCPConn); ok {
 		_ = tc.CloseWrite()
+		linger(c)
 	}
+}
+
+// lingerTimeout bounds the wait for the other side to close.
+const lingerTimeout = 2 * time.Second
+
+// linger reads away what the core is still sending until it closes. Closing
+// with input unread resets the connection, and Windows then throws away the
+// messages the core has not read yet.
+func linger(c net.Conn) {
+	_ = c.SetReadDeadline(time.Now().Add(lingerTimeout))
+	_, _ = io.Copy(io.Discard, c)
 }
 
 // untilEnd passes frames on until the recording time of the next one

@@ -183,3 +183,40 @@ func TestTracksWhenAsked(t *testing.T) {
 		t.Fatalf("%d tracks lines with %d boxes", frames, boxed)
 	}
 }
+
+// The video goes on past End, so the server closes with input it never read.
+// That must not reset the connection: a reader that is a little behind still
+// gets the last messages.
+func TestDoneReachesSlowReader(t *testing.T) {
+	c, err := net.Dial("tcp", serve(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	start := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
+	_ = json.NewEncoder(c).Encode(proto.Hello{V: 1, Token: "secret", Channel: "t", FPS: 8, Speed: 4, Clock: "media", Start: start, End: start.Add(5 * time.Second), Format: "ppm"})
+	go func() {
+		w := bufio.NewWriter(c)
+		for i := 0; i < 200; i++ {
+			x := float32(10 + i%40*6)
+			if vision.WritePPM(w, aitest.Frame(320, 240, aitest.Object{Box: vision.Box{X1: x, Y1: 100, X2: x + 70, Y2: 140}, Level: 240})) != nil {
+				return
+			}
+		}
+		_ = w.Flush()
+	}()
+	time.Sleep(500 * time.Millisecond)
+	_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
+	sc := bufio.NewScanner(c)
+	sc.Buffer(nil, proto.MaxLine)
+	var last proto.Message
+	for sc.Scan() {
+		if err := json.Unmarshal(sc.Bytes(), &last); err != nil {
+			t.Fatal(err)
+		}
+		if last.Type == proto.TypeDone {
+			return
+		}
+	}
+	t.Fatalf("no done message: last %q, %v", last.Type, sc.Err())
+}
