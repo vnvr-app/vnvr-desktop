@@ -75,6 +75,9 @@ func (d Dahua) timeout() time.Duration {
 	return dhTimeout
 }
 
+// dhBye bounds the wait for a device to close after the talk.
+const dhBye = time.Second
+
 type dahuaTalk struct {
 	d         Dahua
 	at        func(step string)
@@ -118,13 +121,15 @@ func openDahua(ctx context.Context, d Dahua, at func(string)) (*Session, error) 
 			end()
 		}
 	}
+	read := make(chan struct{}) // closed when the device is done talking
 	s.stop = func() {
 		end()
 		t.stopTalk()
+		t.bye(read)
 		t.hangUp()
 	}
 	go func() { drain(t.sub); end() }()
-	go func() { drain(t.ctrl); end() }()
+	go func() { drain(t.ctrl); close(read); end() }()
 	go t.keepAlive(s.done)
 	go s.pace()
 	return s, nil
@@ -315,6 +320,20 @@ func (t *dahuaTalk) stopTalk() {
 	if t.talkState(false) == nil {
 		_ = t.text(t.ctrl, "TransactionID:9", "Method:DeleteObject",
 			"ParameterName:Dahua.Device.Network.ControlConnection.Passive", "ConnectionID:"+t.connID)
+	}
+}
+
+// bye says nothing more is coming and waits a moment for the device to close,
+// while its replies are still read. Closing at once would reset the connection
+// when a reply comes in, and the device could lose the end of the talk.
+func (t *dahuaTalk) bye(read <-chan struct{}) {
+	tc, ok := t.ctrl.(*net.TCPConn)
+	if !ok || tc.CloseWrite() != nil {
+		return
+	}
+	select {
+	case <-read:
+	case <-time.After(dhBye):
 	}
 }
 
