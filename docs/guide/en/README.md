@@ -13,7 +13,8 @@ VNVR is an open-source (AGPL-3.0) app for viewing, playing back, controlling and
 7. [Remote access with the Hub](hub.md)
 8. [Telegram alerts](telegram.md)
 9. [Backup and restore](backup.md)
-10. [Troubleshooting](troubleshooting.md)
+10. [Installing VNVR Server on Linux](server.md) (beta): Proxmox, Debian, Ubuntu, Docker
+11. [Troubleshooting](troubleshooting.md)
 
 ## Conventions
 
