@@ -22,13 +22,13 @@ Pick one of the three ways.
 Paste into the **Shell** of the Proxmox host:
 
 ```bash
-wget -q https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/create-lxc.sh && sh create-lxc.sh https://github.com/vnvr-app/vnvr-desktop/releases/download/v0.6.1/vnvr-server_0.6.1_amd64.deb
+wget -q https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/create-lxc.sh && sh create-lxc.sh https://github.com/vnvr-app/vnvr-desktop/releases/download/v0.6.2/vnvr-server_0.6.2_amd64.deb
 ```
 
-The script creates a Debian 12 container, installs VNVR and prints the **address** and the **setup code**. `0.6.1` in the command is the version; change it when a newer one is out. To set the address, the disk size or a folder for recordings, put them before `sh create-lxc.sh`, for example:
+The script creates a Debian 12 container, installs VNVR and prints the **address** and the **setup code**. `0.6.2` in the command is the version; change it when a newer one is out. To set the address, the disk size or a folder for recordings, put them before `sh create-lxc.sh`, for example:
 
 ```bash
-IP=192.168.1.50/24 GATEWAY=192.168.1.1 DISK=64 RECORDINGS=/mnt/disk/vnvr sh create-lxc.sh https://github.com/vnvr-app/vnvr-desktop/releases/download/v0.6.1/vnvr-server_0.6.1_amd64.deb
+IP=192.168.1.50/24 GATEWAY=192.168.1.1 DISK=64 RECORDINGS=/mnt/disk/vnvr sh create-lxc.sh https://github.com/vnvr-app/vnvr-desktop/releases/download/v0.6.2/vnvr-server_0.6.2_amd64.deb
 ```
 
 ### Debian or Ubuntu

@@ -26,7 +26,7 @@ the machine a disk with room well above that.
 Without downloading anything first. On the Proxmox host (the version is in the second address):
 
 ```bash
-wget -q https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/create-lxc.sh && sh create-lxc.sh https://github.com/vnvr-app/vnvr-desktop/releases/download/v0.6.1/vnvr-server_0.6.1_amd64.deb
+wget -q https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/create-lxc.sh && sh create-lxc.sh https://github.com/vnvr-app/vnvr-desktop/releases/download/v0.6.2/vnvr-server_0.6.2_amd64.deb
 ```
 
 On Debian or Ubuntu:
