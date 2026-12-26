@@ -27,7 +27,7 @@ Bấm **Tắt** ở đầu trang. VNVR cho biết điều gì sẽ không còn �
 
 ## Tải thẳng lên kho lưu trữ của bạn
 
-Tính năng này có từ phiên bản 0.6.0. Máy không cần cài ứng dụng của ổ đĩa: VNVR tự tải bản sao lưu lên tài khoản của bạn, không đi qua máy chủ của VNVR.
+Tính năng này có từ phiên bản 0.6.1. Máy không cần cài ứng dụng của ổ đĩa: VNVR tự tải bản sao lưu lên tài khoản của bạn, không đi qua máy chủ của VNVR.
 
 1. **Kết nối** một dịch vụ.
 2. **Khôi phục** từ bản đang nằm trên đó.

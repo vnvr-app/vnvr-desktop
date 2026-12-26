@@ -27,7 +27,7 @@ Click **Turn off** at the top of the page. VNVR says what will no longer be save
 
 ## Upload straight to your own storage
 
-Available from version 0.6.0. No drive app is needed: VNVR uploads each backup to your account itself, without going through any VNVR server.
+Available from version 0.6.1. No drive app is needed: VNVR uploads each backup to your account itself, without going through any VNVR server.
 
 1. **Connect** a service.
 2. **Restore** from a copy stored there.
