@@ -619,10 +619,10 @@
                   {/key}
                 {/if}
                 {#if playStart && !ts.shown && !ts.failed && !unsupported(k)}
-                  <div data-theme="dark" class="vn-tile__state app-tile__state--busy">{#if (recs[k] ?? []).length}<div class="app-ringrow"><LoadRing label={t('Connecting…')} /><CopyReport report={ts.report ?? null} large={!group || focus === k} /></div>{:else}<span>{t('No recordings on this day.')}</span>{/if}</div>
+                  <div data-theme="dark" class="vn-tile__state app-tile__state--busy">{#if (recs[k] ?? []).length}<LoadRing label={t('Connecting…')} />{:else}<span>{t('No recordings on this day.')}</span>{/if}</div>
                 {/if}
-                {#if group}
-                  <div class="vn-tile__top"><span class="vn-chip">{ch?.name}</span></div>
+                {#if group || ts.report}
+                  <div class="vn-tile__top">{#if group}<span class="vn-chip">{ch?.name}</span>{/if}<span class="app-spacer"></span>{#if ts.report}<CopyReport report={ts.report} />{/if}</div>
                 {/if}
                 {#if (playStart && ts.shown) || ts.still}
                   <div class="vn-tile__bottom"><span class="vn-chip vn-chip--data">{source === 'local' ? t('This computer') : [stream === 'main' ? t('HD') : t('SD'), rate(ts.kbps)].filter(Boolean).join(' · ')}</span><span class="app-spacer"></span><ZoomControl zoom={ts.zoom} /></div>
