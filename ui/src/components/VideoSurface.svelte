@@ -18,7 +18,7 @@
   import { app } from '../lib/app.svelte.ts';
   import { createPlayer, type Player } from '../lib/video/player.ts';
   import { supportedCodecs } from '../lib/video/mse.ts';
-  import { HISTORY, STUCK_MS, videoReport, type VideoStep } from '../lib/video/diag.ts';
+  import { graphics, HISTORY, STUCK_MS, videoReport, type VideoStep } from '../lib/video/diag.ts';
   import { updates } from '../lib/updates.svelte.ts';
   import VideoDiag from './VideoDiag.svelte';
   import type { PictureZoom } from '../lib/zoom.svelte.ts';
@@ -151,6 +151,7 @@
     const text = videoReport({
       version: updates.appVersion,
       userAgent: navigator.userAgent,
+      gpu: graphics(),
       codecs: MS ? supportedCodecs((m) => MS.isTypeSupported(m)) : 'no MediaSource',
       stream,
       codec,

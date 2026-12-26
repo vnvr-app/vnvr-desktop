@@ -17,6 +17,16 @@ export const STUCK_MS = 15_000;
 /** Failures kept for the report. */
 export const HISTORY = 8;
 
+/** The graphics adapter: what decodes and draws the picture. */
+export function graphics(): string {
+  const gl = document.createElement('canvas').getContext('webgl');
+  if (!gl) return 'no WebGL';
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return name;
+}
+
 /** Takes addresses out of an error from the player or the video engine. */
 export function scrub(text: string): string {
   return text
@@ -27,6 +37,7 @@ export function scrub(text: string): string {
 export interface Facts {
   version: string;
   userAgent: string;
+  gpu: string;
   codecs: string;
   stream: string;
   codec: string;
@@ -45,6 +56,7 @@ export function videoReport(f: Facts): string {
     [
       `VNVR ${f.version} video report`,
       `Webview: ${f.userAgent}`,
+      `Graphics: ${f.gpu}`,
       `Playable: ${f.codecs || 'none'}`,
       `Stream: ${f.playback ? 'recording' : 'live'} ${f.stream} ${f.codec || 'codec not known'}`,
       `Stuck at: ${f.step} (${f.status}, try ${f.attempts}, ${f.seconds} s without a picture)`,

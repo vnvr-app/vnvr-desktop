@@ -8,7 +8,7 @@ describe('video report', () => {
   });
 
   it('names the step and the failures', () => {
-    const text = videoReport({ version: '0.5.1', userAgent: 'UA', codecs: 'avc1', stream: 'sub', codec: 'h264', playback: false, step: 'gateway', status: 'reconnecting', attempts: 3, seconds: 20, player: '', video: 'none', history: ['10:00:00 gateway: websocket error'] });
+    const text = videoReport({ version: '0.5.1', userAgent: 'UA', gpu: 'GPU', codecs: 'avc1', stream: 'sub', codec: 'h264', playback: false, step: 'gateway', status: 'reconnecting', attempts: 3, seconds: 20, player: '', video: 'none', history: ['10:00:00 gateway: websocket error'] });
     expect(text).toContain('Stuck at: gateway (reconnecting, try 3, 20 s without a picture)');
     expect(text).toContain('  10:00:00 gateway: websocket error');
   });

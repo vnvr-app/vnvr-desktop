@@ -33,7 +33,9 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 <div class="app-vdiag" onclick={stop} ondblclick={stop} onkeydown={stop} oncontextmenu={stop}>
-  <button data-theme="dark" class="vn-btn vn-btn--sm app-vdiag__open" onclick={() => (shown = report())}>{t('Error details')}</button>
+  <div class="app-vdiag__box">
+    <button data-theme="dark" class="vn-btn vn-btn--sm app-vdiag__open" onclick={() => (shown = report())}>{t('Error details')}</button>
+  </div>
   <Dialog open={!!shown} size="lg" title={t('Why this video is not showing')} onclose={() => (shown = null)}>
     {#if shown}
       <p><b>{steps[shown.step]()}</b></p>
@@ -49,6 +51,11 @@
 
 <style>
   /* Below the loading ring, in the middle of the tile. */
-  .app-vdiag__open { position: absolute; left: 50%; top: calc(50% + 30px); transform: translateX(-50%); z-index: 2; white-space: nowrap; }
+  .app-vdiag__box { position: absolute; inset: 0; container-type: size; pointer-events: none; z-index: 2; }
+  .app-vdiag__open { position: absolute; left: 50%; top: calc(50% + 30px); transform: translateX(-50%); pointer-events: auto; white-space: nowrap; }
+  /* A small tile (the 16 grid): smaller, against the bottom edge. */
+  @container (max-height: 170px) {
+    .app-vdiag__open { top: auto; bottom: 2px; height: 20px; min-height: 0; padding-block: 0; font-size: 11px; }
+  }
   .app-vdiag__text { font-family: var(--font-mono); font-size: 12px; line-height: 17px; width: 100%; box-sizing: border-box; resize: vertical; padding: var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--line-200); background: var(--bg-100); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>
