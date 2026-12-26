@@ -9,7 +9,7 @@ import (
 
 func TestChecklists(t *testing.T) {
 	s := &Service{}
-	open := `{"dir":"` + t.TempDir() + `","key":"` + proto.B64(make([]byte, 32)) + `"}`
+	open := toJSON(map[string]any{"dir": t.TempDir(), "key": proto.B64(make([]byte, 32))})
 	call := func(method, params string) error {
 		_, err := s.Call(method, params)
 		return err

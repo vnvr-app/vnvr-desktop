@@ -21,13 +21,13 @@ func TestBackupRestore(t *testing.T) {
 	a.state.Key = strings.Repeat("B", 42) + "A"
 	path := filepath.Join(t.TempDir(), "x.vnvrbak")
 
-	if _, err := a.Call(MethodBackup, `{"path":"`+path+`","password":"short"}`); !errors.Is(err, ErrInvalid) {
+	if _, err := a.Call(MethodBackup, toJSON(map[string]any{"path": path, "password": "short"})); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("short password: %v", err)
 	}
 	mustCall(t, a, MethodBackup, map[string]any{"path": path, "password": "long enough"})
 
 	b := open()
-	if _, err := b.Call(MethodInspectBackup, `{"path":"`+path+`","password":"wrong password"}`); !errors.Is(err, ErrBackupPassword) {
+	if _, err := b.Call(MethodInspectBackup, toJSON(map[string]any{"path": path, "password": "wrong password"})); !errors.Is(err, ErrBackupPassword) {
 		t.Fatalf("wrong password: %v", err)
 	}
 	// Looking into a backup needs no open store.
@@ -92,10 +92,16 @@ func TestTrivialBackupPassword(t *testing.T) {
 	}
 }
 
+// toJSON builds call parameters. Paths are never pasted into JSON text: the
+// backslashes of a Windows path would have to be escaped.
+func toJSON(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
 func mustCall(t *testing.T, s *Service, method string, p any) map[string]any {
 	t.Helper()
-	b, _ := json.Marshal(p)
-	out, err := s.Call(method, string(b))
+	out, err := s.Call(method, toJSON(p))
 	if err != nil {
 		t.Fatalf("%s: %v", method, err)
 	}
