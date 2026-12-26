@@ -1,6 +1,7 @@
 <script lang="ts">
   import LiveGuard from './LiveGuard.svelte';
   import LoadRing from './LoadRing.svelte';
+  import CopyReport from './CopyReport.svelte';
   import { untrack } from 'svelte';
   // One slot of the Live Wall: a camera (live, selected, offline, reconnecting)
   // or an empty slot that accepts a dropped channel.
@@ -75,6 +76,8 @@
   let quality = $state<'' | 'standard'>('');
   let shown = $state(false);
   let track = $state<string | null>(null);
+  let report = $state<(() => string) | null>(null);
+  let pbReport = $state<(() => string) | null>(null);
   let surface = $state<{ frameJpeg(): string | null; lag(): number } | undefined>();
   let liveSound = $state(false);
   let pbSound = $state(false);
@@ -279,29 +282,29 @@
     {/if}
     {#if live}
       {#key `${device.id}:${channel.index}`}
-        <VideoSurface deviceId={device.id} channel={channel.index} {stream} fit={original ? 'contain' : 'fill'} {aspect} thumbKey={channelKey ?? undefined} {zoom} bind:this={surface} bind:status bind:codec bind:quality bind:kbps bind:shown bind:held bind:track sound={listening} bind:hasSound={liveSound} />
+        <VideoSurface deviceId={device.id} channel={channel.index} {stream} fit={original ? 'contain' : 'fill'} {aspect} thumbKey={channelKey ?? undefined} {zoom} bind:this={surface} bind:status bind:codec bind:quality bind:kbps bind:shown bind:held bind:track sound={listening} bind:hasSound={liveSound} bind:report />
       {/key}
     {/if}
 
     {#if replay}
       {#if inlinePlayback.playStart}
         {#key `${inlinePlayback.playStart}|${inlinePlayback.speed}|${stream}`}
-          <VideoSurface deviceId={device.id} channel={channel.index} {stream} speed={inlinePlayback.speed} playbackStart={inlinePlayback.playStart} fit={original ? 'contain' : 'fill'} {aspect} {zoom} bind:this={pbSurface} bind:status={pbStatus} bind:shown={pbShown} bind:failed={pbFailed} sound={listening} bind:hasSound={pbSound} />
+          <VideoSurface deviceId={device.id} channel={channel.index} {stream} speed={inlinePlayback.speed} playbackStart={inlinePlayback.playStart} fit={original ? 'contain' : 'fill'} {aspect} {zoom} bind:this={pbSurface} bind:status={pbStatus} bind:shown={pbShown} bind:failed={pbFailed} sound={listening} bind:hasSound={pbSound} bind:report={pbReport} />
         {/key}
-        {#if !pbShown && !pbFailed}<div data-theme="dark" class="vn-tile__state app-tile__state--busy"><LoadRing label={t('Connecting…')} /></div>{/if}
+        {#if !pbShown && !pbFailed}<div data-theme="dark" class="vn-tile__state app-tile__state--busy"><div class="app-ringrow"><LoadRing label={t('Connecting…')} />{#if pbReport}<CopyReport report={pbReport} />{/if}</div></div>{/if}
       {:else if inlinePlayback.still}
         <img class="app-pb__still" style:transform={zoom.css} src="data:image/jpeg;base64,{inlinePlayback.still}" alt="" />
       {:else}
         <div data-theme="dark" class="vn-tile__state"><History /><span>{inlinePlayback.searching ? t('Searching recordings…') : inlinePlayback.recs.length ? t('Click the timeline to play.') : t('No recordings on this day.')}</span></div>
       {/if}
     {:else if offline}
-      <div data-theme="dark" class="vn-tile__state app-tile__state--off"><VideoOff /><span>{t('Signal lost')}</span></div>
+      <div data-theme="dark" class="vn-tile__state app-tile__state--off"><VideoOff /><div class="app-inline"><span>{t('Signal lost')}</span>{#if report}<CopyReport {report} />{/if}</div></div>
     {:else if status === 'login' || status === 'locked'}
       <div data-theme="dark" class="vn-tile__state app-tile__state--login"><KeyRound /><span>{status === 'login' ? t('Wrong user name or password.') : t('The device has locked this account.')}</span><small>{t('Edit the camera to enter its login.')}</small></div>
     {:else if status === 'reconnecting' || status === 'connecting' || (status === 'playing' && !shown)}
       <!-- One ring for both, so the count does not start over between them. -->
       {@const again = status === 'reconnecting'}
-      <div data-theme="dark" class="vn-tile__state {again ? 'app-tile__state--retry' : 'app-tile__state--busy'}"><LoadRing label={again ? t('Reconnecting…') : t('Connecting…')} /></div>
+      <div data-theme="dark" class="vn-tile__state {again ? 'app-tile__state--retry' : 'app-tile__state--busy'}"><div class="app-ringrow"><LoadRing label={again ? t('Reconnecting…') : t('Connecting…')} />{#if report}<CopyReport {report} />{/if}</div></div>
     {/if}
 
     {#if maximized && !replay && !offline && channelKey && !device.remote}

@@ -20,7 +20,6 @@
   import { supportedCodecs } from '../lib/video/mse.ts';
   import { graphics, HISTORY, STUCK_MS, videoReport, type VideoStep } from '../lib/video/diag.ts';
   import { updates } from '../lib/updates.svelte.ts';
-  import VideoDiag from './VideoDiag.svelte';
   import type { PictureZoom } from '../lib/zoom.svelte.ts';
   import { saveThumbFromVideo } from '../lib/thumbs.ts';
   import { ErrorCode, RpcError, type Codec, type StreamKind } from '../core/index.ts';
@@ -62,8 +61,10 @@
     failed?: boolean;
     /** False: the parent draws its own message for `failed`. */
     notice?: boolean;
+    /** Set once a video has had no picture for a while: the text to send to the VNVR team. */
+    report?: (() => string) | null;
   }
-  let { deviceId, channel, stream, status = $bindable('connecting'), codec = $bindable(''), quality = $bindable(''), kbps = $bindable(0), fit = 'fill', aspect, playbackStart, speed = 1, thumbKey, track = $bindable(null), shown = $bindable(false), zoom, failed = $bindable(false), notice = true, held = $bindable(false), sound = false, hasSound = $bindable(false) }: Props = $props();
+  let { deviceId, channel, stream, status = $bindable('connecting'), codec = $bindable(''), quality = $bindable(''), kbps = $bindable(0), fit = 'fill', aspect, playbackStart, speed = 1, thumbKey, track = $bindable(null), shown = $bindable(false), zoom, failed = $bindable(false), notice = true, held = $bindable(false), sound = false, hasSound = $bindable(false), report = $bindable(null) }: Props = $props();
 
   /** The frame on screen as a full-size JPEG (base64, no data: prefix), or null before the first frame. */
   export function frameJpeg(): string | null {
@@ -142,13 +143,13 @@
 
   const stepNow = (): VideoStep => (player ? (player.step?.() ?? 'format') : 'service');
 
-  function report(): { step: VideoStep; text: string } {
+  function reportText(): string {
     // Between two tries there is no player: the last failure says where.
     const last = history.at(-1)?.split(' ')[1]?.replace(':', '') as VideoStep | undefined;
     const step = player || !last ? stepNow() : last;
     const MS = window.MediaSource;
     const q = video.getVideoPlaybackQuality?.();
-    const text = videoReport({
+    return videoReport({
       version: updates.appVersion,
       userAgent: navigator.userAgent,
       gpu: graphics(),
@@ -164,8 +165,13 @@
       video: `state ${video.readyState}, ${video.videoWidth}x${video.videoHeight}, at ${video.currentTime.toFixed(1)}, frames ${q?.totalVideoFrames ?? '?'}, paused ${video.paused}, error ${video.error ? `${video.error.code} ${video.error.message}` : 0}`,
       history,
     });
-    return { step, text };
   }
+
+  // A video that says it is offline has given up for now: no need to wait.
+  $effect(() => {
+    const due = !shown && !failed && status !== 'login' && status !== 'locked' && (stuck || status === 'offline');
+    report = due ? reportText : null;
+  });
 
   const unsubscribe = core.onStreamState((s) => {
     if (s.trackId !== trackId) return;
@@ -360,6 +366,7 @@
   }
 
   onDestroy(() => {
+    report = null;
     unsubscribe();
     teardown();
   });
@@ -372,9 +379,6 @@
 <!-- svelte-ignore a11y_media_has_caption -->
 <video bind:this={video} class="app-decoder" muted playsinline autoplay disablepictureinpicture></video>
 <canvas class="app-picture" style:opacity={shown || held ? null : 0} use:paintVideo={{ video, fit, aspect, view: zoom?.view }}></canvas>
-{#if stuck && !shown && !failed && status !== 'login' && status !== 'locked'}
-  <VideoDiag {report} />
-{/if}
 {#if failed && notice}
   <div data-theme="dark" class="vn-tile__state app-tile__state--off app-tile__state--failed">
     <VideoOff />

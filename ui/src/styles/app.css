@@ -1020,6 +1020,9 @@ html[data-chrome] .app-setup__inner { padding-top: 48px; }
 
 /* Loading ring with its number (LoadRing.svelte). */
 .app-ring { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: rgb(0 0 0 / .55); color: #fff; }
+/* The copy button sits beside the ring without moving it off centre. */
+.app-ringrow { position: relative; }
+.app-ringrow .app-copyreport { position: absolute; left: calc(100% + 6px); top: 10px; }
 .app-ring b { font: 600 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
 .app-ring__turn { position: absolute; inset: 2px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .18); border-top-color: var(--video-ring); animation: app-spin 1s linear infinite; }
 .app-tile__state--retry .app-ring__turn { border-top-color: var(--warn); }

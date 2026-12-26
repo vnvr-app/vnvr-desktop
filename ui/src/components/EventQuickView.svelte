@@ -1,5 +1,6 @@
 <script lang="ts">
   import LoadRing from './LoadRing.svelte';
+  import CopyReport from './CopyReport.svelte';
   // Quick look at a detection without leaving the page: the recording from
   // a few seconds before it (QUICK_LEAD_MS), with its picture one click away
   // and a way into Playback for more.
@@ -30,6 +31,7 @@
   const zoom = new PictureZoom();
   let status = $state<SurfaceStatus>('connecting');
   let shown = $state(false);
+  let report = $state<(() => string) | null>(null);
   let view = $state<'video' | 'picture'>('video');
   /** Bumped by Replay to open the recording again from the start. */
   let round = $state(0);
@@ -75,7 +77,7 @@
       <div class="app-qv__stage app-tile" class:app-zoom={zoom.on} use:zoomable={{ zoom, free: true }} data-theme="dark">
         {#if view === 'video'}
           {#key `${event.id}:${round}`}
-            <VideoSurface deviceId={event.deviceId} channel={event.channel} stream="main" fit="contain" playbackStart={start} {zoom} bind:status bind:shown notice={false} />
+            <VideoSurface deviceId={event.deviceId} channel={event.channel} stream="main" fit="contain" playbackStart={start} {zoom} bind:status bind:shown bind:report notice={false} />
           {/key}
           {#if !shown}
             <div class="app-qv__state">
@@ -83,7 +85,7 @@
                 <span>{fresh ? t('The recording of this moment is not ready yet. Try again in a few seconds.') : t('No recording of this moment.')}</span>
                 <button class="vn-btn vn-btn--sm" onclick={replay}><RotateCcw size={14} />{t('Try again')}</button>
               {:else}
-                <LoadRing label={t('Opening the recording from {time}…', { time: clock(Date.parse(start)) })} />
+                <div class="app-ringrow"><LoadRing label={t('Opening the recording from {time}…', { time: clock(Date.parse(start)) })} />{#if report}<CopyReport {report} />{/if}</div>
               {/if}
             </div>
           {/if}
