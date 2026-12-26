@@ -8,7 +8,7 @@
   import Dialog from './Dialog.svelte';
   import { t } from '../lib/i18n.svelte.ts';
   import { app } from '../lib/app.svelte.ts';
-  import { errorText } from '../lib/errors.ts';
+  import { deviceErrorText } from '../lib/errors.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { VENDOR_LABELS, cloudProvider, deviceAddress, deviceKind, editFormOf, editPlan, splitRtspUrl, validateEdit, type EditErrors, type EditForm, type EditPlan } from '../lib/device-form.ts';
   import { isCamera } from '../lib/device-tree.ts';
@@ -85,7 +85,7 @@
       close();
       toast(t('{name} saved.', { name: d.name }));
     } catch (err) {
-      saveError = errorText(err);
+      saveError = deviceErrorText(err, kind === 'rtsp');
     } finally {
       busy = false;
     }
