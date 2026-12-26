@@ -32,6 +32,7 @@
   let status = $state<SurfaceStatus>('connecting');
   let shown = $state(false);
   let report = $state<(() => string) | null>(null);
+  let fallback = $state<'' | 'sub' | 'none'>('');
   let view = $state<'video' | 'picture'>('video');
   /** Bumped by Replay to open the recording again from the start. */
   let round = $state(0);
@@ -77,11 +78,14 @@
       <div class="app-qv__stage app-tile" class:app-zoom={zoom.on} use:zoomable={{ zoom, free: true }} data-theme="dark">
         {#if view === 'video'}
           {#key `${event.id}:${round}`}
-            <VideoSurface deviceId={event.deviceId} channel={event.channel} stream="main" fit="contain" playbackStart={start} {zoom} bind:status bind:shown bind:report notice={false} />
+            <VideoSurface deviceId={event.deviceId} channel={event.channel} stream="main" fit="contain" playbackStart={start} {zoom} bind:status bind:shown bind:report bind:fallback notice={false} />
           {/key}
           {#if !shown}
             <div class="app-qv__state">
-              {#if status === 'offline'}
+              {#if fallback === 'none'}
+                <span>{t('This computer cannot play H.265.')}</span>
+                <span>{t('Set the video to H.264 in the camera settings.')}</span>
+              {:else if status === 'offline'}
                 <span>{fresh ? t('The recording of this moment is not ready yet. Try again in a few seconds.') : t('No recording of this moment.')}</span>
                 <button class="vn-btn vn-btn--sm" onclick={replay}><RotateCcw size={14} />{t('Try again')}</button>
               {:else}

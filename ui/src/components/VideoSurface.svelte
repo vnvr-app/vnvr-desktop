@@ -12,6 +12,8 @@
   import { onDestroy, untrack } from 'svelte';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import VideoOff from '@lucide/svelte/icons/video-off';
+  import { canPlayHevc, playableStream } from '../lib/video/codec.ts';
+  import { keyOf } from '../lib/wall.ts';
   import { t } from '../lib/i18n.svelte.ts';
   import { errorText } from '../lib/errors.ts';
   import { OPEN_TIMEOUT_MS, quickReopen, retryDelay, STEADY_MS, type RetryKind } from '../lib/video/retry.ts';
@@ -63,8 +65,10 @@
     notice?: boolean;
     /** Set once a video has had no picture for a while: the text to send to the VNVR team. */
     report?: (() => string) | null;
+    /** This computer cannot play H.265: 'sub' the SD stream plays instead, 'none' nothing can. */
+    fallback?: '' | 'sub' | 'none';
   }
-  let { deviceId, channel, stream, status = $bindable('connecting'), codec = $bindable(''), quality = $bindable(''), kbps = $bindable(0), fit = 'fill', aspect, playbackStart, speed = 1, thumbKey, track = $bindable(null), shown = $bindable(false), zoom, failed = $bindable(false), notice = true, held = $bindable(false), sound = false, hasSound = $bindable(false), report = $bindable(null) }: Props = $props();
+  let { deviceId, channel, stream, status = $bindable('connecting'), codec = $bindable(''), quality = $bindable(''), kbps = $bindable(0), fit = 'fill', aspect, playbackStart, speed = 1, thumbKey, track = $bindable(null), shown = $bindable(false), zoom, failed = $bindable(false), notice = true, held = $bindable(false), sound = false, hasSound = $bindable(false), report = $bindable(null), fallback = $bindable('') }: Props = $props();
 
   /** The frame on screen as a full-size JPEG (base64, no data: prefix), or null before the first frame. */
   export function frameJpeg(): string | null {
@@ -154,7 +158,7 @@
       userAgent: navigator.userAgent,
       gpu: graphics(),
       codecs: MS ? supportedCodecs((m) => MS.isTypeSupported(m)) : 'no MediaSource',
-      stream,
+      stream: used,
       codec,
       playback: !!playbackStart,
       step,
@@ -169,7 +173,7 @@
 
   // A video that says it is offline has given up for now: no need to wait.
   $effect(() => {
-    const due = !shown && !failed && status !== 'login' && status !== 'locked' && (stuck || status === 'offline');
+    const due = !shown && !failed && fallback !== 'none' && status !== 'login' && status !== 'locked' && (stuck || status === 'offline');
     report = due ? reportText : null;
   });
 
@@ -184,12 +188,38 @@
     }
   });
 
+  /** Set when the stream turned out to be H.265 although the device did not say so. */
+  let forceSub = false;
+  /** The stream really opened. */
+  let used: StreamKind = 'main';
+
+  /** The video is H.265 and this computer cannot play it: SD instead, or say so. */
+  function noHevc(): void {
+    if (used !== 'main') return unplayable();
+    forceSub = true;
+    teardown();
+    status = 'connecting';
+    void open(generation);
+  }
+
+  function unplayable(): void {
+    teardown();
+    fallback = 'none';
+    status = 'offline';
+    if (playbackStart) failed = true;
+  }
+
   async function open(gen: number): Promise<void> {
+    const found = app.lookup(keyOf(deviceId, channel)).channel;
+    const can = forceSub ? 'sub' : playableStream(found, stream, canPlayHevc());
+    if (!can) return unplayable();
+    used = can;
+    fallback = used === stream ? '' : 'sub';
     tries++;
     try {
       const opening = playbackStart
-        ? core.openPlayback({ deviceId, channel, stream, start: playbackStart, ...(speed > 1 ? { speed } : {}) })
-        : core.openLive({ deviceId, channel, stream, ...(check ? { check } : {}), ...(again ? { again } : {}) });
+        ? core.openPlayback({ deviceId, channel, stream: used, start: playbackStart, ...(speed > 1 ? { speed } : {}) })
+        : core.openLive({ deviceId, channel, stream: used, ...(check ? { check } : {}), ...(again ? { again } : {}) });
       const ticket = await within(opening, OPEN_TIMEOUT_MS);
       if (ticket === 'timeout') {
         // A track that opens after all is nobody's: close it.
@@ -203,11 +233,14 @@
       }
       trackId = ticket.trackId;
       track = trackId;
+      if (ticket.codec === 'h265' && !canPlayHevc()) return noHevc();
       watchFirstFrame(gen);
       codec = ticket.codec;
       quality = ticket.quality ?? '';
       const p = createPlayer(ticket, video, (msg) => {
-        if (gen === generation) reopen('reconnecting', '', p.detail ? `${msg} (${p.detail()})` : msg);
+        if (gen !== generation) return;
+        if (msg.includes('H265') && !canPlayHevc()) return noHevc();
+        reopen('reconnecting', '', p.detail ? `${msg} (${p.detail()})` : msg);
       }, !playbackStart);
       player = p;
       const res = await within(p.start().then(() => 'ok' as const), START_TIMEOUT_MS);
@@ -347,6 +380,8 @@
     attempt = 0;
     playingSince = 0;
     failed = false;
+    forceSub = false;
+    fallback = '';
     reason = '';
     check = false;
     again = '';
@@ -382,8 +417,13 @@
 {#if failed && notice}
   <div data-theme="dark" class="vn-tile__state app-tile__state--off app-tile__state--failed">
     <VideoOff />
-    <span>{t('Could not play this recording.')}</span>
-    {#if reason}<small>{reason}</small>{/if}
-    <button class="vn-btn vn-btn--sm" onclick={retry} ondblclick={(e) => e.stopPropagation()}><RotateCcw size={14} />{t('Try again')}</button>
+    {#if fallback === 'none'}
+      <span>{t('This computer cannot play H.265.')}</span>
+      <small>{t('Set the video to H.264 in the camera settings.')}</small>
+    {:else}
+      <span>{t('Could not play this recording.')}</span>
+      {#if reason}<small>{reason}</small>{/if}
+      <button class="vn-btn vn-btn--sm" onclick={retry} ondblclick={(e) => e.stopPropagation()}><RotateCcw size={14} />{t('Try again')}</button>
+    {/if}
   </div>
 {/if}

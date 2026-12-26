@@ -150,13 +150,14 @@
     track: string | null;
     shown: boolean;
     report?: (() => string) | null;
+    fallback?: '' | 'sub' | 'none';
     surface?: { frameJpeg(): string | null };
     /** Real position of a local file player. */
     pos?: number | null;
     /** The frame on screen when playback was paused (base64 JPEG): shown, still, while paused. */
     still?: string | null;
   }
-  const blank = (): TileState => ({ zoom: new PictureZoom(), status: 'connecting', codec: '', kbps: 0, track: null, shown: false, failed: false, report: null });
+  const blank = (): TileState => ({ zoom: new PictureZoom(), status: 'connecting', codec: '', kbps: 0, track: null, shown: false, failed: false, report: null, fallback: '' });
   let tiles = $state<Record<string, TileState>>({});
 
   const group = $derived(keys.length > 1);
@@ -615,7 +616,7 @@
                   <div data-theme="dark" class="vn-tile__state">{@render unsupportedNote(k)}</div>
                 {:else}
                   {#key `${playStart}|${stream}|${speed}`}
-                    <VideoSurface zoom={ts.zoom} bind:this={ts.surface} deviceId={tg.deviceId} channel={tg.channel} {stream} {speed} playbackStart={playStart} bind:status={ts.status} bind:codec={ts.codec} bind:kbps={ts.kbps} bind:track={ts.track} bind:shown={ts.shown} bind:failed={ts.failed} bind:report={ts.report} />
+                    <VideoSurface zoom={ts.zoom} bind:this={ts.surface} deviceId={tg.deviceId} channel={tg.channel} {stream} {speed} playbackStart={playStart} bind:status={ts.status} bind:codec={ts.codec} bind:kbps={ts.kbps} bind:track={ts.track} bind:shown={ts.shown} bind:failed={ts.failed} bind:report={ts.report} bind:fallback={ts.fallback} />
                   {/key}
                 {/if}
                 {#if playStart && !ts.shown && !ts.failed && !unsupported(k)}
@@ -625,7 +626,7 @@
                   <div class="vn-tile__top">{#if group}<span class="vn-chip">{ch?.name}</span>{/if}<span class="app-spacer"></span>{#if ts.report}<CopyReport report={ts.report} />{/if}</div>
                 {/if}
                 {#if (playStart && ts.shown) || ts.still}
-                  <div class="vn-tile__bottom"><span class="vn-chip vn-chip--data">{source === 'local' ? t('This computer') : [stream === 'main' ? t('HD') : t('SD'), rate(ts.kbps)].filter(Boolean).join(' · ')}</span><span class="app-spacer"></span><ZoomControl zoom={ts.zoom} /></div>
+                  <div class="vn-tile__bottom"><span class="vn-chip vn-chip--data">{source === 'local' ? t('This computer') : [stream === 'main' && ts.fallback !== 'sub' ? t('HD') : t('SD'), ts.fallback === 'sub' ? t('No H.265') : '', rate(ts.kbps)].filter(Boolean).join(' · ')}</span><span class="app-spacer"></span><ZoomControl zoom={ts.zoom} /></div>
                 {/if}
               </div>
             {/if}
