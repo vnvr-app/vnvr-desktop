@@ -144,6 +144,8 @@ export class MsePlayer implements Player {
   private joined = false;
   /** The gateway's WebSocket opened. */
   private linked = false;
+  /** The format the gateway chose; without a video codec only sound plays. */
+  private mime = '';
   /** Up to where media was removed. Removing may free nothing, so never twice. */
   private cutAt = 0;
   /** Times in a row the next data did not fit. */
@@ -195,6 +197,7 @@ export class MsePlayer implements Player {
           const msg = JSON.parse(ev.data) as { type: string; value: string };
           if (msg.type === 'mse') {
             this.audio = hasAudioCodec(msg.value);
+            this.mime = msg.value;
             try {
               this.sb = ms.addSourceBuffer(playableMime(msg.value, (t) => MS.isTypeSupported(t)));
               this.sb.mode = 'segments';
@@ -375,7 +378,7 @@ export class MsePlayer implements Player {
       buffer = 'closed';
     }
     const idle = ((performance.now() - this.dataAt) / 1000).toFixed(1);
-    return `data ${idle} s ago, keyframe gap ${this.keys.gap.toFixed(1)} s, at ${v.currentTime.toFixed(1)}, skipped ${this.hevc.skipped}, buffer ${buffer}, error ${v.error?.code ?? 0}`;
+    return `${this.mime || 'no format yet'}, data ${idle} s ago, keyframe gap ${this.keys.gap.toFixed(1)} s, at ${v.currentTime.toFixed(1)}, skipped ${this.hevc.skipped}, buffer ${buffer}, error ${v.error?.code ?? 0}`;
   }
 
   hasAudio(): boolean {
