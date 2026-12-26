@@ -619,7 +619,7 @@
                   {/key}
                 {/if}
                 {#if playStart && !ts.shown && !ts.failed && !unsupported(k)}
-                  <div data-theme="dark" class="vn-tile__state app-tile__state--busy">{#if (recs[k] ?? []).length}<div class="app-ringrow"><LoadRing label={t('Connecting…')} />{#if ts.report}<CopyReport report={ts.report} />{/if}</div>{:else}<span>{t('No recordings on this day.')}</span>{/if}</div>
+                  <div data-theme="dark" class="vn-tile__state app-tile__state--busy">{#if (recs[k] ?? []).length}<div class="app-ringrow"><LoadRing label={t('Connecting…')} /><CopyReport report={ts.report ?? null} large={!group || focus === k} /></div>{:else}<span>{t('No recordings on this day.')}</span>{/if}</div>
                 {/if}
                 {#if group}
                   <div class="vn-tile__top"><span class="vn-chip">{ch?.name}</span></div>

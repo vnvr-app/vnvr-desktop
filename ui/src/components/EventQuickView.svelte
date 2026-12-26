@@ -85,7 +85,7 @@
                 <span>{fresh ? t('The recording of this moment is not ready yet. Try again in a few seconds.') : t('No recording of this moment.')}</span>
                 <button class="vn-btn vn-btn--sm" onclick={replay}><RotateCcw size={14} />{t('Try again')}</button>
               {:else}
-                <div class="app-ringrow"><LoadRing label={t('Opening the recording from {time}…', { time: clock(Date.parse(start)) })} />{#if report}<CopyReport {report} />{/if}</div>
+                <div class="app-ringrow"><LoadRing label={t('Opening the recording from {time}…', { time: clock(Date.parse(start)) })} /><CopyReport {report} large /></div>
               {/if}
             </div>
           {/if}

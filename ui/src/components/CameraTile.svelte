@@ -59,6 +59,9 @@
   }
   let { device, channel, number, stream, selected, maximized, pinned = false, onpin, onremove, channelKey, onselect, onmaximize }: Props = $props();
 
+  /** The camera has the view to itself. */
+  const large = $derived(maximized || app.perPage === 1);
+
   // One zoom for live and playback: switching between them keeps the spot.
   const zoom = new PictureZoom();
   $effect(() => {
@@ -291,20 +294,20 @@
         {#key `${inlinePlayback.playStart}|${inlinePlayback.speed}|${stream}`}
           <VideoSurface deviceId={device.id} channel={channel.index} {stream} speed={inlinePlayback.speed} playbackStart={inlinePlayback.playStart} fit={original ? 'contain' : 'fill'} {aspect} {zoom} bind:this={pbSurface} bind:status={pbStatus} bind:shown={pbShown} bind:failed={pbFailed} sound={listening} bind:hasSound={pbSound} bind:report={pbReport} />
         {/key}
-        {#if !pbShown && !pbFailed}<div data-theme="dark" class="vn-tile__state app-tile__state--busy"><div class="app-ringrow"><LoadRing label={t('Connecting…')} />{#if pbReport}<CopyReport report={pbReport} />{/if}</div></div>{/if}
+        {#if !pbShown && !pbFailed}<div data-theme="dark" class="vn-tile__state app-tile__state--busy"><div class="app-ringrow"><LoadRing label={t('Connecting…')} /><CopyReport report={pbReport} {large} /></div></div>{/if}
       {:else if inlinePlayback.still}
         <img class="app-pb__still" style:transform={zoom.css} src="data:image/jpeg;base64,{inlinePlayback.still}" alt="" />
       {:else}
         <div data-theme="dark" class="vn-tile__state"><History /><span>{inlinePlayback.searching ? t('Searching recordings…') : inlinePlayback.recs.length ? t('Click the timeline to play.') : t('No recordings on this day.')}</span></div>
       {/if}
     {:else if offline}
-      <div data-theme="dark" class="vn-tile__state app-tile__state--off"><VideoOff /><div class="app-inline"><span>{t('Signal lost')}</span>{#if report}<CopyReport {report} />{/if}</div></div>
+      <div data-theme="dark" class="vn-tile__state app-tile__state--off"><VideoOff /><CopyReport {report} {large} label={t('Signal lost')} /></div>
     {:else if status === 'login' || status === 'locked'}
       <div data-theme="dark" class="vn-tile__state app-tile__state--login"><KeyRound /><span>{status === 'login' ? t('Wrong user name or password.') : t('The device has locked this account.')}</span><small>{t('Edit the camera to enter its login.')}</small></div>
     {:else if status === 'reconnecting' || status === 'connecting' || (status === 'playing' && !shown)}
       <!-- One ring for both, so the count does not start over between them. -->
       {@const again = status === 'reconnecting'}
-      <div data-theme="dark" class="vn-tile__state {again ? 'app-tile__state--retry' : 'app-tile__state--busy'}"><div class="app-ringrow"><LoadRing label={again ? t('Reconnecting…') : t('Connecting…')} />{#if report}<CopyReport {report} />{/if}</div></div>
+      <div data-theme="dark" class="vn-tile__state {again ? 'app-tile__state--retry' : 'app-tile__state--busy'}"><div class="app-ringrow"><LoadRing label={again ? t('Reconnecting…') : t('Connecting…')} /><CopyReport {report} {large} /></div></div>
     {/if}
 
     {#if maximized && !replay && !offline && channelKey && !device.remote}
