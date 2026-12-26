@@ -59,6 +59,19 @@ XWIN_ACCEPT_LICENSE=1 scripts/build-windows-on-mac.sh
   `TAURI_SIGNING_PRIVATE_KEY` (và mật khẩu) rồi thêm `--config src-tauri/tauri.updater.conf.json`.
   Không ký Authenticode được theo cách này.
 
+### Gói VNVR Server cho Linux ngay trên máy Mac
+
+```sh
+colima start
+scripts/build-server-on-mac.sh            # amd64 và arm64, hoặc một trong hai
+```
+
+Ra `.deb`, `tar.gz` và `SHA256SUMS-server.txt` trong `dist/server/packages/`. Chỉ ffmpeg biên dịch
+trong container (Ubuntu 22.04), được giữ lại đến khi đổi phiên bản. Không cần máy của GitHub, khác
+với workflow `server.yml` (workflow này còn làm ảnh Docker, và chỉ phát hành khi chạy với `publish`
+từ tag phiên bản). Bản chính thức cần đặt `VNVR_API_URL` và `VNVR_RELAY_URL`. Cài thử gói trên Linux
+trước khi phát hành.
+
 ## Sidecar: `vnvr-core`, `vnvr-ai`, `go2rtc`, ffmpeg
 
 `scripts/build-sidecars` build `vnvr-core` (Go thuần, `CGO_ENABLED=0`, trừ macOS: bật cgo vì kho bí mật

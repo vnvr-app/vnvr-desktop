@@ -2,6 +2,7 @@
 // and Movies/VNVR (Videos/VNVR on Windows) one file each;
 // a toast names the file and offers to show it in its folder.
 
+import { revealLabel } from './reveal.ts';
 import { app } from './app.svelte.ts';
 import { toast } from './toast.svelte.ts';
 import { t } from './i18n.svelte.ts';
@@ -9,7 +10,7 @@ import { errorText } from './errors.ts';
 import { revealPath } from '../core/index.ts';
 
 const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
-const reveal = (path: string) => ({ label: t('Show in folder'), run: () => void revealPath(path).catch(() => undefined) });
+const reveal = (path: string) => ({ label: revealLabel(), run: () => void revealPath(path).catch(() => undefined) });
 
 /** Saves a JPEG/PNG given as base64 (no data: prefix). */
 export async function savePicture(deviceId: string, channel: number, data: string): Promise<boolean> {

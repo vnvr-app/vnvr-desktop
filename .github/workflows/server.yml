@@ -1,0 +1,161 @@
+# VNVR Server for Linux: packages (.deb, .tar.gz) and the Docker image.
+# Runs only when started by hand, on GitHub-hosted runners: a push or a tag
+# builds and publishes nothing.
+#
+#   gh workflow run server.yml --ref <branch>                      # test build, artifacts only
+#   gh workflow run server.yml --ref v0.6.0 -f publish=true        # release
+#
+# publish=true builds with VNVR's servers (the repository variables, as
+# release.yml does), pushes the image to ghcr.io/vnvr-app/vnvr-server and adds
+# the files to the draft Release of the tag (made by release.yml; the secret
+# RELEASE_REPO_TOKEN).
+name: server
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the image and add the files to the tag's draft Release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  # The LGPL ffmpeg, built natively against the oldest glibc supported
+  # (Ubuntu 22.04: 2.35, so Debian 12 and Ubuntu 22.04 onwards).
+  ffmpeg:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            host: ubuntu-latest
+          - arch: arm64
+            host: ubuntu-24.04-arm
+    runs-on: ${{ matrix.host }}
+    container: ubuntu:22.04
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates gcc libc6-dev make nasm pkg-config python3 meson ninja-build xz-utils
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: scripts/build-ffmpeg/go.mod
+          cache: false
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: core/third_party/bin/linux_${{ matrix.arch }}
+          key: ffmpeg-linux_${{ matrix.arch }}-${{ hashFiles('core/third_party/ffmpeg.lock', 'core/third_party/dav1d.lock', 'scripts/build-ffmpeg/*.go') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: go -C scripts/build-ffmpeg run . -target linux_${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-linux_${{ matrix.arch }}
+          if-no-files-found: error
+          path: core/third_party/bin/linux_${{ matrix.arch }}/ffmpeg*
+
+  packages:
+    needs: ffmpeg
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      VNVR_API_URL: ${{ inputs.publish && vars.VNVR_API_URL || '' }}
+      VNVR_RELAY_URL: ${{ inputs.publish && vars.VNVR_RELAY_URL || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - id: version
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          version=$(node -p "require('./ui/src-tauri/tauri.conf.json').version")
+          if [ "$PUBLISH" = true ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::publish from the tag v$version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: go test ./internal/web ./cmd/vnvr-core
+        working-directory: core
+      - run: go test ./...
+        working-directory: scripts/package-server
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-linux_amd64
+          path: core/third_party/bin/linux_amd64
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-linux_arm64
+          path: core/third_party/bin/linux_arm64
+      - run: REQUIRE_FFMPEG=1 scripts/build-server.sh
+      - run: go -C scripts/package-server run . -version ${{ steps.version.outputs.version }}
+      - run: cp packaging/proxmox/create-lxc.sh packaging/docker/compose.yaml dist/server/packages/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vnvr-server
+          if-no-files-found: error
+          path: dist/server/packages/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vnvr-server-image-context
+          if-no-files-found: error
+          path: dist/server/linux_*
+
+  image:
+    needs: packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: vnvr-server-image-context
+          path: dist/server
+      # Artifacts do not keep the executable bit.
+      - run: chmod +x dist/server/linux_*/vnvr-core dist/server/linux_*/vnvr-ai dist/server/linux_*/go2rtc dist/server/linux_*/ffmpeg
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: inputs.publish
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: dist/server
+          file: packaging/docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ inputs.publish }}
+          tags: |
+            ghcr.io/vnvr-app/vnvr-server:${{ needs.packages.outputs.version }}
+            ghcr.io/vnvr-app/vnvr-server:latest
+
+  release:
+    if: inputs.publish
+    needs: [packages, image]
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_REPO: ${{ vars.RELEASE_REPO || 'vnvr-app/vnvr-desktop' }}
+      GH_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vnvr-server
+          path: files
+      - name: Add to the draft Release
+        run: gh release upload "$GITHUB_REF_NAME" files/* -R "$RELEASE_REPO" --clobber

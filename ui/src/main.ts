@@ -12,5 +12,7 @@ import './styles/components.css';
 import './styles/app.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
+import WebRoot from './components/web/WebRoot.svelte';
+import { isWeb } from './core/platform.ts';
 
-mount(App, { target: document.getElementById('app')! });
+mount(isWeb ? WebRoot : App, { target: document.getElementById('app')! });

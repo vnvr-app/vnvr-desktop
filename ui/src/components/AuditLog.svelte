@@ -1,6 +1,7 @@
 <script lang="ts">
   // Settings > Audit log: who did what and when, with filters, the hash chain
   // check, CSV export and how long entries are kept.
+  import { revealLabel } from '../lib/reveal.ts';
   import { t, currentLanguage } from '../lib/i18n.svelte.ts';
   import { app } from '../lib/app.svelte.ts';
   import { errorText } from '../lib/errors.ts';
@@ -100,7 +101,7 @@
       const r = await app.core!.auditExport(query());
       const name = r.path.split(/[\\/]/).pop() ?? r.path;
       toast(t('Audit log saved: {name} ({count, plural, one {# entry} other {# entries}})', { name, count: r.count }), {
-        action: { label: t('Show in folder'), run: () => void revealPath(r.path).catch(() => undefined) },
+        action: { label: revealLabel(), run: () => void revealPath(r.path).catch(() => undefined) },
       });
     } catch (e) {
       toast(errorText(e), { kind: 'danger' });

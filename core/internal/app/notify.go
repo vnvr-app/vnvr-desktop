@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
@@ -79,10 +80,31 @@ func (a *App) notifyConfigGet(ctx context.Context, _ *rpc.Session, raw json.RawM
 	}, nil
 }
 
-func (a *App) notifyConfigSet(ctx context.Context, _ *rpc.Session, raw json.RawMessage) (any, error) {
+// newDestination reports whether p sends alerts somewhere they do not go now:
+// another bot, another chat or another webhook address.
+func (a *App) newDestination(ctx context.Context, p rpc.NotifyConfigSetParams) bool {
+	bot := func(t *rpc.TelegramConfigSet, now notify.Config) bool {
+		if t == nil {
+			return false
+		}
+		return t.Token != nil && strings.TrimSpace(*t.Token) != "" ||
+			slices.ContainsFunc(t.ChatIDs, func(id string) bool { return !slices.Contains(now.ChatIDs, strings.TrimSpace(id)) })
+	}
+	tg, _ := a.alerts.Config(ctx)
+	zl, _ := a.alerts.ZaloConfig(ctx)
+	w := p.Webhook
+	return bot(p.Telegram, tg) || bot(p.Zalo, zl) || w != nil && w.URL != nil && strings.TrimSpace(*w.URL) != ""
+}
+
+func (a *App) notifyConfigSet(ctx context.Context, x *rpc.Session, raw json.RawMessage) (any, error) {
 	var p rpc.NotifyConfigSetParams
 	if err := rpc.DecodeParams(raw, &p); err != nil {
 		return nil, err
+	}
+	if a.newDestination(ctx, p) {
+		if err := x.Confirm(rpc.MethodNotifyConfigSet); err != nil {
+			return nil, err
+		}
 	}
 	botConfig := func(t *rpc.TelegramConfigSet) notify.Config {
 		return notify.Config{Enabled: t.Enabled, ChatIDs: t.ChatIDs, QuietStart: t.QuietStart, QuietEnd: t.QuietEnd}

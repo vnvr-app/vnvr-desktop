@@ -23,8 +23,27 @@ export function isLanguage(code: string | null | undefined): code is string {
   return LANGUAGES.some((l) => l.code === code);
 }
 
-/** The OS language if we have it, else English. */
+// The web interface's sign-in page has no settings yet: the choice made there
+// is kept in the browser.
+const CHOSEN = 'vnvr.language';
+
+export function chooseLanguage(code: string): Promise<void> {
+  try {
+    localStorage.setItem(CHOSEN, code);
+  } catch {
+    // Storage disabled: the browser's language next time.
+  }
+  return loadLanguage(code);
+}
+
+/** The language chosen on the sign-in page, else the OS language if we have it, else English. */
 export function systemLanguage(): string {
+  try {
+    const chosen = localStorage.getItem(CHOSEN);
+    if (isLanguage(chosen)) return chosen;
+  } catch {
+    // Storage disabled.
+  }
   const nav = typeof navigator === 'undefined' ? 'en' : navigator.language;
   const base = nav.toLowerCase().split('-')[0];
   return isLanguage(base) ? base : 'en';

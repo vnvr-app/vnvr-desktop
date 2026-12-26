@@ -37,3 +37,4 @@ core/bin/
 # Wrangler local state
 .wrangler/
 .env.tunnel
+/dist/

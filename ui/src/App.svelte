@@ -38,6 +38,9 @@
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import WindowControls from './components/WindowControls.svelte';
+  import ConfirmPasswordDialog from './components/web/ConfirmPasswordDialog.svelte';
+  import { isWeb } from './core/platform.ts';
+  import './lib/web-confirm.svelte.ts';
   import { chrome } from './lib/window-chrome.svelte.ts';
 
   // Lucide at 16px, 1.75 stroke, as the design system asks.
@@ -118,6 +121,7 @@
   {#if app.countAdjust}<CountAdjustDialog {...app.countAdjust} />{/if}
   <GroupDialog />
   <UpdateDialog />
+  {#if isWeb}<ConfirmPasswordDialog />{/if}
   <Toaster />
   <PictureZoom />
 {/if}

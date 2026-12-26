@@ -59,6 +59,9 @@ const (
 	CodeUnauthorized = 1001 // bad or missing local token
 	CodeForbidden    = 1002 // ACL denies this call
 	CodeNotFound     = 1003
+	// CodeConfirm: the web interface must have the password typed again
+	// before this call; then it repeats the call.
+	CodeConfirm      = 1004
 	CodeDeviceAuth   = 1101 // wrong device username or password
 	CodeDeviceLocked = 1102
 	CodeUnreachable  = 1103

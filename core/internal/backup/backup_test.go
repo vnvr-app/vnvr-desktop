@@ -267,3 +267,16 @@ func TestLocations(t *testing.T) {
 }
 
 func quote(s string) string { return `"` + strings.ReplaceAll(s, `\`, `\\`) + `"` }
+
+func TestOpenRefusesCostlyFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.vnvrbak")
+	b64 := strings.Repeat("A", 43)
+	head := "age-encryption.org/v1\n-> scrypt " + strings.Repeat("A", 22) + " 22\n" + b64 + "\n--- " + b64 + "\n"
+	if err := os.WriteFile(path, []byte(head+strings.Repeat("x", 64)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := open(path, "a passphrase")
+	if !errors.Is(err, ErrNotBackup) || !strings.Contains(err.Error(), "work factor") {
+		t.Fatal(err)
+	}
+}

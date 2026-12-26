@@ -1,0 +1,24 @@
+# VNVR Server with Docker Compose (docs/reference/server-install.md).
+#   docker compose up -d
+#   docker compose logs vnvr      # shows the setup code
+services:
+  vnvr:
+    image: ghcr.io/vnvr-app/vnvr-server:latest
+    container_name: vnvr
+    restart: unless-stopped
+    # The host's network: cameras are found by multicast, and the server sees
+    # who connects (it answers private addresses only). Linux hosts only.
+    network_mode: host
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - vnvr-data:/data
+      # A folder or disk of yours instead: - /mnt/disk/vnvr:/recordings
+      # and give it to the server's user: chown 10001:10001 /mnt/disk/vnvr
+      - vnvr-recordings:/recordings
+    # Extra flags, e.g. to open it from Tailscale:
+    # command: ["--web", ":8480", "--web-allow", "100.64.0.0/10"]
+
+volumes:
+  vnvr-data:
+  vnvr-recordings:

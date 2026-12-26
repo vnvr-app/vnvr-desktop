@@ -2,12 +2,14 @@
 // VITE_CORE=mock or when running in a plain browser (`pnpm dev`).
 
 import { CoreClient } from './client.ts';
-import { isTauri, tauriTransport } from './tauri.ts';
+import { tauriTransport } from './tauri.ts';
+import { isWeb, useMock } from './platform.ts';
+import { webTransport } from './web.ts';
 
-export const useMock = import.meta.env.VITE_CORE === 'mock' || (import.meta.env.DEV && !isTauri());
+export { isWeb, useMock };
 
 export async function createCore(): Promise<CoreClient> {
-  if (!useMock) return new CoreClient(tauriTransport());
+  if (!useMock) return new CoreClient(isWeb ? webTransport() : tauriTransport());
   // Loaded on demand so the mock and its test video stay out of production code paths.
   const [{ MockCore }, { MockMseSocket }, { setMseSocketFactory }, video] = await Promise.all([
     import('./mock/index.ts'),

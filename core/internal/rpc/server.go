@@ -190,6 +190,38 @@ type ConnOptions struct {
 	Filter func(method string, params any) (any, bool)
 }
 
+// WebOptions configure a connection from the web interface: its HTTP session
+// was checked already, so hello needs no local token. It is not a remote
+// session: it manages this installation, within what Guard allows.
+type WebOptions struct {
+	Actor Actor
+	// Guard runs before every call but hello. Required.
+	Guard func(method string, params json.RawMessage) error
+	// Confirm consumes the administrator password typed again for method,
+	// or reports that it is needed. A handler asks through Session.Confirm
+	// when only its parameters tell that a call needs it.
+	Confirm func(method string) error
+	// Rewrite adapts a result for a browser (media addresses). Optional.
+	Rewrite func(result any) any
+}
+
+// ServeWeb serves one connection of the web interface until it closes.
+func (s *Server) ServeWeb(c net.Conn, o WebOptions) {
+	if o.Guard == nil {
+		panic("rpc: ServeWeb without a guard")
+	}
+	sess := s.newSession(c)
+	if sess == nil {
+		c.Close()
+		return
+	}
+	sess.web = &o
+	sess.SetActor(o.Actor)
+	s.wg.Add(1)
+	defer s.wg.Done()
+	sess.run()
+}
+
 // Wrap replaces the handler of method with wrap(current). Not safe after Serve starts.
 func (s *Server) Wrap(method string, wrap func(Handler) Handler) {
 	if h := s.handlers[method]; h != nil {
@@ -288,12 +320,26 @@ type Session struct {
 	sem    chan struct{}
 	authed atomic.Bool
 	copt   *ConnOptions // set for remote connections
+	web    *WebOptions  // set for connections of the web interface
 	actor  atomic.Value // *Actor
 
 	closeOnce sync.Once
 	mu        sync.Mutex
 	onClose   []func()
 	inflight  sync.WaitGroup
+}
+
+// Confirm asks the web interface for the administrator password again before
+// a call of method hands data or access to somewhere new: a signed-in browser
+// left open must not be enough for that. Other connections are never asked.
+func (x *Session) Confirm(method string) error {
+	if x == nil || x.web == nil {
+		return nil
+	}
+	if x.web.Confirm == nil {
+		return NewError(CodeForbidden, "Not available in the web interface")
+	}
+	return x.web.Confirm(method)
 }
 
 // Context is canceled when the connection closes.
@@ -438,6 +484,11 @@ func (x *Session) run() {
 			x.reply(req.ID, res)
 			continue
 		}
+		if req.Method == MethodHello && x.web != nil {
+			x.authed.Store(true)
+			x.reply(req.ID, HelloResult{Proto: ProtocolVersion, CoreVersion: x.srv.opt.CoreVersion, Role: x.srv.Role()})
+			continue
+		}
 		if req.Method == MethodHello {
 			if !x.hello(&req) {
 				x.flushAndClose()
@@ -463,6 +514,16 @@ func (x *Session) run() {
 			}
 			if oh, ok2 := x.copt.Handlers[req.Method]; ok2 {
 				h, ok = oh, true
+			}
+		}
+		if x.web != nil {
+			if err := x.web.Guard(req.Method, req.Params); err != nil {
+				var re *Error
+				if !errors.As(err, &re) {
+					re = NewError(CodeForbidden, "Not allowed")
+				}
+				x.replyError(req.ID, re)
+				continue
 			}
 		}
 		if !ok {
@@ -526,6 +587,9 @@ func (x *Session) call(h Handler, req *Request) {
 		return
 	}
 	log.Debug("rpc: call", "session", x.ID, "method", req.Method, "ms", time.Since(start).Milliseconds())
+	if x.web != nil && x.web.Rewrite != nil {
+		res = x.web.Rewrite(res)
+	}
 	x.reply(req.ID, res)
 }
 

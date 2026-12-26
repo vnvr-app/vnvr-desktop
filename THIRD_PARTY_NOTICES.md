@@ -6,6 +6,8 @@ The installers also ship the programs and files below, each under its own
 licence. `scripts/build-sidecars` copies this file into the app
 (`VNVR.app/Contents/Resources/licenses/` on macOS, `licenses\` in the install
 folder on Windows), next to FFmpeg's licence text and build notes.
+`scripts/build-server.sh` puts the same files in the VNVR Server for Linux
+(`/opt/vnvr/licenses/`), with FFmpeg built for Linux by the same script.
 
 ## FFmpeg (`ffmpeg`, `ffmpeg.exe`)
 
@@ -43,7 +45,7 @@ folder on Windows), next to FFmpeg's licence text and build notes.
 - https://github.com/AlexxIT/go2rtc (version pinned in
   `core/third_party/go2rtc.lock`).
 
-## ONNX Runtime (`libonnxruntime.dylib`, `onnxruntime.dll`)
+## ONNX Runtime (`libonnxruntime.dylib`, `onnxruntime.dll`, `libonnxruntime.so`)
 
 - Licence: MIT. Copyright (c) Microsoft Corporation.
 - https://github.com/microsoft/onnxruntime (version pinned in

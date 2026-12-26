@@ -3,7 +3,7 @@ package rpc
 // Actor is who makes the calls of a session; the audit log records it.
 type Actor struct {
 	// Kind is ActorLocal (the UI on this computer), ActorRemote (a client
-	// paired with this Hub) or ActorSystem (vnvr-core itself).
+	// paired with this Hub), ActorWeb (the web interface) or ActorSystem (vnvr-core itself).
 	Kind string `json:"kind"`
 	ID   string `json:"id,omitempty"`   // remote: the client id
 	Name string `json:"name,omitempty"` // remote: the client's name
@@ -13,6 +13,7 @@ type Actor struct {
 const (
 	ActorLocal  = "local"
 	ActorRemote = "remote"
+	ActorWeb    = "web" // the web interface; ID is the browser's address
 	ActorSystem = "system"
 )
 
@@ -33,3 +34,6 @@ func (x *Session) Actor() Actor {
 
 // Remote reports whether the session is a remote (Hub) connection.
 func (x *Session) Remote() bool { return x != nil && x.copt != nil }
+
+// Web reports whether the session is a browser on the web interface.
+func (x *Session) Web() bool { return x != nil && x.web != nil }

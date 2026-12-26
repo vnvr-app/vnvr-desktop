@@ -21,6 +21,7 @@
   import AICounting from './AICounting.svelte';
   import AIViolations from './AIViolations.svelte';
   import AILab from './AILab.svelte';
+  import { isWeb } from '../core/platform.ts';
   import AIGates from './AIGates.svelte';
   import AIPeople from './AIPeople.svelte';
   import TabMenu, { type MenuTab } from './TabMenu.svelte';
@@ -91,11 +92,13 @@
     { id: 'history', label: () => t('History'), icon: History },
     { id: 'cameras', label: () => t('Choose cameras'), icon: Server },
   ];
-  const CAM_TABS: { id: AICamTab; label: () => string; icon: typeof ScanEye }[] = [
+  const ALL_CAM_TABS: { id: AICamTab; label: () => string; icon: typeof ScanEye }[] = [
     { id: 'cameras', label: () => t('Cameras'), icon: Server },
     { id: 'remote', label: () => t('Remote'), icon: Link },
     { id: 'local', label: () => t('Local video'), icon: FileVideo },
   ];
+  // A browser cannot hand the server a video file of this computer.
+  const CAM_TABS = ALL_CAM_TABS.filter((x) => !isWeb || x.id !== 'local');
   const VEHICLE_TABS: { id: AIVehicleTab; label: () => string; icon: typeof ScanEye; badge?: () => string }[] = [
     { id: 'counting', label: () => t('Vehicle counting'), icon: ChartColumn },
     { id: 'rules', label: () => t('Violations'), icon: ShieldAlert },

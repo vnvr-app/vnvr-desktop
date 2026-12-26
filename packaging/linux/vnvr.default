@@ -1,0 +1,5 @@
+# Extra flags of VNVR Server, then: systemctl restart vnvr
+# A second disk for recordings:   --web-root=/mnt/disk2
+# Open from Tailscale:            --web-allow=100.64.0.0/10
+# Open by a name of your own:     --web-host=camera.example.com
+VNVR_ARGS=

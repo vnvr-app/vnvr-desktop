@@ -1,0 +1,27 @@
+#!/bin/sh
+set -e
+if ! getent passwd vnvr >/dev/null; then
+	useradd --system --user-group --home-dir /var/lib/vnvr --no-create-home --shell /usr/sbin/nologin vnvr
+fi
+mkdir -p /var/lib/vnvr /srv/vnvr
+chown vnvr:vnvr /var/lib/vnvr
+chmod 0700 /var/lib/vnvr
+# A disk mounted here by someone else (a Proxmox bind mount) may refuse this.
+chown vnvr:vnvr /srv/vnvr 2>/dev/null || echo "vnvr: give the user vnvr write access to /srv/vnvr"
+if [ -d /run/systemd/system ]; then
+	systemctl daemon-reload
+	systemctl enable vnvr.service
+	systemctl restart vnvr.service
+	echo "VNVR Server is running: https://<this server's address>:8480"
+	# The code of a first installation appears once the server has started.
+	n=0
+	while [ $n -lt 10 ] && [ ! -f /var/lib/vnvr/web/setup-code ] && [ ! -f /var/lib/vnvr/web/password.json ]; do
+		n=$((n + 1))
+		sleep 1
+	done
+	if [ -f /var/lib/vnvr/web/setup-code ]; then
+		echo "Setup code: $(cat /var/lib/vnvr/web/setup-code)"
+	else
+		echo "Settings and password are kept."
+	fi
+fi

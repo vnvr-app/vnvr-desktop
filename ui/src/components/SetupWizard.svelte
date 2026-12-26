@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isWeb } from '../core/platform.ts';
   import CardArt, { type CardPattern } from './CardArt.svelte';
   import StatsSwitch from './StatsSwitch.svelte';
   // First-run setup: language and theme, how to add the first devices, and how
@@ -194,7 +195,7 @@
             <p>{t('Recording on this computer stays off until you turn on the switch in Settings › Recording settings. Then choose which cameras to record in each camera’s Details panel.')}</p>
             <ul class="app-confirm-list">
               <li>{t('Recordings go to a folder you choose. The oldest are deleted when they reach the age you set or when free space runs low; recording pauses if the disk is almost full.')}</li>
-              <li>{t('While a camera is recording, this computer is kept from sleeping and the VNVR service keeps running after you close the app.')}</li>
+              <li>{isWeb ? t('The server records all day and night, with no browser open.') : t('While a camera is recording, this computer is kept from sleeping and the VNVR service keeps running after you close the app.')}</li>
               <li>{t('The recorder keeps recording as before; this is a second copy.')}</li>
             </ul>
           {:else}

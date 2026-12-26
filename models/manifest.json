@@ -73,6 +73,18 @@
         "lib": "onnxruntime-osx-x86_64-1.22.0/lib/libonnxruntime.1.22.0.dylib",
         "as": "libonnxruntime.dylib"
       },
+      "linux_amd64": {
+        "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-linux-x64-1.22.0.tgz",
+        "sha256": "8344d55f93d5bc5021ce342db50f62079daf39aaafb5d311a451846228be49b3",
+        "lib": "onnxruntime-linux-x64-1.22.0/lib/libonnxruntime.so.1.22.0",
+        "as": "libonnxruntime.so"
+      },
+      "linux_arm64": {
+        "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-linux-aarch64-1.22.0.tgz",
+        "sha256": "bb76395092d150b52c7092dc6b8f2fe4d80f0f3bf0416d2f269193e347e24702",
+        "lib": "onnxruntime-linux-aarch64-1.22.0/lib/libonnxruntime.so.1.22.0",
+        "as": "libonnxruntime.so"
+      },
       "windows_amd64": {
         "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-win-x64-1.22.0.zip",
         "sha256": "174c616efc0271194488642a72f1a514e01487da4dfe84c49296d66e40ebe0da",
