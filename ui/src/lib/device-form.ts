@@ -43,8 +43,26 @@ export function fromFound(f: Found, previous: DeviceForm = emptyForm()): DeviceF
     rtspUrl: '',
     brand: '',
   };
-  const brand = f.brand ? lanBrand(f.brand) : undefined;
+  const brand = scanBrand(f);
   return brand ? applyBrand(form, brand) : form;
+}
+
+/**
+ * The LAN brand of a discovery result: the port scan's hint, or EZVIZ by its
+ * model code. EZVIZ models start with "CS-" and answer Hikvision's SADP, so
+ * the scan alone calls them Hikvision.
+ */
+export function scanBrand(f: Pick<Found, 'brand' | 'model' | 'vendor'>): LanBrand | undefined {
+  if (f.brand) return lanBrand(f.brand);
+  return f.vendor !== 'dahua' && /^CS-/i.test(f.model ?? '') ? lanBrand('ezviz') : undefined;
+}
+
+/** What to say instead of "cannot connect" when the brand needs more; an English key. */
+export function unreachableHint(f: Pick<DeviceForm, 'brand' | 'vendor'>): string | undefined {
+  if (f.brand !== 'ezviz') return undefined;
+  return f.vendor === 'rtsp'
+    ? t('Cannot connect to the camera. Turn on RTSP in the EZVIZ app or EZVIZ Studio and use the verification code as the password. Also check the address and that the camera is on this network.')
+    : t('Cannot connect to the camera. Not every EZVIZ model supports ONVIF: set Type to RTSP stream address, turn on RTSP in the EZVIZ app or EZVIZ Studio, and use the verification code as the password.');
 }
 
 /**
@@ -74,8 +92,8 @@ export const LAN_BRANDS: LanBrand[] = [
     hint: t('User admin. The password is the safety code on the device label, or the device password set in the phone app. If it does not connect, turn on RTSP or ONVIF in the camera settings of the phone app.') },
   { id: 'hikvision', label: 'Hikvision / HiLook', vendor: 'hikvision',
     hint: t('Use the admin password set when the device was activated.') },
-  { id: 'ezviz', label: 'EZVIZ', vendor: 'onvif',
-    hint: t('User admin. The password is the 6-letter verification code on the device label. In the phone app, turn on RTSP in the local service settings and turn off video encryption.') },
+  { id: 'ezviz', label: 'EZVIZ', vendor: 'rtsp', rtsp: 'rtsp://{host}:554/Streaming/Channels/101',
+    hint: t('User admin. The password is the 6-letter verification code on the device label. Turn on RTSP in the EZVIZ app (local service settings) or EZVIZ Studio, and turn off video encryption. Some models also support ONVIF, which you can choose as the type.') },
   { id: 'xmeye', label: 'XMeye / iCSee', vendor: 'onvif', port: '8899',
     hint: t('Use the device password. Many of these devices ship with user admin and an empty password: set one first. If ONVIF does not answer, choose RTSP stream address.') },
   { id: 'yoosee', label: 'Yoosee', vendor: 'rtsp', rtsp: 'rtsp://{host}:554/onvif1',

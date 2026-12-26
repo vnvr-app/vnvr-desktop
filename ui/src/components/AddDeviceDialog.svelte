@@ -9,7 +9,7 @@
   import { app } from '../lib/app.svelte.ts';
   import { errorText } from '../lib/errors.ts';
   import { toast } from '../lib/toast.svelte.ts';
-  import { CLOUD_PROVIDERS, LAN_BRANDS, VENDOR_LABELS, applyBrand, brandRtsp, emptyForm, lanBrand, fromFound, splitRtspUrl, toCloudParams, toParams, validate, validateCloud, type DeviceForm, type FormErrors } from '../lib/device-form.ts';
+  import { CLOUD_PROVIDERS, LAN_BRANDS, VENDOR_LABELS, applyBrand, brandRtsp, emptyForm, lanBrand, fromFound, scanBrand, splitRtspUrl, toCloudParams, toParams, unreachableHint, validate, validateCloud, type DeviceForm, type FormErrors } from '../lib/device-form.ts';
   import type { Found, Vendor } from '../core/index.ts';
   import ScanSearch from '@lucide/svelte/icons/scan-search';
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
@@ -121,6 +121,8 @@
       submitError = errorText(err);
       // Refused before the device was asked (bad details, already added): nothing to report.
       const { code } = RpcError.from(err);
+      const hint = !cloud && code === ErrorCode.Unreachable ? unreachableHint(form) : undefined;
+      if (hint) submitError = t(hint);
       reportable = code !== ErrorCode.Invalid && code !== ErrorCode.CoreUnavailable;
     } finally {
       busy = false;
@@ -149,6 +151,11 @@
   function onBrand(e: Event) {
     form = applyBrand(form, lanBrand((e.currentTarget as HTMLSelectElement).value));
     errors = {};
+  }
+
+  // Back on the brand's own type: its stream address is filled in again.
+  function onVendor() {
+    if (form.vendor === 'rtsp' && brand?.rtsp && !form.rtspUrl && form.host.trim()) form.rtspUrl = brandRtsp(brand, form.host);
   }
 
   let providerIndex = $state(0);
@@ -292,9 +299,10 @@
         <div class="vn-card app-found" aria-busy={scanning}>
           {#each devicesFound as f (f.host + (f.mac ?? ''))}
             {@const isAdded = added.has(f.host)}
+            {@const fBrand = scanBrand(f)}
             <div class="vn-row">
               <div class="vn-row__main">
-                <b>{f.model ?? t('Unknown model')}{f.brand && lanBrand(f.brand) ? ` · ${lanBrand(f.brand)!.label}` : f.vendor ? ` · ${VENDOR_LABELS[f.vendor]}` : ''}</b>
+                <b>{f.model ?? t('Unknown model')}{fBrand ? ` · ${fBrand.label}` : f.vendor ? ` · ${VENDOR_LABELS[f.vendor]}` : ''}</b>
                 <span>{f.host}{f.port && f.port !== 80 ? `:${f.port}` : ''}{f.mac ? ` · ${f.mac}` : ''} · {f.via === 'port' ? 'TCP' : f.via.toUpperCase()} · {f.interface}</span>
               </div>
               {#if f.activated === false}
@@ -399,7 +407,7 @@
         </div>
         <div class="vn-field">
           <label for="dev-vendor">{t('Type')}</label>
-          <select id="dev-vendor" class="vn-input" bind:value={form.vendor}>
+          <select id="dev-vendor" class="vn-input" bind:value={form.vendor} onchange={onVendor}>
             <option value="">{t('Detect automatically')}</option>
             {#each vendors as v (v)}<option value={v}>{v === 'rtsp' ? t('RTSP stream address') : VENDOR_LABELS[v]}</option>{/each}
           </select>

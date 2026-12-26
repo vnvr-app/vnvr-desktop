@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LAN_BRANDS, applyBrand, deviceAddress, deviceKind, editFormOf, editPlan, emptyForm, lanBrand, fromFound, splitRtspUrl, toCloudParams, toParams, validate, validateCloud, validateEdit } from './device-form.ts';
+import { LAN_BRANDS, applyBrand, deviceAddress, deviceKind, editFormOf, editPlan, emptyForm, lanBrand, fromFound, scanBrand, splitRtspUrl, toCloudParams, toParams, unreachableHint, validate, validateCloud, validateEdit } from './device-form.ts';
 import type { Device } from '../core/types.ts';
 
 describe('add-device form', () => {
@@ -71,6 +71,29 @@ describe('add-device form', () => {
     const f = fromFound({ via: 'port', brand: 'tapo', vendor: 'onvif', host: '192.168.1.50', port: 2020, interface: 'en0' });
     expect(f).toMatchObject({ brand: 'tapo', vendor: 'onvif', port: '2020', host: '192.168.1.50' });
     expect(fromFound({ via: 'port', brand: 'xmeye', host: '192.168.1.51', port: 80, interface: 'en0' })).toMatchObject({ vendor: 'onvif', port: '8899' });
+  });
+});
+
+describe('EZVIZ cameras', () => {
+  const found = { via: 'sadp' as const, vendor: 'hikvision' as const, host: '192.168.1.60', port: 8000, model: 'CS-C6N-TEST', interface: 'en0' };
+
+  it('takes a CS- model for EZVIZ instead of Hikvision', () => {
+    expect(scanBrand(found)?.id).toBe('ezviz');
+    expect(scanBrand({ ...found, model: 'DS-2CD1023' })).toBeUndefined();
+    expect(scanBrand({ ...found, vendor: 'dahua' })).toBeUndefined();
+    expect(scanBrand({ ...found, model: undefined })).toBeUndefined();
+  });
+
+  it('prefills the RTSP stream of a scanned camera', () => {
+    const f = fromFound(found);
+    expect(f).toMatchObject({ brand: 'ezviz', vendor: 'rtsp', port: '', name: 'CS-C6N-TEST', rtspUrl: 'rtsp://192.168.1.60:554/Streaming/Channels/101' });
+    expect(toParams({ ...f, password: 'x' })).toMatchObject({ vendor: 'rtsp', host: '192.168.1.60', rtspUrl: f.rtspUrl });
+  });
+
+  it('says what to turn on when it cannot connect', () => {
+    expect(unreachableHint({ brand: 'ezviz', vendor: 'rtsp' })).toContain('Turn on RTSP');
+    expect(unreachableHint({ brand: 'ezviz', vendor: 'onvif' })).toContain('RTSP stream address');
+    expect(unreachableHint({ brand: '', vendor: 'hikvision' })).toBeUndefined();
   });
 });
 
