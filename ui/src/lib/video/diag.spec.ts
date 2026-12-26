@@ -5,6 +5,8 @@ describe('video report', () => {
   it('takes addresses out', () => {
     expect(scrub('dial rtsp://admin:pw@192.168.1.20:554/ch1: refused by 10.0.0.5:554')).toBe('dial <url> refused by <ip>');
     expect(scrub('Chrome/156.0.8078.159 at 12:30:05')).toBe('Chrome/156.0.8078.159 at 12:30:05');
+    // Edge gives only the major version: it looks like an address.
+    expect(scrub('Chrome/142.0.0.0 Edg/142.0.0.0')).toBe('Chrome/142.0.0.0 Edg/142.0.0.0');
   });
 
   it('names the step and the failures', () => {
