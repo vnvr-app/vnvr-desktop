@@ -22,13 +22,13 @@ Chọn một trong ba cách.
 Dán vào **Shell** của máy chủ Proxmox:
 
 ```bash
-wget -q https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/create-lxc.sh && sh create-lxc.sh https://github.com/vnvr-app/vnvr-desktop/releases/download/v0.6.1/vnvr-server_0.6.1_amd64.deb
+wget -q https://github.com/vnvr-app/vnvr-desktop/releases/latest/download/create-lxc.sh && sh create-lxc.sh https://github.com/vnvr-app/vnvr-desktop/releases/download/v0.6.2/vnvr-server_0.6.2_amd64.deb
 ```
 
-Script tạo một container Debian 12, cài VNVR rồi in ra **địa chỉ** và **mã thiết lập**. Số `0.6.1` trong lệnh là phiên bản; khi có bản mới, đổi số này. Muốn đặt IP, dung lượng ổ hoặc thư mục chứa bản ghi thì ghi trước `sh create-lxc.sh`, ví dụ:
+Script tạo một container Debian 12, cài VNVR rồi in ra **địa chỉ** và **mã thiết lập**. Số `0.6.2` trong lệnh là phiên bản; khi có bản mới, đổi số này. Muốn đặt IP, dung lượng ổ hoặc thư mục chứa bản ghi thì ghi trước `sh create-lxc.sh`, ví dụ:
 
 ```bash
-IP=192.168.1.50/24 GATEWAY=192.168.1.1 DISK=64 RECORDINGS=/mnt/disk/vnvr sh create-lxc.sh https://github.com/vnvr-app/vnvr-desktop/releases/download/v0.6.1/vnvr-server_0.6.1_amd64.deb
+IP=192.168.1.50/24 GATEWAY=192.168.1.1 DISK=64 RECORDINGS=/mnt/disk/vnvr sh create-lxc.sh https://github.com/vnvr-app/vnvr-desktop/releases/download/v0.6.2/vnvr-server_0.6.2_amd64.deb
 ```
 
 ### Debian hoặc Ubuntu

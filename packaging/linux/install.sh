@@ -5,7 +5,7 @@
 #   sudo sh install.sh                    # the latest release
 #   sudo sh install.sh vnvr-server.deb    # a package already downloaded
 #
-#   VERSION=0.6.1          that release instead of the latest
+#   VERSION=0.6.2          that release instead of the latest
 #   VNVR_DOWNLOAD=<url>    another place holding the release files
 #
 # The checksum is read from the same place as the package: it catches a broken
