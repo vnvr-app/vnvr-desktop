@@ -74,7 +74,7 @@ func hasCGI(ctx context.Context, host string, port int) bool {
 }
 
 // ownPortHTTP reads the HTTP port over the device's own port, or 0.
-// [CẦN KIỂM CHỨNG] the "Web" table, as Dahua's config export names it.
+// The "Web" table answered on a DHI-NVR2108HS-4KS2 (2026-12-31).
 func ownPortHTTP(ctx context.Context, t drivers.Target) int {
 	r, _, err := openOwnPort(ctx, t)
 	if err != nil {
