@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"sort"
 	"strings"
 	"sync"
@@ -32,6 +33,10 @@ type Options struct {
 	Interfaces []string
 	// Scanners overrides the protocols; nil means DefaultScanners().
 	Scanners []Scanner
+	// Subnets are optional canonical IPv4 RFC1918 /24 prefixes probed via
+	// unicast TCP vendor ports in addition to local NIC discovery (for NAT VMs
+	// and L3 Mesh nodes).
+	Subnets []netip.Prefix
 }
 
 // ListInterfaces and InterfaceAddrs list the interfaces to scan. Phones
@@ -82,7 +87,7 @@ func Scan(ctx context.Context, opts Options) ([]model.Found, error) {
 		cands = append(cands, ifaceInfo{Iface: ifi, Addrs: addrs})
 	}
 	ifaces := selectInterfaces(cands, opts.Interfaces)
-	if len(ifaces) == 0 {
+	if len(ifaces) == 0 && len(opts.Subnets) == 0 {
 		return nil, errors.New("discovery: no usable network interface")
 	}
 
@@ -111,6 +116,18 @@ func Scan(ctx context.Context, opts Options) ([]model.Found, error) {
 				}
 			}(sc, ii.Iface)
 		}
+	}
+	if len(opts.Subnets) > 0 {
+		runs++
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := (PortScanner{}).ScanPrefixes(ctx, opts.Subnets, out); err != nil {
+				mu.Lock()
+				errs = append(errs, err)
+				mu.Unlock()
+			}
+		}()
 	}
 	go func() {
 		wg.Wait()

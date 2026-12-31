@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/body"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/face"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/ort"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/proto"
@@ -19,9 +20,23 @@ import (
 
 // Face models, as named in models/manifest.json.
 const (
-	modelFaceDet = "face_detection_yunet_2023mar.onnx"
-	modelFaceVec = "face_recognition_sface_2021dec_int8bq.onnx"
+	modelFaceDet    = "face_detection_yunet_2023mar.onnx"
+	modelFaceVec    = "face_recognition_sface_2021dec_int8bq.onnx"
+	modelPersonReID = body.ModelFile
 )
+
+type ortBodyModel struct{ s *ort.Session }
+
+func (m ortBodyModel) Run(shape []int64, in []float32) ([]float32, error) {
+	out, err := m.s.Run(ort.Tensor{Shape: shape, Data: in})
+	if err != nil {
+		return nil, err
+	}
+	if len(out) == 0 {
+		return nil, errors.New("body reid: empty output")
+	}
+	return out[0].Data, nil
+}
 
 // ortFaceModel adapts a session to face.Model.
 type ortFaceModel struct{ s *ort.Session }
@@ -38,10 +53,10 @@ func (m ortFaceModel) Run(shape []int64, in []float32) (map[string][]float32, er
 	return r, nil
 }
 
-type faces struct{ det, vec *ort.Session }
+type faces struct{ det, vec, reid *ort.Session }
 
 // loadFaces opens the face models in dir; nil when they are not there: the
-// sidecar then cannot recognise people.
+// sidecar then cannot recognise people. The body Re-ID model is optional.
 func loadFaces(rt *ort.Runtime, dir string, threads int) (*faces, error) {
 	d, err1 := os.ReadFile(filepath.Join(dir, modelFaceDet))
 	v, err2 := os.ReadFile(filepath.Join(dir, modelFaceVec))
@@ -57,14 +72,30 @@ func loadFaces(rt *ort.Runtime, dir string, threads int) (*faces, error) {
 		det.Close()
 		return nil, fmt.Errorf("face vectors: %w", err)
 	}
-	return &faces{det: det, vec: vec}, nil
+	var reid *ort.Session
+	if rb, err := os.ReadFile(filepath.Join(dir, modelPersonReID)); err == nil {
+		if s, err := rt.NewSession(rb, ort.Options{Threads: max(threads, 2)}); err == nil {
+			reid = s
+		}
+	}
+	return &faces{det: det, vec: vec, reid: reid}, nil
 }
 
 func (f *faces) close() {
 	if f != nil {
 		f.det.Close()
 		f.vec.Close()
+		if f.reid != nil {
+			f.reid.Close()
+		}
 	}
+}
+
+func (f *faces) bodies() *body.Observer {
+	if f == nil || f.reid == nil {
+		return body.NewObserver(nil)
+	}
+	return body.NewObserver(&body.Embedder{Model: ortBodyModel{f.reid}})
 }
 
 func (f *faces) reader() *face.Reader {

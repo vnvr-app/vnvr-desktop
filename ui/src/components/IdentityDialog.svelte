@@ -232,6 +232,9 @@
       {/if}
 
       <label class="id__check"><input type="checkbox" bind:checked={form.enabled} /><span><b>{t('Send alerts here')}</b><small>{t('Every camera and AI alert goes to these chats. Scenarios can send here either way.')}</small></span></label>
+      {#if provider === 'telegram'}
+        <label class="id__check"><input type="checkbox" bind:checked={form.control} /><span><b>{t('Allow control from Telegram')}</b><small>{t('Private chats connected above can send /menu, take camera pictures, pause AI, toggle scenarios, and confirm faces.')}</small></span></label>
+      {/if}
       <div class="id__quiet">
         <label class="id__check"><input type="checkbox" bind:checked={form.quiet} /><span><b>{t('Quiet hours')}</b><small>{t('No alerts between these times (this computer’s clock).')}</small></span></label>
         <div class="app-time-range">

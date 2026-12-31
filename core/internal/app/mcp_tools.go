@@ -8,11 +8,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vnvr-app/vnvr-desktop/core/internal/ai"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/face"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/plate"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/flows"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/mcp"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/notices"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/notify"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/rpc"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/store"
 )
@@ -79,6 +82,29 @@ var mcpTools = []struct {
 	{mcp.Tool{Name: "notify", Title: "Notify the user", Description: "Shows a notice in VNVR on this computer.", Changes: true,
 		Args: map[string]mcp.Arg{"text": {Type: "string", Description: "Up to 300 characters"}}, Required: []string{"text"}},
 		func(k rpc.MCPKey) bool { return k.Control }, (*mcpCaller).notify},
+	{mcp.Tool{Name: "telegram_control", Title: "Dispatch Telegram command", Description: "Forwards an authorized private Telegram command or vnvr:* inline button callback from an external master gateway without running a competing getUpdates poller.", Changes: false,
+		Args: map[string]mcp.Arg{
+			"chat_id":     {Type: "string", Description: "Positive numeric private Telegram chat ID"},
+			"chat_name":   {Type: "string", Description: "Display name of the sender"},
+			"text":        {Type: "string", Description: "Command text such as /vnvr status"},
+			"callback_id": {Type: "string", Description: "Telegram callback_query id"},
+			"data":        {Type: "string", Description: "Inline button callback_data such as vnvr:st"},
+			"identity":    {Type: "string", Description: "Optional VNVR notify identity id"},
+		}, Required: []string{"chat_id"}},
+		func(k rpc.MCPKey) bool { return k.Control && k.Pictures }, (*mcpCaller).telegramControl},
+	{mcp.Tool{Name: "ai_status", Title: "AI and people status", Description: "Returns VNVR AI engine status, active channels, enrolled family members, pending reviews, and alert mute state."}, nil, (*mcpCaller).aiStatus},
+	{mcp.Tool{Name: "set_ai_paused", Title: "Pause or resume AI", Description: "Pauses or resumes VNVR AI monitoring.", Changes: true,
+		Args: map[string]mcp.Arg{"paused": {Type: "boolean", Description: "true to pause, false to resume"}}, Required: []string{"paused"}},
+		func(k rpc.MCPKey) bool { return k.Control }, (*mcpCaller).setAIPaused},
+	{mcp.Tool{Name: "set_autolearn", Title: "Set Home Auto-Learn", Description: "Enables bounded autonomous family discovery for 24h or 48h, or locks it with 0.", Changes: true,
+		Args: map[string]mcp.Arg{"hours": {Type: "integer", Description: "0 (lock), 24, or 48", Minimum: num(0), Maximum: num(48)}}, Required: []string{"hours"}},
+		func(k rpc.MCPKey) bool { return k.Control }, (*mcpCaller).setAutoLearn},
+	{mcp.Tool{Name: "mute_alerts", Title: "Mute Telegram alerts", Description: "Snoozes outbound Telegram alerts for 1..1440 minutes, or 0 to unmute.", Changes: true,
+		Args: map[string]mcp.Arg{
+			"minutes":  {Type: "integer", Description: "0 to unmute, or 1..1440 minutes", Minimum: num(0), Maximum: num(1440)},
+			"identity": {Type: "string", Description: "Optional VNVR notify identity id"},
+		}, Required: []string{"minutes"}},
+		func(k rpc.MCPKey) bool { return k.Control }, (*mcpCaller).muteAlerts},
 }
 
 func eventKinds() []string {
@@ -101,10 +127,17 @@ func (c *mcpCaller) Tools() []mcp.Tool {
 
 type mcpArgs struct {
 	Camera, Kind, From, To, Plate, Direction, Scenario, Text string
+	Identity                                                 string `json:"identity"`
+	ChatID                                                   string `json:"chat_id"`
+	ChatName                                                 string `json:"chat_name"`
+	CallbackID                                               string `json:"callback_id"`
+	Data                                                     string `json:"data"`
 	Minutes, Limit, Preset, Volume                           int
+	Hours                                                    int `json:"hours"`
 	Event                                                    int64
 	Seconds                                                  float64
 	On                                                       bool
+	Paused                                                   bool `json:"paused"`
 }
 
 func (c *mcpCaller) Call(ctx context.Context, name string, raw json.RawMessage) (mcp.Out, error) {
@@ -605,4 +638,132 @@ func (c *mcpCaller) notify(_ context.Context, in mcpArgs) (any, error) {
 	}
 	(*raise)(store.Notice{Kind: notices.KindAgent, Level: rpc.LevelInfo, Link: "settings/mcp", Params: map[string]string{"text": s, "name": c.k.Name, "at": time.Now().UTC().Format(time.RFC3339)}})
 	return map[string]any{"ok": true}, nil
+}
+
+func (c *mcpCaller) telegramControl(ctx context.Context, in mcpArgs) (any, error) {
+	chatID := strings.TrimSpace(in.ChatID)
+	if chatID == "" {
+		return nil, mcp.Problem("Missing chat_id.")
+	}
+	if strings.TrimSpace(in.Text) == "" && strings.TrimSpace(in.Data) == "" {
+		return nil, mcp.Problem("Provide text or callback data.")
+	}
+	err := c.a.alerts.DispatchControl(ctx, strings.TrimSpace(in.Identity), chatID, strings.TrimSpace(in.ChatName), in.Text, strings.TrimSpace(in.CallbackID), strings.TrimSpace(in.Data))
+	if err != nil {
+		return nil, mcp.Problem("Telegram chat is not linked or rate-limited.")
+	}
+	return map[string]any{"ok": true}, nil
+}
+
+func (c *mcpCaller) aiStatus(ctx context.Context, _ mcpArgs) (any, error) {
+	paused := ai.Paused(ctx, c.a.d.Store)
+	running, provider, modelName, errStr, active := false, "", "", "", 0
+	if c.a.ai != nil {
+		st := c.a.ai.Status()
+		running, provider, modelName, errStr = st.Running, st.Provider, st.Model, st.Error
+		for _, ch := range c.a.ai.Channels() {
+			if ch.Running {
+				active++
+			}
+		}
+	}
+	peopleList := []map[string]any{}
+	reviewCount, bodyProfiles, autoUntil := 0, 0, ""
+	if h := c.a.people.Load(); h != nil {
+		ps, err := h.store.List(ctx, face.ModelName)
+		rev, _ := h.store.ToReview(ctx)
+		if err == nil {
+			lst := c.a.buildPeopleList(ctx, h, ps, rev)
+			reviewCount, bodyProfiles, autoUntil = rev, lst.BodyProfiles, lst.AutoLearnUntil
+			for _, p := range ps {
+				peopleList = append(peopleList, map[string]any{"id": p.ID, "name": p.Name, "faces": len(p.Faces)})
+			}
+		}
+	}
+	muted := []map[string]any{}
+	now := time.Now().Unix()
+	for _, i := range c.a.alerts.Identities(ctx) {
+		if i.Provider != notify.Telegram {
+			continue
+		}
+		m := map[string]any{"id": i.ID, "name": i.Name, "enabled": i.Enabled, "control": i.Control, "muted": i.MutedUntil > now}
+		if i.MutedUntil > now {
+			m["muted_until"] = time.Unix(i.MutedUntil, 0).UTC().Format(time.RFC3339)
+		}
+		muted = append(muted, m)
+	}
+	return map[string]any{
+		"running":          running,
+		"paused":           paused,
+		"provider":         provider,
+		"model":            modelName,
+		"error":            errStr,
+		"active_channels":  active,
+		"people_count":     len(peopleList),
+		"review_count":     reviewCount,
+		"body_profiles":    bodyProfiles,
+		"autolearn_until":  autoUntil,
+		"people":           peopleList,
+		"identities_muted": muted,
+	}, nil
+}
+
+func (c *mcpCaller) setAIPaused(ctx context.Context, in mcpArgs) (any, error) {
+	v := "0"
+	if in.Paused {
+		v = "1"
+	}
+	if err := c.a.d.Store.SetSetting(ctx, ai.PausedKey, v); err != nil {
+		return nil, err
+	}
+	if c.a.ai != nil {
+		c.a.ai.Changed()
+	}
+	c.a.NotifyAIStatus()
+	return map[string]any{"ok": true, "paused": in.Paused}, nil
+}
+
+func (c *mcpCaller) setAutoLearn(ctx context.Context, in mcpArgs) (any, error) {
+	if in.Hours != 0 && in.Hours != 24 && in.Hours != 48 {
+		return nil, mcp.Problem("hours must be 0, 24, or 48.")
+	}
+	h := c.a.people.Load()
+	if h == nil {
+		return nil, mcp.Problem("People recognition is not enabled.")
+	}
+	until, err := c.a.setAutoLearnHours(ctx, h, in.Hours)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{"ok": true, "hours": in.Hours, "autolearn_until": ""}
+	if !until.IsZero() {
+		out["autolearn_until"] = until.UTC().Format(time.RFC3339)
+	}
+	return out, nil
+}
+
+func (c *mcpCaller) muteAlerts(ctx context.Context, in mcpArgs) (any, error) {
+	var until time.Time
+	if in.Minutes > 0 {
+		until = time.Now().Add(time.Duration(in.Minutes) * time.Minute)
+	}
+	if in.Identity != "" {
+		if _, err := c.a.alerts.MuteIdentity(ctx, in.Identity, until); err != nil {
+			return nil, mcp.Problem("Notification identity not found.")
+		}
+		return map[string]any{"ok": true, "minutes": in.Minutes}, nil
+	}
+	muted := 0
+	for _, i := range c.a.alerts.Identities(ctx) {
+		if i.Provider != notify.Telegram || !i.Enabled {
+			continue
+		}
+		if _, err := c.a.alerts.MuteIdentity(ctx, i.ID, until); err == nil {
+			muted++
+		}
+	}
+	if muted == 0 {
+		return nil, mcp.Problem("No enabled Telegram identity found.")
+	}
+	return map[string]any{"ok": true, "minutes": in.Minutes, "count": muted}, nil
 }

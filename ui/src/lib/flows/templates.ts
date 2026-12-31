@@ -13,9 +13,10 @@ import Bike from '@lucide/svelte/icons/bike';
 import Flame from '@lucide/svelte/icons/flame';
 import Dog from '@lucide/svelte/icons/dog';
 import HeartPulse from '@lucide/svelte/icons/heart-pulse';
+import ShieldCheck from '@lucide/svelte/icons/shield-check';
 import Workflow from '@lucide/svelte/icons/workflow';
 
-export const FLOW_ICONS: Record<string, Component<any>> = { moon: Moon, school: School, phone: Smartphone, car: Car, bike: Bike, flame: Flame, dog: Dog, fall: HeartPulse, seat: Armchair, workflow: Workflow };
+export const FLOW_ICONS: Record<string, Component<any>> = { moon: Moon, school: School, phone: Smartphone, car: Car, bike: Bike, flame: Flame, dog: Dog, fall: HeartPulse, seat: Armchair, shield: ShieldCheck, workflow: Workflow };
 export const flowIcon = (f: Pick<Flow, 'icon'>) => FLOW_ICONS[f.icon ?? ''] ?? Workflow;
 
 export interface Template {
@@ -93,6 +94,16 @@ export function templates(): Template[] {
         no: END,
         unsure: ['mark', { label: t('Look at whether somebody is there') }, END],
       }]]]),
+    T('family-guard', 'shield', t('24/7 Family Guard: family, stranger & covered face'), t('Homes'), { rest: 0, busy: 'both' },
+      ['see', { class: 'person', hold: 2 }, ['face', { wait: 6 }, {
+        known: ['mark', { label: t('Family member arrived') }, END],
+        stranger: ['snap', { object: true }, ['once', { gap: 30 }, { yes: [['tele', { text: t('ALERT: Stranger detected at {camera}, {time}!', K), retry: 2 }, END], ['notice', { text: t('Stranger detected at {camera}, {time}', K), loud: true }, END]], no: END }]],
+        unsure: ['snap', { object: true }, ['once', { gap: 30 }, { yes: ['ask', { fail: 'yes', question: t('Is this person covering their face (mask, helmet, hood), lurking, climbing the gate, or peering into the house?') }, {
+          yes: [['tele', { text: t('ALERT: Covered-face or suspicious person at {camera}, {time}. {answer}', K), retry: 2 }, END], ['notice', { text: t('Covered-face or suspicious person at {camera}, {time}', K), loud: true }, END]],
+          no: ['mark', { label: t('Passer-by, face not clear') }, END],
+          unsure: ['tele', { text: t('Check {camera} at {time}: person seen, face hidden or unclear.', K) }, END],
+        }], no: END }]],
+      }]]),
   ];
 }
 export const blankFlow = () => emptyFlow(t('New scenario'), 'workflow', defaultsOf('start'));

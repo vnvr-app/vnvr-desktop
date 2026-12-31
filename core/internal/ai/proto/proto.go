@@ -62,6 +62,9 @@ type Hello struct {
 	// People are the enrolled people to recognise on this channel; like Plates it needs the main stream and
 	// the face models.
 	People []Person `json:"people,omitempty"`
+	// DiscoverPeople runs face and body collection even when People is empty
+	// (temporary Home Auto-Learn window).
+	DiscoverPeople bool `json:"discoverPeople,omitempty"`
 	// Embed asks for the vector of the face in this picture (JPEG or PNG)
 	// instead of analysing video: one "embedding" line is the answer.
 	Embed []byte `json:"embed,omitempty"`
@@ -308,8 +311,12 @@ type Message struct {
 	FaceTurn  float64 `json:"faceTurn,omitempty"`
 	FaceMs    float64 `json:"faceMs,omitempty"`
 
-	// person
-	Person string `json:"person,omitempty"`
+	// person (internal sidecar -> core; never exposed over client RPC)
+	Person     string    `json:"person,omitempty"`
+	FaceVector []float32 `json:"faceVector,omitempty"`
+	BodyVector []float32 `json:"bodyVector,omitempty"`
+	BodyHeight float32   `json:"bodyHeight,omitempty"`
+	BodyGray   bool      `json:"bodyGray,omitempty"`
 
 	Embedding *Embedding `json:"embedding,omitempty"`
 

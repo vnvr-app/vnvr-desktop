@@ -13,10 +13,11 @@ import (
 
 // TelegramMessage is one message the fake Bot API accepted.
 type TelegramMessage struct {
-	Method string // "sendMessage" or "sendPhoto"
+	Method string // "sendMessage", "sendPhoto", or "answerCallbackQuery"
 	ChatID string
-	Text   string // text or caption
+	Text   string // text, caption, or callback toast
 	Photo  []byte
+	Markup string // reply_markup JSON when sent
 }
 
 // TelegramFailure is a canned answer for the next call.
@@ -55,6 +56,7 @@ type TelegramAPI struct {
 type fakeUpdate struct {
 	id               int64
 	chat, name, text string
+	callbackID, data string
 }
 
 // SetWebhook attaches or detaches a webhook (getUpdates then fails).
@@ -70,6 +72,14 @@ func (f *TelegramAPI) Push(chatID, chatName, text string) {
 	defer f.mu.Unlock()
 	f.nextUpd++
 	f.updates = append(f.updates, fakeUpdate{id: f.nextUpd, chat: chatID, name: chatName, text: text})
+}
+
+// PushCallback queues a Telegram inline button callback_query update.
+func (f *TelegramAPI) PushCallback(chatID, chatName, callbackID, data string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.nextUpd++
+	f.updates = append(f.updates, fakeUpdate{id: f.nextUpd, chat: chatID, name: chatName, callbackID: callbackID, data: data})
 }
 
 func writeResult(w http.ResponseWriter, result any) {
@@ -90,6 +100,16 @@ func (f *TelegramAPI) botMethod(w http.ResponseWriter, r *http.Request, method s
 	case "deleteWebhook":
 		f.mu.Lock()
 		f.Webhook = false
+		f.mu.Unlock()
+		writeResult(w, true)
+		return true
+	case "answerCallbackQuery":
+		var cb struct {
+			Text string `json:"text"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&cb)
+		f.mu.Lock()
+		f.msgs = append(f.msgs, TelegramMessage{Method: "answerCallbackQuery", Text: cb.Text})
 		f.mu.Unlock()
 		writeResult(w, true)
 		return true
@@ -143,8 +163,20 @@ func (f *TelegramAPI) botMethod(w http.ResponseWriter, r *http.Request, method s
 			}
 			list := []any{}
 			for _, u := range got {
-				list = append(list, map[string]any{"update_id": u.id, "message": map[string]any{
-					"chat": map[string]any{"id": json.Number(u.chat), "first_name": u.name}, "text": u.text}})
+				ctype := "private"
+				if strings.HasPrefix(u.chat, "-") || strings.HasPrefix(u.chat, "@") {
+					ctype = "supergroup"
+				}
+				if u.callbackID != "" {
+					list = append(list, map[string]any{"update_id": u.id, "callback_query": map[string]any{
+						"id": u.callbackID, "from": map[string]any{"first_name": u.name},
+						"message": map[string]any{"chat": map[string]any{"id": json.Number(u.chat), "type": ctype, "first_name": u.name}},
+						"data":    u.data,
+					}})
+				} else {
+					list = append(list, map[string]any{"update_id": u.id, "message": map[string]any{
+						"chat": map[string]any{"id": json.Number(u.chat), "type": ctype, "first_name": u.name}, "text": u.text}})
+				}
 			}
 			writeResult(w, list)
 			return true
@@ -247,7 +279,7 @@ func (f *TelegramAPI) serve(w http.ResponseWriter, r *http.Request) {
 			writeTG(w, http.StatusBadRequest, "Bad Request: no photo", 0)
 			return
 		}
-		m.ChatID, m.Text = r.FormValue("chat_id"), r.FormValue("caption")
+		m.ChatID, m.Text, m.Markup = r.FormValue("chat_id"), r.FormValue("caption"), r.FormValue("reply_markup")
 		file, _, err := r.FormFile("photo")
 		if err != nil {
 			writeTG(w, http.StatusBadRequest, "Bad Request: there is no photo in the request", 0)
@@ -271,7 +303,7 @@ func (f *TelegramAPI) serve(w http.ResponseWriter, r *http.Request) {
 			writeTG(w, http.StatusBadRequest, "Bad Request", 0)
 			return
 		}
-		m.ChatID, m.Text = r.FormValue("chat_id"), r.FormValue("text")
+		m.ChatID, m.Text, m.Markup = r.FormValue("chat_id"), r.FormValue("text"), r.FormValue("reply_markup")
 	}
 	known := false
 	for _, c := range f.Chats {

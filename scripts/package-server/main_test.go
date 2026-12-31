@@ -18,7 +18,7 @@ func TestRun(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, n := range []string{"vnvr.service", "vnvr.default", "postinst", "prerm", "postrm"} {
+	for _, n := range []string{"vnvr.service", "vnvr.default", "vnvr-vm.conf", "postinst", "prerm", "postrm"} {
 		write("packaging/linux/"+n, "x\r\n")
 	}
 	write("dist/server/linux_amd64/vnvr-core", "core")

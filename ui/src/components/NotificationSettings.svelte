@@ -55,7 +55,7 @@
     }
   }
   const turn = (i: NotifyIdentity, enabled: boolean) =>
-    run(i.id, () => app.core!.setIdentity({ id: i.id, name: i.name, enabled, chats: $state.snapshot(i.chats), quietStart: i.quietStart, quietEnd: i.quietEnd }));
+    run(i.id, () => app.core!.setIdentity({ id: i.id, name: i.name, enabled, control: !!i.control, chats: $state.snapshot(i.chats), quietStart: i.quietStart, quietEnd: i.quietEnd }));
   async function remove() {
     const i = removing;
     if (i && (await run(i.id, () => app.core!.removeIdentity(i.id, true)))) removing = null;
@@ -109,6 +109,7 @@
               <span class="ns-name"><b>{i.name}</b>
                 {#if i.state === 'lost'}<span class="vn-badge vn-badge--danger">{p === 'zalochat' ? t('Signed out') : t('Token refused')}</span>
                 {:else if i.state !== 'ok'}<span class="vn-badge vn-badge--warn">{t('Not set up')}</span>{/if}
+                {#if p === 'telegram' && i.control}<span class="vn-badge vn-badge--ok">{t('Telegram control')}</span>{/if}
               </span>
               {#if i.account && i.account !== i.name}<small>{i.account}</small>{/if}
               <small>{t('Chats: {names}', { names: chatsText(i) })}</small>

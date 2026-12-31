@@ -144,6 +144,10 @@ type Options struct {
 	MaxAttempts int
 	// LinkPoll is the long-polling wait of getUpdates while linking a chat (25 s).
 	LinkPoll time.Duration
+	// CommandPoll is the long-polling wait of getUpdates for Telegram control (15 s).
+	CommandPoll time.Duration
+	// Control handles authorized 2-way Telegram commands from linked private chats.
+	Control ControlHandler
 	// MaxRetryAfter caps a 429 wait (5 min).
 	MaxRetryAfter time.Duration
 	Now           func() time.Time
@@ -362,8 +366,12 @@ type Notifier struct {
 	cancel   context.CancelFunc
 	done     chan struct{}
 	loadOnce sync.Once
-	links    map[string]*link   // identity id -> latest chat link
-	budgets  map[string]*budget // device:channel:rule type -> this hour's violation alerts
+	links    map[string]*link        // identity id -> latest chat link
+	pollMu      sync.Mutex
+	pollers     map[string]*tokenPoller // sha256(token) -> active control poller
+	dispatchMu  sync.Mutex
+	dispatchWin map[string][]time.Time // chatID -> recent dispatched timestamps
+	budgets     map[string]*budget     // device:channel:rule type -> this hour's violation alerts
 	after    func(time.Duration, func()) *time.Timer
 }
 
@@ -386,6 +394,9 @@ func New(o Options) *Notifier {
 	}
 	if o.LinkPoll <= 0 {
 		o.LinkPoll = 25 * time.Second
+	}
+	if o.CommandPoll <= 0 {
+		o.CommandPoll = 15 * time.Second
 	}
 	if o.ZaloGap == 0 {
 		o.ZaloGap = time.Second
@@ -427,6 +438,7 @@ func New(o Options) *Notifier {
 // Start loads the saved config and secrets; until then no alert is sent.
 func (n *Notifier) Start(ctx context.Context) {
 	n.load(ctx)
+	n.syncControl()
 	go n.checkAccounts()
 }
 
@@ -497,6 +509,7 @@ func (n *Notifier) Close() {
 	n.accounts = map[string]*account{}
 	n.mu.Unlock()
 	n.cancel()
+	n.stopAllPollers()
 	<-n.done
 	for _, c := range accounts {
 		c.mu.Lock()
@@ -606,6 +619,9 @@ func (n *Notifier) quietLocked(id string, t time.Time) bool {
 		return inQuiet(n.wh.QuietStart, n.wh.QuietEnd, t)
 	}
 	i := n.find(id)
+	if i != nil && i.MutedUntil > n.o.Now().Unix() {
+		return true
+	}
 	return i != nil && inQuiet(i.QuietStart, i.QuietEnd, t)
 }
 

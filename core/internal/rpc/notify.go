@@ -31,6 +31,8 @@ type NotifyIdentity struct {
 	// them; both empty means no quiet hours.
 	QuietStart  string `json:"quietStart,omitempty"`
 	QuietEnd    string `json:"quietEnd,omitempty"`
+	Control     bool   `json:"control,omitempty"`
+	MutedUntil  string `json:"mutedUntil,omitempty"`
 	Account     string `json:"account,omitempty"` // the bot's or the Zalo account's name
 	TokenMasked string `json:"tokenMasked,omitempty"`
 	// State: "ok", "chats" (no chat yet), "token" (none saved) or "lost" (the
@@ -110,6 +112,7 @@ type NotifyIdentitySetParams struct {
 	Chats      []NotifyChat `json:"chats"`
 	QuietStart string       `json:"quietStart,omitempty"`
 	QuietEnd   string       `json:"quietEnd,omitempty"`
+	Control    bool         `json:"control,omitempty"`
 	Token      *string      `json:"token,omitempty"`
 }
 

@@ -434,7 +434,11 @@ var _ Store = (*SQLite)(nil)
 // OpenSQLite opens (creating if needed) the database at path and migrates it.
 // Use ":memory:" for tests.
 func OpenSQLite(ctx context.Context, path string) (*SQLite, error) {
-	dsn := path + "?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_txlock=immediate"
+	// [VERIFIED-GOLDEN: vnvr-vm-sqlite-wal | 2026-12-31 | DO NOT MODIFY UNLESS TARGETED]
+	// Preserve synchronous=FULL for audit_log crash durability and avoid
+	// temp_store=MEMORY to prevent cgroup OOM spikes; bound retained WAL size.
+	dsn := path + "?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=journal_size_limit(67108864)&_pragma=wal_autocheckpoint(1000)&_txlock=immediate"
+	// [/VERIFIED-GOLDEN]
 	if path == ":memory:" {
 		dsn = "file::memory:?_pragma=foreign_keys(1)"
 	}

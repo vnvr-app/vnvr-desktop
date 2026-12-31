@@ -55,6 +55,15 @@
       "license": "Apache-2.0",
       "source": "opencv/opencv_zoo (SFace, Yaoyao Zhong; block-quantised by OpenCV)",
       "use": "face vectors of enrolled people (112x112 RGB, CPU)"
+    },
+    {
+      "file": "person_reid_youtu_2021nov_int8bq.onnx",
+      "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/person_reid_youtureid/person_reid_youtu_2021nov_int8bq.onnx",
+      "sha256": "2b88597426335e6cd625119bdda090f9d3497bc80ba5b8a8910f65b8ccc09471",
+      "size": 29203236,
+      "license": "Apache-2.0",
+      "source": "opencv/opencv_zoo (Tencent Youtu ReID, block-quantised by OpenCV)",
+      "use": "same-day person body Re-ID vectors on known-people cameras (128x256 RGB, CPU)"
     }
   ],
   "onnxruntime": {

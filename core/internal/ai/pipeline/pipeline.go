@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/appear"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/body"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/color"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/count"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/face"
@@ -65,6 +66,12 @@ type Engine struct {
 	// Faces, when set, recognises the enrolled people it is given (nil: the
 	// face models are missing).
 	Faces func([]proto.Person) *face.Collector
+	// Bodies, when set, extracts same-day body Re-ID vectors for active
+	// person tracks (nil falls back to spatial CIELAB + height descriptors).
+	Bodies func() *body.Observer
+	// DiscoverPeople runs face and body collection even when no people are
+	// enrolled yet (temporary Home Auto-Learn window).
+	DiscoverPeople bool
 	// Scenes gives every object the whole frame it was seen best in.
 	Scenes bool
 }

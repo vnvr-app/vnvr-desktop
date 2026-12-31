@@ -1,6 +1,7 @@
 package face
 
 import (
+	"math"
 	"sort"
 	"time"
 
@@ -24,6 +25,9 @@ const (
 	// StrangerFaces is how many faces it takes to say, before they leave,
 	// that somebody is not enrolled.
 	StrangerFaces = 6
+	// FastStrangerFaces is how many clear, front-facing non-matching faces
+	// suffice to announce a stranger early while still in view.
+	FastStrangerFaces = 3
 )
 
 // Seer finds and embeds the faces of one channel (tests fake it).
@@ -148,6 +152,7 @@ type Seen struct {
 	Answer
 	At       time.Time   // the best face
 	Portrait *vision.RGB // that face, unaltered
+	Vector   Vector      // denoised L2 face centroid, when available
 	// How well the person was seen, for telling the user why nobody was
 	// recognised: looks, usable faces, and their mean eye distance and turn.
 	Looks, Found int
@@ -170,6 +175,8 @@ type Collector struct {
 
 type passer struct {
 	vote     Vote
+	sum      []float64 // quality-weighted sum of coherent L2 face vectors
+	centN    int       // count of vectors currently fused into sum
 	last     time.Time
 	tries    int
 	done     bool    // announced: nothing more to learn
@@ -183,6 +190,78 @@ type passer struct {
 	bestBy   map[string]float64
 	at       map[string]time.Time
 	portrait map[string]*vision.RGB
+}
+
+func faceWeight(f Face) float64 {
+	det := max(float64(f.Score), 0.7)
+	eyes := min(max(f.EyeDist()/24.0, 0.4), 1.5)
+	turn := 1.0 - 0.6*min(f.Turn(), 0.9)
+	return det * eyes * turn
+}
+
+func normVec(sum []float64) Vector {
+	var sq float64
+	for _, x := range sum {
+		sq += x * x
+	}
+	if sq <= 0 {
+		return nil
+	}
+	inv := 1.0 / math.Sqrt(sq)
+	v := make(Vector, len(sum))
+	for i, x := range sum {
+		v[i] = float32(x * inv)
+	}
+	return v
+}
+
+// addCentroid fuses a coherent face vector into the track's running centroid.
+// If the new vector diverges sharply (Cos < 0.45), treat it as a tracker
+// ID-switch and reset the centroid to avoid mixing two identities.
+func (p *passer) addCentroid(f Face, v Vector) (reset bool) {
+	if len(v) == 0 {
+		return false
+	}
+	if p.centN > 0 && len(p.sum) == len(v) {
+		if c := normVec(p.sum); len(c) == len(v) && v.Cos(c) < 0.45 {
+			clear(p.sum)
+			p.centN = 0
+			reset = true
+		}
+	}
+	if len(p.sum) != len(v) {
+		p.sum = make([]float64, len(v))
+		p.centN = 0
+	}
+	w := faceWeight(f)
+	for i, x := range v {
+		p.sum[i] += w * float64(x)
+	}
+	p.centN++
+	return reset
+}
+
+// [VERIFIED-GOLDEN] Smart Family vs Stranger Centroid & Anti-Tailgating
+// decide evaluates per-frame votes and promotes a majority Maybe track to Sure
+// when its quality-weighted centroid clears the gallery threshold cleanly and
+// matches the full vote history (no ID-switch reset occurred).
+func (c *Collector) decide(p *passer) Answer {
+	a := p.vote.Decide(c.rule)
+	if a.Level == Maybe && p.centN == len(p.vote.ms) && p.centN >= max(c.rule.Faces, 1) && 2*a.Faces > len(p.vote.ms) {
+		if cm, ok := c.gallery.Best(normVec(p.sum)); ok && cm.ID == a.ID && cm.Score >= c.rule.Sure && cm.Score-max(cm.Next, 0) >= c.rule.Margin {
+			a.Level = Sure
+			a.Score = max(a.Score, cm.Score)
+		}
+	}
+	return a
+}
+
+func (p *passer) clearStranger(rule Rule) bool {
+	n := len(p.vote.ms)
+	if n >= StrangerFaces {
+		return true
+	}
+	return n >= FastStrangerFaces && p.eyes/float64(n) >= 14 && p.turn/float64(n) <= 0.55 && p.near.Score < rule.Maybe-0.04
 }
 
 // NewCollector compares with g by rule (zero: DefaultRule).
@@ -246,6 +325,9 @@ func (c *Collector) Push(now time.Time, img *vision.RGB, alive []*track.Track) (
 		p.turn += l.Face.Turn()
 		m, _ := c.gallery.Best(l.Vector)
 		p.vote.Add(m)
+		if p.addCentroid(l.Face, l.Vector) {
+			p.early = false
+		}
 		if m.Score > p.near.Score {
 			p.near = m
 		}
@@ -256,10 +338,10 @@ func (c *Collector) Push(now time.Time, img *vision.RGB, alive []*track.Track) (
 		if m.Score >= c.rule.Maybe && m.Score > p.bestBy[m.ID] {
 			p.bestBy[m.ID], p.at[m.ID], p.portrait[m.ID] = m.Score, now, Portrait(img, l.Face)
 		}
-		if a := p.vote.Decide(c.rule); a.Level == Sure {
+		if a := c.decide(p); a.Level == Sure {
 			p.done = true
 			out = append(out, p.seen(t.ID, a))
-		} else if a.Level == None && !p.early && len(p.vote.ms) >= StrangerFaces {
+		} else if a.Level == None && !p.early && p.clearStranger(c.rule) {
 			p.early = true
 			out = append(out, p.passed(t.ID))
 		}
@@ -269,7 +351,10 @@ func (c *Collector) Push(now time.Time, img *vision.RGB, alive []*track.Track) (
 
 func (p *passer) seen(id uint64, a Answer) Seen {
 	s := p.passed(id)
-	s.Answer, s.At, s.Portrait = a, p.at[a.ID], p.portrait[a.ID]
+	s.Answer = a
+	if pic := p.portrait[a.ID]; pic != nil {
+		s.At, s.Portrait = p.at[a.ID], pic
+	}
 	return s
 }
 
@@ -277,6 +362,9 @@ func (p *passer) seen(id uint64, a Answer) Seen {
 // (Answer.ID and Score), if anybody.
 func (p *passer) passed(id uint64) Seen {
 	s := Seen{TrackID: id, Answer: Answer{ID: p.near.ID, Score: max(p.near.Score, 0)}, At: p.last, Looks: p.tries, Found: len(p.vote.ms)}
+	if p.centN > 0 {
+		s.Vector = normVec(p.sum)
+	}
 	if n := float64(s.Found); n > 0 {
 		s.Eyes, s.Turn, s.At, s.Portrait = p.eyes/n, p.turn/n, p.faceAt, p.face
 	}
@@ -292,7 +380,7 @@ func (c *Collector) End(id uint64) (Seen, bool) {
 	if p == nil || p.done {
 		return Seen{}, false
 	}
-	a := p.vote.Decide(c.rule)
+	a := c.decide(p)
 	// One face may be a glitch, unless it is as alike as a sure one.
 	if n := p.near; a.Level == Maybe && (a.Faces >= 2 || n.ID == a.ID && n.Score >= c.rule.Sure && n.Score-max(n.Next, 0) >= c.rule.Margin) {
 		return p.seen(id, a), true

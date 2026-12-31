@@ -148,6 +148,9 @@ func debPackage(pkg, version, arch string, program []file) ([]byte, error) {
 		}
 		data = append(data, file{dst, b, 0o644})
 	}
+	if b, err := text(pkg, "vnvr-vm.conf"); err == nil {
+		data = append(data, file{"usr/share/doc/vnvr-server/vnvr-vm.conf", b, 0o644})
+	}
 	control := []file{
 		{name: "control", mode: 0o644, data: []byte(fmt.Sprintf(`Package: vnvr-server
 Version: %s
@@ -209,6 +212,9 @@ func tarball(pkg, version, arch string, program []file) ([]byte, error) {
 			return nil, err
 		}
 		files = append(files, file{top + name, b, 0o644})
+	}
+	if b, err := text(pkg, "vnvr-vm.conf"); err == nil {
+		files = append(files, file{top + "vnvr-vm.conf", b, 0o644})
 	}
 	return archive(files)
 }

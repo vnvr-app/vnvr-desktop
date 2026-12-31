@@ -161,7 +161,7 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 			return
 		}
 		maxSide := pipeline.MaxSide
-		if h.Large || h.Plates && s.Engine.Plates != nil || len(h.People) > 0 && s.Engine.Faces != nil {
+		if h.Large || h.Plates && s.Engine.Plates != nil || (len(h.People) > 0 || h.DiscoverPeople) && s.Engine.Faces != nil {
 			maxSide = pipeline.PlateMaxSide
 		}
 		f, err := pipeline.DecodeSize(ctx, s.FFmpeg, br, fps, s.HWAccel, maxSide)
@@ -201,6 +201,7 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 	}
 
 	base := *s.Engine
+	base.DiscoverPeople = h.DiscoverPeople
 	var own bool // the built-in model is among the channel's
 	if len(h.Models) == 0 || s.Source == nil {
 		own = true

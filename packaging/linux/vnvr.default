@@ -2,4 +2,9 @@
 # A second disk for recordings:   --web-root=/mnt/disk2
 # Open from Tailscale:            --web-allow=100.64.0.0/10
 # Open by a name of your own:     --web-host=camera.example.com
+# VM preset (NAT/L3 Mesh + shared RAM/CPU + envelope-wrapped Vault):
+#   --scan-subnets=192.168.1.0/24,192.168.10.0/24
+#   --ai-threads=2 --ai-fps=2 --ai-model=nano
+#   --min-free-gb=10
+#   --vault-passphrase-file=/etc/vnvr/vault.passphrase  (mode 0600; prefer LoadCredentialEncrypted= with vTPM)
 VNVR_ARGS=

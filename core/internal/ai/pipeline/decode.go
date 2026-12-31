@@ -66,16 +66,24 @@ func ffmpegArgs(input string, fps int, hwaccel string, maxSide int, timed bool) 
 	args := []string{"-hide_banner", "-loglevel", "error", "-nostats",
 		"-flags", "low_delay",
 		"-probesize", "1000000", "-analyzeduration", "1000000"}
+	// [VERIFIED-GOLDEN: vnvr-vm-ai-ffmpeg | 2026-12-31 | DO NOT MODIFY UNLESS TARGETED]
 	if hwaccel != "" {
 		args = append(args, "-hwaccel", hwaccel)
+	} else {
+		// Bound software decoder threads on high-vCPU VMs so N cameras do not spawn N*vCPU pools.
+		args = append(args, "-threads", "2")
 	}
 	scale := fmt.Sprintf("scale='if(gt(iw,ih),min(%d,iw),-2)':'if(gt(iw,ih),-2,min(%d,ih))'", maxSide, maxSide)
 	if timed {
 		args = append(args, "-copyts")
 	}
-	args = append(args, "-i", input, "-an", "-sn", "-dn",
-		"-vf", "fps="+strconv.Itoa(fps)+","+scale,
+	args = append(args, "-i", input, "-an", "-sn", "-dn")
+	if hwaccel == "" {
+		args = append(args, "-filter_threads", "1")
+	}
+	args = append(args, "-vf", "fps="+strconv.Itoa(fps)+","+scale,
 		"-pix_fmt", "rgb24", "-c:v", "ppm")
+	// [/VERIFIED-GOLDEN]
 	if timed {
 		args = append(args, "-stats_enc_pre:v", "pipe:2", "-stats_enc_pre_fmt:v", shotMark+"{n} {ti}")
 	}

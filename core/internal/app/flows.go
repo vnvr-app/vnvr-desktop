@@ -23,6 +23,7 @@ import (
 
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/ask"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/face"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/proto"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/rules"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/vision"
@@ -272,16 +273,33 @@ func (a *App) FlowTracks(deviceID string, channel int, msg proto.Message) {
 	}
 }
 
+// isStrangerFace reports whether an unrecognised track (already aggregated across
+// multiple looks by face.Collector) saw a clear enough face to rule out enrolled
+// people (score below face.DefaultRule.Maybe = 0.42).
+func isStrangerFace(m proto.Message) bool {
+	if float64(m.Score) >= face.DefaultRule.Maybe {
+		return false
+	}
+	if m.FaceFound >= face.FastStrangerFaces && m.FaceEyes >= 12 && m.FaceTurn <= 0.65 {
+		return true
+	}
+	return m.Type == proto.TypePasser && m.FaceFound >= 2 && m.FaceEyes >= 14 && m.FaceTurn <= 0.55
+}
+
 // flowFace passes on who was seen; name is empty for somebody not known.
 func (a *App) flowFace(deviceID string, channel int, msg proto.Message, name string) {
 	h := a.flows.Load()
 	if h == nil {
 		return
 	}
-	s := flows.FaceSeen{Cam: flows.Cam{Device: deviceID, Channel: channel}, At: msg.At, Result: flows.Unsure}
+	var key string
+	if msg.Key != 0 {
+		key = strconv.FormatUint(msg.Key, 10)
+	}
+	s := flows.FaceSeen{Cam: flows.Cam{Device: deviceID, Channel: channel}, Key: key, At: msg.At, Result: flows.Unsure}
 	if msg.Type == proto.TypePerson && msg.Confidence == "sure" {
 		s.Result, s.Person, s.Name = flows.Known, msg.Person, name
-	} else if msg.Type != proto.TypePerson && whyNot(msg) == "nobody" {
+	} else if msg.Type != proto.TypePerson && isStrangerFace(msg) {
 		s.Result = flows.Stranger
 	}
 	h.eng.Face(s)

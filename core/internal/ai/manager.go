@@ -87,8 +87,9 @@ type Options struct {
 	// changes with them (nil: the feature is off). Person is called when
 	// one was seen on a channel that has it on ("person" lines), or
 	// somebody was not recognised ("passer").
-	People func(ctx context.Context) ([]proto.Person, uint64)
-	Person func(deviceID string, channel int, msg proto.Message)
+	People         func(ctx context.Context) ([]proto.Person, uint64)
+	DiscoverPeople func(ctx context.Context) bool
+	Person         func(deviceID string, channel int, msg proto.Message)
 	// Appear, when set, is told what comes into view, its better pictures
 	// and when it leaves (start, picture and end lines), before the
 	// channel's cooldown; a message with no Type means everything left.
@@ -101,12 +102,16 @@ type Options struct {
 	Plates func(deviceID string, channel int, msg proto.Message)
 	Logger *slog.Logger
 	// FPS is how many frames per second are analysed (5). Channels with a
-	// counting line get at least CountFPS.
+	// counting line get at least CountFPS; channels recognising enrolled
+	// people get at least PeopleFPS.
 	FPS int
 	// CountFPS is the least rate of a channel with a counting line (10):
 	// at 5 fps a motorbike close to the camera moves too far between frames
 	// for the tracker, and most go uncounted (street videos, 2026-12-20).
 	CountFPS int
+	// PeopleFPS is the least rate of a channel recognising enrolled people (5),
+	// so VM deployments using a low default --ai-fps do not starve face capture.
+	PeopleFPS int
 	// Format is the video format sent to the sidecar ("" = fMP4; tests use
 	// "ppm"), and Clock how it stamps frames ("" = wall clock; tests use
 	// "media" with the frames' count).
@@ -162,12 +167,13 @@ type chanKey struct {
 func (k chanKey) String() string { return fmt.Sprintf("%s:%d", k.device, k.channel) }
 
 type feeder struct {
-	cancel context.CancelFunc
-	done   chan struct{}
-	cs     ChannelSettings // what the session was opened with
-	people []proto.Person  // recognised on it (nil: off, or nobody enrolled)
-	rev    uint64          // of people
-	res    resolved        // its models
+	cancel   context.CancelFunc
+	done     chan struct{}
+	cs       ChannelSettings // what the session was opened with
+	people   []proto.Person  // recognised on it (nil: off, or nobody enrolled)
+	discover bool            // Home Auto-Learn active on this channel
+	rev      uint64          // of people
+	res      resolved        // its models
 }
 
 // New returns a manager. Call Start to run it.
@@ -180,6 +186,9 @@ func New(o Options) *Manager {
 	}
 	if o.FPS <= 0 {
 		o.FPS = 5
+	}
+	if o.PeopleFPS <= 0 {
+		o.PeopleFPS = 5
 	}
 	if o.Reconcile <= 0 {
 		o.Reconcile = 30 * time.Second
@@ -604,6 +613,7 @@ func (m *Manager) reconcile(ctx context.Context) {
 	if m.o.People != nil {
 		people, rev = m.o.People(ctx)
 	}
+	discover := m.o.DiscoverPeople != nil && m.o.DiscoverPeople(ctx)
 	res := map[chanKey]resolved{}
 	for k, cs := range want {
 		res[k] = m.resolve(ctx, cs)
@@ -612,7 +622,7 @@ func (m *Manager) reconcile(ctx context.Context) {
 	var stop []*feeder
 	for k, f := range m.feeders {
 		cs, on := want[k]
-		if !on || !cs.same(f.cs) || !res[k].same(f.res) || cs.People && f.rev != rev {
+		if !on || !cs.same(f.cs) || !res[k].same(f.res) || cs.People && (f.rev != rev || f.discover != discover) {
 			stop = append(stop, f)
 			delete(m.feeders, k)
 			delete(m.chans, k)
@@ -639,6 +649,7 @@ func (m *Manager) reconcile(ctx context.Context) {
 		f := &feeder{cancel: fcancel, done: make(chan struct{}), cs: cs, rev: rev, res: res[k]}
 		if cs.People {
 			f.people = people
+			f.discover = discover
 		}
 		m.feeders[k] = f
 		m.chans[k] = &ChannelState{DeviceID: k.device, Channel: k.channel}
@@ -913,7 +924,8 @@ func (m *Manager) session(ctx context.Context, k chanKey, f *feeder) error {
 	if err != nil {
 		return err
 	}
-	name, release, err := m.acquire(ctx, k, cs.Plates || cs.Detail || len(people) > 0)
+	wantPeople := len(people) > 0 || f.discover
+	name, release, err := m.acquire(ctx, k, cs.Plates || cs.Detail || wantPeople)
 	if err != nil {
 		return fmt.Errorf("stream: %w", err)
 	}
@@ -929,10 +941,13 @@ func (m *Manager) session(ctx context.Context, k chanKey, f *feeder) error {
 		clock = "wall"
 	}
 	fps := m.o.FPS
+	if wantPeople {
+		fps = max(fps, m.o.PeopleFPS)
+	}
 	if len(zone.Lines(cs.Zones)) > 0 {
 		fps = max(fps, m.o.CountFPS)
 	}
-	hello := proto.Hello{V: proto.Version, Token: m.token, Channel: name, FPS: fps, Clock: clock, Format: m.o.Format, Filter: cs.Filter(), Rules: cs.activeRules(), Plates: cs.Plates, People: people, Tracks: m.o.Tracks != nil || m.o.Plates != nil, Scenes: m.o.Objects != nil,
+	hello := proto.Hello{V: proto.Version, Token: m.token, Channel: name, FPS: fps, Clock: clock, Format: m.o.Format, Filter: cs.Filter(), Rules: cs.activeRules(), Plates: cs.Plates, People: people, DiscoverPeople: f.discover, Tracks: m.o.Tracks != nil || m.o.Plates != nil, Scenes: m.o.Objects != nil,
 		Models: f.res.uses, Scoped: len(cs.Models) > 0, Large: cs.Detail}
 	if err := json.NewEncoder(conn).Encode(hello); err != nil {
 		return err
@@ -958,10 +973,10 @@ func (m *Manager) session(ctx context.Context, k chanKey, f *feeder) error {
 	})
 	defer stopRead()
 
-	if cs.People && len(people) == 0 {
+	if cs.People && !wantPeople {
 		m.chanUpdate(k, func(c *ChannelState) { c.People = "empty" })
 	}
-	ev := &channelEvents{m: m, k: k, open: map[uint64]model.Event{}, plates: cs.Plates, people: len(people) > 0,
+	ev := &channelEvents{m: m, k: k, open: map[uint64]model.Event{}, plates: cs.Plates, people: wantPeople,
 		cooldown: time.Duration(cs.CooldownSec) * time.Second, lastStart: map[model.EventKind]time.Time{}}
 	defer ev.endAll()
 	sc := bufio.NewScanner(conn)

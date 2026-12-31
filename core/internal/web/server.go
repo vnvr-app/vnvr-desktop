@@ -83,15 +83,60 @@ type Options struct {
 
 // Server is a running web interface.
 type Server struct {
-	uploading sync.Mutex // one upload at a time
-	o         Options
-	log       *slog.Logger
-	auth      *auth
-	cert      tls.Certificate
-	ln        net.Listener
-	http      *http.Server
-	hosts     map[string]bool
+	uploading  sync.Mutex // one upload at a time
+	o          Options
+	log        *slog.Logger
+	auth       *auth
+	cert       tls.Certificate
+	ln         net.Listener
+	http       *http.Server
+	hosts      map[string]bool
+	mediaTr    *http.Transport
+	mediaBufs  httputil.BufferPool
 }
+
+// [VERIFIED-GOLDEN: vnvr-vm-media-proxy | 2026-12-31 | DO NOT MODIFY UNLESS TARGETED]
+type mediaBufferPool struct {
+	pool sync.Pool
+}
+
+func (p *mediaBufferPool) Get() []byte {
+	if b, ok := p.pool.Get().(*[]byte); ok {
+		return *b
+	}
+	b := make([]byte, 64<<10)
+	return b
+}
+
+func (p *mediaBufferPool) Put(b []byte) {
+	if cap(b) >= 64<<10 {
+		b = b[:64<<10]
+		p.pool.Put(&b)
+	}
+}
+
+func newLoopbackMediaTransport() *http.Transport {
+	dialer := &net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}
+	return &http.Transport{
+		Proxy: nil,
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			conn, err := dialer.DialContext(ctx, network, addr)
+			if err != nil {
+				return nil, err
+			}
+			if tc, ok := conn.(*net.TCPConn); ok {
+				_ = tc.SetNoDelay(true)
+			}
+			return conn, nil
+		},
+		MaxIdleConns:        128,
+		MaxIdleConnsPerHost: 64,
+		IdleConnTimeout:     90 * time.Second,
+		ReadBufferSize:      64 << 10,
+		WriteBufferSize:     64 << 10,
+	}
+}
+// [/VERIFIED-GOLDEN]
 
 // New listens and serves until Close.
 func New(o Options) (*Server, error) {
@@ -113,7 +158,8 @@ func New(o Options) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{o: o, log: o.Logger.With("component", "web"), auth: a, hosts: map[string]bool{"localhost": true}}
+	s := &Server{o: o, log: o.Logger.With("component", "web"), auth: a, hosts: map[string]bool{"localhost": true},
+		mediaTr: newLoopbackMediaTransport(), mediaBufs: &mediaBufferPool{}}
 	if h, err := os.Hostname(); err == nil && h != "" {
 		h = strings.ToLower(h)
 		for _, suffix := range []string{"", ".local", ".lan", ".home.arpa"} {
@@ -180,6 +226,9 @@ func (s *Server) Close() {
 	defer cancel()
 	if s.http.Shutdown(ctx) != nil {
 		_ = s.http.Close()
+	}
+	if s.mediaTr != nil {
+		s.mediaTr.CloseIdleConnections()
 	}
 }
 
@@ -580,6 +629,9 @@ func (s *Server) media(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rp := &httputil.ReverseProxy{
+		Transport:     s.mediaTr,
+		BufferPool:    s.mediaBufs,
+		FlushInterval: -1,
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL.Scheme, pr.Out.URL.Host = "http", s.o.MediaAddr
 			pr.Out.URL.Path, pr.Out.URL.RawPath = "/"+kind+"/"+id, ""

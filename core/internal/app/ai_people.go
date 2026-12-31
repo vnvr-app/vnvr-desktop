@@ -32,10 +32,16 @@ type peopleHost struct {
 	store *people.Store
 	emb   Embedder
 
-	mu     sync.Mutex
-	recent []rpc.AIPasser // not recognised, newest last; never on disk
-	nextID int64
-	seen   seenPeople
+	mu             sync.Mutex
+	recent         []rpc.AIPasser // not recognised, newest last; never on disk
+	nextID         int64
+	seen           seenPeople
+	autoLearnUntil time.Time
+	autoLearnRead  bool
+	candidates     []faceCandidate
+	lastSelfCap    map[string]time.Time
+	bodyProfiles   map[string]*bodyProfile
+	lastFaceCam    map[string]time.Time // "<device>:<ch>:<personID>" -> last verified face time
 }
 
 // maxRecent bounds the people kept who were not recognised.
@@ -83,6 +89,7 @@ func (a *App) registerPeople(s *rpc.Server) {
 	s.Handle(rpc.MethodAIPeopleLearn, a.peopleLearn)
 	s.Handle(rpc.MethodAIPeopleActions, a.peopleActions)
 	s.Handle(rpc.MethodAIPeopleActionsTest, a.peopleActionsTest)
+	s.Handle(rpc.MethodAIPeopleAutoLearn, a.peopleAutoLearn)
 }
 
 func peopleErr(err error) error {
@@ -126,7 +133,7 @@ func (a *App) peopleList(ctx context.Context, _ *rpc.Session, raw json.RawMessag
 	if err != nil {
 		return nil, err
 	}
-	return rpc.AIPeopleList{People: ps, Review: n, Available: true, MaxPeople: people.MaxPeople, MaxFaces: people.MaxFaces, GoodFaces: people.GoodFaces}, nil
+	return a.buildPeopleList(ctx, h, ps, n), nil
 }
 
 func (a *App) peopleAdd(ctx context.Context, _ *rpc.Session, raw json.RawMessage) (any, error) {
@@ -180,7 +187,7 @@ func pictureReason(e proto.Embedding) string {
 		return "no_face"
 	case e.Faces > 1:
 		return "many_faces"
-	case e.Eyes < 24:
+	case e.Eyes < 16: // 16 px accepts 1080p door-camera snapshots while keeping SFace alignment reliable
 		return "small"
 	case e.Turn > 0.75:
 		return "turned"
@@ -348,30 +355,25 @@ func (a *App) peopleLearn(ctx context.Context, _ *rpc.Session, raw json.RawMessa
 	return res, nil
 }
 
-func (a *App) peopleReview(ctx context.Context, _ *rpc.Session, raw json.RawMessage) (any, error) {
-	var p rpc.AIPeopleReviewParams
-	h, err := a.peopleParams(raw, &p)
-	if err != nil {
-		return nil, err
-	}
+func (a *App) applyPeopleReview(ctx context.Context, h *peopleHost, id int64, right, learn bool) (rpc.AIFaceAddResult, error) {
 	var res rpc.AIFaceAddResult
-	if p.Right && p.Learn {
-		l, err := h.store.Seen(ctx, people.Query{ID: p.ID, Limit: 1})
+	if right && learn {
+		l, err := h.store.Seen(ctx, people.Query{ID: id, Limit: 1})
 		if err != nil {
-			return nil, err
+			return res, err
 		}
 		if len(l) == 0 {
-			return nil, peopleErr(people.ErrNotFound)
+			return res, peopleErr(people.ErrNotFound)
 		}
 		if res, err = a.enrol(ctx, h, l[0].PersonID, l[0].Picture, cameraReason); err != nil {
-			return nil, err
+			return res, err
 		}
 	}
-	if err := h.store.Answer(ctx, p.ID, p.Right); err != nil {
-		return nil, peopleErr(err)
+	if err := h.store.Answer(ctx, id, right); err != nil {
+		return res, peopleErr(err)
 	}
-	if l, err := h.store.Seen(ctx, people.Query{ID: p.ID, Limit: 1}); err == nil && len(l) == 1 {
-		if p.Right {
+	if l, err := h.store.Seen(ctx, people.Query{ID: id, Limit: 1}); err == nil && len(l) == 1 {
+		if right {
 			a.linkEvent(ctx, h, l[0].PersonID, l[0].DeviceID, l[0].Channel, l[0].At)
 		} else if e, err := h.emb.Embed(ctx, l[0].Picture); err == nil && e.Faces == 1 {
 			if err := h.store.AddWrong(ctx, l[0].PersonID, e.Model, e.Vector); err != nil {
@@ -383,6 +385,15 @@ func (a *App) peopleReview(ctx context.Context, _ *rpc.Session, raw json.RawMess
 	}
 	a.notify(rpc.NotifyAIPeople, struct{}{})
 	return res, nil
+}
+
+func (a *App) peopleReview(ctx context.Context, _ *rpc.Session, raw json.RawMessage) (any, error) {
+	var p rpc.AIPeopleReviewParams
+	h, err := a.peopleParams(raw, &p)
+	if err != nil {
+		return nil, err
+	}
+	return a.applyPeopleReview(ctx, h, p.ID, p.Right, p.Learn)
 }
 
 // People gives the AI manager everybody's vectors, and a revision that
@@ -418,10 +429,16 @@ func (a *App) RecordPerson(deviceID string, channel int, msg proto.Message) {
 	}
 	if msg.Type == proto.TypeStranger { // still in view: only scenarios need to know now
 		a.flowFace(deviceID, channel, msg, "")
+		a.tryAutoDiscover(deviceID, channel, msg)
 		return
 	}
 	if msg.Type == proto.TypePasser {
+		if matched, ok := a.matchBodyProfile(deviceID, channel, msg); ok {
+			a.recordBodyMatch(deviceID, channel, msg, matched)
+			return
+		}
 		a.flowFace(deviceID, channel, msg, "")
+		a.tryAutoDiscover(deviceID, channel, msg)
 		h.mu.Lock()
 		h.nextID++
 		h.recent = append(h.recent, rpc.AIPasser{ID: h.nextID, DeviceID: deviceID, Channel: channel, At: msg.At, Picture: msg.JPEG, Why: whyNot(msg),
@@ -447,6 +464,8 @@ func (a *App) RecordPerson(deviceID string, channel int, msg proto.Message) {
 		return
 	}
 	if x.Status == people.Sure {
+		h.learnBodyProfile(deviceID, channel, x.PersonID, msg)
+		a.tryAnchorSelfCapture(x.PersonID, msg)
 		h.recognised(deviceID, channel, msg.Key, model.PersonRef{ID: x.PersonID, Name: x.Name})
 		a.flowFace(deviceID, channel, msg, x.Name)
 		a.linkEvent(ctx, h, x.PersonID, deviceID, channel, msg.At)

@@ -124,14 +124,18 @@ type Options struct {
 	Login func() *Login
 	// RingBytes bounds each channel's pre-event buffer (48 MiB).
 	RingBytes int
+	// MinFreeBytes overrides the absolute pause floor (default pauseBelowBytes, 10 GiB).
+	MinFreeBytes uint64
 }
 
 const (
 	configKey = "rec.config"
 	// pauseBelowPercent and pauseBelowBytes stop recording on a nearly full
 	// disk, whatever the user's threshold.
-	pauseBelowPercent = 10
-	pauseBelowBytes   = 10 << 30
+	pauseBelowPercent     = 10
+	pauseBelowBytes       = 10 << 30
+	resumeHysteresisBytes = 512 << 20
+	resumeHysteresisPct   = 1
 )
 
 func channelKey(deviceID string, channel int) string {
@@ -207,6 +211,9 @@ func New(o Options) *Manager {
 	}
 	if o.RingBytes <= 0 {
 		o.RingBytes = defaultRingBytes
+	}
+	if o.MinFreeBytes == 0 {
+		o.MinFreeBytes = pauseBelowBytes
 	}
 	return &Manager{
 		o:        o,
@@ -830,7 +837,11 @@ func (r *rotator) close() {
 		return
 	}
 	f := r.f
-	_ = limited(ioWait, func() error { return errors.Join(f.Sync(), f.Close()) })
+	_ = limited(ioWait, func() error {
+		err := f.Sync()
+		dropPageCache(f)
+		return errors.Join(err, f.Close())
+	})
 	r.update(r.m.o.Now())
 	r.done()
 }
@@ -985,15 +996,21 @@ func (m *Manager) janitor(ctx context.Context) {
 			}
 		}
 	}
+	// [VERIFIED-GOLDEN: vnvr-vm-disk-hysteresis | 2026-12-31 | DO NOT MODIFY UNLESS TARGETED]
+	m.mu.Lock()
+	wasPaused := m.paused
+	m.mu.Unlock()
 	low := func() (bool, bool) {
 		l := m.lookAt(ctx, inUse)
 		free, total := l.free, l.total
 		if l.err != nil || total == 0 {
-			return false, false
+			return false, wasPaused
 		}
 		pct := free * 100 / total
-		return pct < uint64(cfg.MinFreePercent), pct < pauseBelowPercent || free < pauseBelowBytes
+		pause := shouldPauseDisk(wasPaused, pct, free, m.o.MinFreeBytes)
+		return pct < uint64(cfg.MinFreePercent), pause
 	}
+	// [/VERIFIED-GOLDEN]
 	// Oldest first, one file at a time, until free space is back over the
 	// threshold (at most 1000 files a pass). Only files of this folder: one
 	// used before may be on another disk, where deleting frees nothing here.
@@ -1034,6 +1051,16 @@ func (m *Manager) janitor(ctx context.Context) {
 		}
 		m.Changed()
 	}
+}
+
+func shouldPauseDisk(wasPaused bool, pct, free, minFreeBytes uint64) bool {
+	if minFreeBytes == 0 {
+		minFreeBytes = pauseBelowBytes
+	}
+	if wasPaused {
+		return pct < pauseBelowPercent+resumeHysteresisPct || free < minFreeBytes+resumeHysteresisBytes
+	}
+	return pct < pauseBelowPercent || free < minFreeBytes
 }
 
 // existingDiskFree measures the disk of dir, or of its nearest existing

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/netip"
 	"slices"
 	"sort"
 	"strconv"
@@ -38,6 +39,7 @@ var CommonPorts = []int{80, 443, 554, 8080, 22, 53, 445, 3389, 9100, 62078}
 type HostOptions struct {
 	Timeout    time.Duration // listen time for the protocol scan; 0 means DefaultTimeout
 	Interfaces []string
+	Subnets    []netip.Prefix // optional routed RFC1918 /24 prefixes
 
 	// Tests.
 	scan   func(ctx context.Context, opts Options) ([]model.Found, error)
@@ -65,7 +67,7 @@ func ScanHosts(ctx context.Context, opts HostOptions) ([]Host, error) {
 		}
 		ifaces = selectInterfaces(cands, opts.Interfaces)
 	}
-	if len(ifaces) == 0 {
+	if len(ifaces) == 0 && len(opts.Subnets) == 0 {
 		return nil, errors.New("discovery: no usable network interface")
 	}
 	var names []string
@@ -88,7 +90,7 @@ func ScanHosts(ctx context.Context, opts HostOptions) ([]Host, error) {
 		if scan == nil {
 			scan = Scan
 		}
-		found, scanErr = scan(ctx, Options{Timeout: opts.Timeout, Interfaces: names, Scanners: append(DefaultScanners(), SSDPScanner{})})
+		found, scanErr = scan(ctx, Options{Timeout: opts.Timeout, Interfaces: names, Subnets: opts.Subnets, Scanners: append(DefaultScanners(), SSDPScanner{})})
 	}()
 	for _, ii := range ifaces {
 		wg.Add(1)
@@ -133,6 +135,13 @@ func ScanHosts(ctx context.Context, opts HostOptions) ([]Host, error) {
 		for _, ii := range ifaces {
 			if ii.Net.Contains(a) {
 				return ii.Iface.Name, true
+			}
+		}
+		if na, err := netip.ParseAddr(ip); err == nil {
+			for _, pf := range opts.Subnets {
+				if pf.Contains(na) {
+					return "routed", true
+				}
 			}
 		}
 		return "", false

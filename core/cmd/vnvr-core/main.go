@@ -19,10 +19,12 @@ import (
 	"github.com/vnvr-app/vnvr-desktop/core/internal/keepawake"
 	"io"
 	"log/slog"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -83,8 +85,15 @@ type config struct {
 	Go2rtc    string // go2rtc binary; empty means stream.DefaultBinary()
 	AI        string // vnvr-ai binary; empty means ai.DefaultBinary(), "off" disables
 	DevOrigin string // extra allowed browser origin for the media gateway (dev only)
-	MediaDir  string // where clips and pictures go; empty means the user's Movies/Videos and Pictures
-	Web       webConfig
+	MediaDir string // where clips and pictures go; empty means the user's Movies/Videos and Pictures
+	Web      webConfig
+	// VM-optimized optional flags (all default to upstream behavior when unset).
+	ScanSubnets         []netip.Prefix
+	AIThreads           int
+	AIFPS               int
+	AIModel             string
+	VaultPassphraseFile string
+	MinFreeGB           int
 	// onServer, if set, sees the API server once every method is registered
 	// (tests).
 	onServer func(*rpc.Server)
@@ -108,6 +117,12 @@ func parseFlags(args []string) (config, error) {
 	fs.StringVar(&c.Go2rtc, "go2rtc", "", "path to the go2rtc binary (default: next to vnvr-core, else core/third_party/bin/<os>_<arch>)")
 	fs.StringVar(&c.DevOrigin, "dev-origin", "", "extra browser origin allowed by the media gateway, e.g. http://localhost:1420 (development only)")
 	fs.StringVar(&c.MediaDir, "media-dir", "", "folder for saved clips and pictures (default: VNVR in the user's Movies/Videos and Pictures folders)")
+	scanSubnetsRaw := fs.String("scan-subnets", "", "comma-separated routed RFC1918 /24 subnets to probe for cameras (e.g. 192.168.10.0/24)")
+	fs.IntVar(&c.AIThreads, "ai-threads", 0, "CPU threads per AI inference (0: auto cgroup-aware, capped at 2)")
+	fs.IntVar(&c.AIFPS, "ai-fps", 0, "AI frames analysed per second (0: default 5; VM canary: 2)")
+	fs.StringVar(&c.AIModel, "ai-model", "", "AI model override: auto, nano or s416")
+	fs.StringVar(&c.VaultPassphraseFile, "vault-passphrase-file", "", "private file (0600) holding the passphrase to wrap/unlock vault.key.sealed")
+	fs.IntVar(&c.MinFreeGB, "min-free-gb", 10, "pause local recording below this many GiB free (1..100)")
 	webFlags := c.Web.register(fs)
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {
@@ -139,6 +154,27 @@ func parseFlags(args []string) (config, error) {
 	c.DataDir = abs
 	if err := webFlags(); err != nil {
 		return c, err
+	}
+	if raw := list(*scanSubnetsRaw); len(raw) > 0 {
+		subs, err := discovery.ParsePrivateSubnets(raw)
+		if err != nil {
+			return c, fmt.Errorf("--scan-subnets: %w", err)
+		}
+		c.ScanSubnets = subs
+	}
+	if c.AIThreads < 0 || c.AIThreads > 32 {
+		return c, errors.New("--ai-threads must be between 0 and 32")
+	}
+	if c.AIFPS != 0 && (c.AIFPS < 1 || c.AIFPS > 15) {
+		return c, errors.New("--ai-fps must be 0 or between 1 and 15")
+	}
+	switch c.AIModel {
+	case "", "auto", "nano", "s416":
+	default:
+		return c, fmt.Errorf("--ai-model must be auto, nano or s416, got %q", c.AIModel)
+	}
+	if c.MinFreeGB < 1 || c.MinFreeGB > 100 {
+		return c, errors.New("--min-free-gb must be between 1 and 100")
 	}
 	if c.Web.Addr != "" && c.MediaDir == "" {
 		// A server has no Movies folder of a user to put clips in.
@@ -188,13 +224,22 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 	// data folder: the macOS Keychain would ask for the login password for
 	// every new test binary.
 	vo := vault.Options{Dir: filepath.Join(c.DataDir, "vault")}
+	passphrase, err := vault.ReadPassphraseSources(os.Getenv("CREDENTIALS_DIRECTORY"), c.VaultPassphraseFile)
+	if err != nil {
+		return fmt.Errorf("vault passphrase: %w", err)
+	}
+	if len(passphrase) > 0 {
+		vo.Passphrase = passphrase
+		vo.UseEnvelope = true
+	}
 	var v vault.Vault
-	var err error
 	if c.Fake || c.fileVault {
 		v, err = vault.OpenFileVault(vo)
 	} else {
 		v, err = vault.Open(vo)
 	}
+	vault.ZeroBytes(passphrase)
+	vo.Passphrase = nil
 	if err != nil {
 		return fmt.Errorf("open vault: %w", err)
 	}
@@ -271,10 +316,10 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 			deps.Phones = phones
 		}
 		deps.Scan = func(ctx context.Context, d time.Duration) ([]model.Found, error) {
-			return discovery.Scan(ctx, discovery.Options{Timeout: d})
+			return discovery.Scan(ctx, discovery.Options{Timeout: d, Subnets: c.ScanSubnets})
 		}
 		deps.ScanHosts = func(ctx context.Context, d time.Duration) ([]model.Host, error) {
-			return discovery.ScanHosts(ctx, discovery.HostOptions{Timeout: d})
+			return discovery.ScanHosts(ctx, discovery.HostOptions{Timeout: d, Subnets: c.ScanSubnets})
 		}
 		deps.Streams = sidecar
 		deps.SetDebug = func(on bool) { setDebug(on); sidecar.SetDebug(on) }
@@ -383,7 +428,14 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 			bin = ai.DefaultBinary()
 		}
 		opts := ai.Options{Binary: bin, Store: st, Streams: a.AIStreams(), EventDir: deps.EventDir, Notify: a.NotifyEvent, Logger: log, OnChange: a.NotifyAIStatus,
-			Objects: a.RecordObject, Violation: a.RecordViolation, People: a.People, Person: a.RecordPerson, Away: a.Away, Tracks: a.LiveTracks, Appear: a.FlowAppear, Plates: a.FlowTracks}
+			FPS: c.AIFPS,
+			Objects: a.RecordObject, Violation: a.RecordViolation, People: a.People, DiscoverPeople: a.DiscoverPeople, Person: a.RecordPerson, Away: a.Away, Tracks: a.LiveTracks, Appear: a.FlowAppear, Plates: a.FlowTracks}
+		if c.AIThreads > 0 {
+			opts.Args = append(opts.Args, "-threads", strconv.Itoa(c.AIThreads))
+		}
+		if c.AIModel != "" {
+			opts.Args = append(opts.Args, "-model", c.AIModel)
+		}
 		// A server has no app window to be closed: its AI always runs.
 		if c.Web.Addr == "" {
 			a.SetLocalClients(srv.LocalClients)
@@ -475,7 +527,7 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 
 	if sq, ok := any(st).(recorder.Store); ok {
 		awake := keepawake.New(log)
-		rec := recorder.New(recorder.Options{Store: sq, Streams: a.RecorderStreams(), DefaultDir: defaultRecordingDir(c.MediaDir), Logger: log, Awake: awake.Set, Login: app.RecordingLogin(v)})
+		rec := recorder.New(recorder.Options{Store: sq, Streams: a.RecorderStreams(), DefaultDir: defaultRecordingDir(c.MediaDir), Logger: log, Awake: awake.Set, Login: app.RecordingLogin(v), MinFreeBytes: uint64(c.MinFreeGB) << 30})
 		if err := rec.Start(ctx); err != nil {
 			return fmt.Errorf("start recorder: %w", err)
 		}

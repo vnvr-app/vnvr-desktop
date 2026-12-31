@@ -125,6 +125,8 @@ type Deps struct {
 	// TelegramAPI is the Telegram Bot API base URL (notify.DefaultBotAPI
 	// when empty); tests point it at an httptest server.
 	TelegramAPI string
+	// TelegramPoll overrides the Telegram control long-poll wait (tests only).
+	TelegramPoll time.Duration
 	// ZaloChat carries what Zalo Chat sends; nil means the network. Tests pass a stand-in.
 	ZaloChat http.RoundTripper
 	// Now is the clock of receiving a handover; nil means time.Now.
@@ -220,7 +222,8 @@ type App struct {
 	// scanMsgs: Playback scans that send a message when they end.
 	scanMsgs scanNotify
 
-	alerts *notify.Notifier // Telegram alerts
+	alerts   *notify.Notifier // Telegram alerts
+	snapBusy atomic.Bool      // limits concurrent Telegram /snap captures
 
 	sec  securityState  // security health check
 	inst installerState // installer mode: shared login, bulk add
@@ -329,6 +332,8 @@ func New(d Deps) *App {
 		Devices:     d.Store,
 		Picture:     a.eventPicture,
 		BaseURL:     d.TelegramAPI,
+		CommandPoll: d.TelegramPoll,
+		Control:     a.handleTelegramControl,
 		Logger:      d.Logger,
 		PictureWait: d.AlertPictureWait,
 		Live:        a.liveWants,

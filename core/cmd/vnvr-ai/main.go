@@ -74,7 +74,7 @@ func main() {
 		maxSide  = flag.Int("maxside", pipeline.MaxSide, "long side of decoded frames (-file; tests only)")
 		accel    = flag.Bool("accel", true, "use the platform's accelerator (CoreML, DirectML) when available")
 		hw       = flag.Bool("hwdecode", true, "decode video with the GPU when available")
-		threads  = flag.Int("threads", 1, "CPU threads per inference")
+		threads  = flag.Int("threads", 0, "CPU threads per inference (0: auto cgroup-aware, capped at 2)")
 		file     = flag.String("file", "", "analyse this video file instead of serving")
 		fps      = flag.Int("fps", 5, "frames analysed per second (-file)")
 		out      = flag.String("out", "", "write event pictures here (-file)")
@@ -92,6 +92,7 @@ func main() {
 		chkHTTP  = flag.String("check-http", "", "check the HTTP plugin in this settings file, print one JSON line and exit")
 	)
 	flag.Parse()
+	*threads = resolveThreads(*threads)
 	plateDetFile = *plateDet
 	if *maxSide > 0 {
 		pipeline.DecodeSide = *maxSide
@@ -418,7 +419,7 @@ func setup(modelsDir, lib, which string, accel bool, threads int) (*pipeline.Eng
 		return nil, info, nil, err
 	}
 	if fc != nil {
-		eng.Faces, info.faces = fc.collector, fc
+		eng.Faces, eng.Bodies, info.faces = fc.collector, fc.bodies, fc
 	}
 	cleanup := func() {
 		fc.close()

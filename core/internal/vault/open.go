@@ -13,6 +13,10 @@ type Options struct {
 	// Passphrase, when set on a platform that uses FileVault, derives the key
 	// with Argon2id instead of reading a key file.
 	Passphrase []byte
+	// UseEnvelope wraps the random 32-byte master key in vault.key.sealed
+	// using Passphrase (Argon2id + XChaCha20-Poly1305) and atomically migrates
+	// any existing plaintext vault.key without rewriting secrets/*.sec.
+	UseEnvelope bool
 }
 
 // Open returns the native vault for this platform:

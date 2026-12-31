@@ -95,12 +95,13 @@ function quietTo(f: QuietForm): { quietStart?: string; quietEnd?: string } {
 export interface IdentityForm extends QuietForm {
   name: string;
   enabled: boolean;
+  control: boolean;
   token: string;
   chats: NotifyChat[];
 }
 
 export function identityFormFrom(i: NotifyIdentity): IdentityForm {
-  return { name: i.name, enabled: i.enabled, token: '', chats: i.chats.map((c) => ({ ...c })), ...quietFrom(i) };
+  return { name: i.name, enabled: i.enabled, control: !!i.control, token: '', chats: i.chats.map((c) => ({ ...c })), ...quietFrom(i) };
 }
 
 /** The notify.identity.set body; the token is sent only when a new one was typed. */
@@ -109,7 +110,7 @@ export function toIdentitySet(id: string, f: IdentityForm): NotifyIdentitySet {
   return {
     id, name: f.name.trim(), enabled: f.enabled,
     chats: f.chats.map((c) => ({ id: c.id, ...(c.name?.trim() ? { name: c.name.trim() } : {}) })),
-    ...quietTo(f), ...(token ? { token } : {}),
+    ...quietTo(f), ...(f.control ? { control: true } : {}), ...(token ? { token } : {}),
   };
 }
 

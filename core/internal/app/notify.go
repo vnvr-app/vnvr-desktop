@@ -95,8 +95,12 @@ func (a *App) identityView(i notify.IdentityView) rpc.NotifyIdentity {
 	for k, c := range i.Chats {
 		chats[k] = rpc.NotifyChat(c)
 	}
+	var mutedUntil string
+	if i.MutedUntil > time.Now().Unix() {
+		mutedUntil = time.Unix(i.MutedUntil, 0).UTC().Format(time.RFC3339)
+	}
 	return rpc.NotifyIdentity{ID: i.ID, Provider: i.Provider, Name: i.Name, Enabled: i.Enabled, Chats: chats, QuietStart: i.QuietStart, QuietEnd: i.QuietEnd,
-		Account: i.Account, TokenMasked: i.Masked, State: state, UsedBy: a.flowsSendingAs(i.ID)}
+		Control: i.Control, MutedUntil: mutedUntil, Account: i.Account, TokenMasked: i.Masked, State: state, UsedBy: a.flowsSendingAs(i.ID)}
 }
 
 func (a *App) identityResult(ctx context.Context, id string) (any, error) {
@@ -115,12 +119,15 @@ func (a *App) notifyIdentitySet(ctx context.Context, x *rpc.Session, raw json.Ra
 	if err := rpc.DecodeParams(raw, &p); err != nil {
 		return nil, err
 	}
-	i := notify.Identity{ID: p.ID, Provider: p.Provider, Name: p.Name, Enabled: p.Enabled, QuietStart: p.QuietStart, QuietEnd: p.QuietEnd}
+	i := notify.Identity{ID: p.ID, Provider: p.Provider, Name: p.Name, Enabled: p.Enabled, QuietStart: p.QuietStart, QuietEnd: p.QuietEnd, Control: p.Control}
 	for _, c := range p.Chats {
 		i.Chats = append(i.Chats, notify.Chat(c))
 	}
 	now, _ := a.alerts.Identity(ctx, p.ID)
-	if p.ID == "" || p.Token != nil && strings.TrimSpace(*p.Token) != "" ||
+	if p.ID != "" {
+		i.MutedUntil = now.MutedUntil
+	}
+	if p.ID == "" || (p.Control && !now.Control) || p.Token != nil && strings.TrimSpace(*p.Token) != "" ||
 		slices.ContainsFunc(i.Chats, func(c notify.Chat) bool {
 			return !slices.ContainsFunc(now.Chats, func(x notify.Chat) bool { return x.ID == strings.TrimSpace(c.ID) })
 		}) {

@@ -920,6 +920,9 @@ export interface NotifyIdentity {
   /** "HH:MM" local time; both empty means no quiet hours. */
   quietStart?: string;
   quietEnd?: string;
+  /** Allows linked private chats of this Telegram bot to control VNVR. */
+  control?: boolean;
+  mutedUntil?: string;
   /** The bot's or the Zalo account's own name. */
   account?: string;
   /** Bot id and the last characters only, e.g. "123456:••••abcd". */
@@ -930,7 +933,7 @@ export interface NotifyIdentity {
   usedBy: string[];
 }
 /** notify.identity.set: without id a new bot (provider and token needed); token omitted keeps the saved one. */
-export interface NotifyIdentitySet extends Pick<NotifyIdentity, 'name' | 'enabled' | 'chats' | 'quietStart' | 'quietEnd'> {
+export interface NotifyIdentitySet extends Pick<NotifyIdentity, 'name' | 'enabled' | 'chats' | 'quietStart' | 'quietEnd' | 'control'> {
   id?: string;
   provider?: IdentityProvider;
   token?: string;
@@ -1147,6 +1150,7 @@ export interface Methods {
   'ai.people.actions.test': [{ id: string; actions: PersonActions }, { sent: string[] }];
   'ai.people.recent': [Record<string, never>, { recent: Passer[]; minutes: number }];
   'ai.people.learn': [{ id: number; personId: string }, FaceAddResult];
+  'ai.people.autolearn.set': [{ hours: number; agreed?: boolean }, PeopleList];
   'ai.people.rename': [{ id: string; name: string }, Record<string, never>];
   'ai.people.remove': [{ id: string }, Record<string, never>];
   'ai.people.face.add': [{ personId: string; data: string }, FaceAddResult];
@@ -2781,6 +2785,8 @@ export interface PeopleList {
   maxPeople: number;
   maxFaces: number;
   goodFaces: number;
+  autoLearnUntil?: string;
+  bodyProfiles?: number;
 }
 export interface PeopleSeen {
   seen: PersonSeen[];

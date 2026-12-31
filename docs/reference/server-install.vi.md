@@ -120,6 +120,12 @@ Debian và LXC: sửa dòng `VNVR_ARGS=` trong `/etc/default/vnvr`, rồi
 | `--web-root=/mnt/disk2` | thêm thư mục cho bản ghi hoặc sao lưu |
 | `--web-cert=… --web-key=…` | dùng chứng chỉ riêng |
 | `--web-http --web-trusted-proxy=192.168.1.5` | đặt sau reverse proxy ở địa chỉ đó |
+| `--scan-subnets=192.168.1.0/24,192.168.10.0/24` | quét TCP camera xuyên subnet định tuyến (chỉ RFC1918 `/24`, tối đa 8 dải) cho VM NAT / L3 Mesh |
+| `--ai-threads=2 --ai-fps=2 --ai-model=nano` | giới hạn luồng ONNX CPU (`0`: tự động theo cgroup `cpu.max`, tối đa `2`) và giảm FPS AI cho VM |
+| `--min-free-gb=10` | ngưỡng dung lượng trống tối thiểu (`1..100` GiB) để tạm dừng ghi hình, có hysteresis chống bật/tắt liên tục |
+| `--vault-passphrase-file=/etc/vnvr/vault.passphrase` | bọc khóa chính Vault vào `vault.key.sealed` (hoặc dùng `CREDENTIALS_DIRECTORY/vault-passphrase`). Lưu ý: nếu VM **không có vTPM**, khóa giải mã của `systemd-creds` vẫn nằm trên ổ đĩa ảo `.vhdx` — chỉ an toàn thật sự trước lộ snapshot khi có vTPM hoặc nạp mật khẩu từ nguồn ngoài |
+
+Giới hạn cgroup v2 tùy chọn cho VM chia sẻ RAM/CPU được cung cấp tại `/usr/share/doc/vnvr-server/vnvr-vm.conf` (sao chép vào `/etc/systemd/system/vnvr.service.d/10-vm.conf` rồi `systemctl daemon-reload && systemctl restart vnvr`).
 
 Nếu không có cờ cuối, máy chủ chỉ trả lời địa chỉ mạng riêng và chỉ qua HTTPS.
 

@@ -976,6 +976,10 @@ export class CoreClient {
   learnPerson(id: number, personId: string) {
     return this.call('ai.people.learn', { id, personId });
   }
+  /** Starts (hours 1..72, agreed=true) or locks (hours=0) Home Auto-Learn. */
+  setPeopleAutoLearn(hours: number, agreed = false) {
+    return this.call('ai.people.autolearn.set', { hours, ...(hours > 0 ? { agreed } : {}) });
+  }
   setKnownPeople(deviceId: string, channel: number, people: boolean) {
     return this.call('ai.settings.set', { deviceId, channel, people, ...(people ? { enabled: true } : {}) });
   }

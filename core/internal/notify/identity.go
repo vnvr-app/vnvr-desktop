@@ -51,6 +51,10 @@ type Identity struct {
 	Chats      []Chat `json:"chats"`
 	QuietStart string `json:"quietStart,omitempty"`
 	QuietEnd   string `json:"quietEnd,omitempty"`
+	// Control enables 2-way Telegram remote control from linked private chats.
+	Control bool `json:"control,omitempty"`
+	// MutedUntil (Unix seconds) temporarily snoozes outgoing alerts (0: off).
+	MutedUntil int64 `json:"mutedUntil,omitempty"`
 	// Account and AccountID are the bot, or the Zalo account, it signs in as.
 	Account   string `json:"account,omitempty"`
 	AccountID string `json:"accountId,omitempty"`
@@ -124,6 +128,9 @@ func (i *Identity) normalize() error {
 		return invalidf("at most %d chats", maxChats)
 	}
 	i.Chats = chats
+	if i.Provider != Telegram {
+		i.Control = false
+	}
 	i.Name = cmp.Or(cut(i.Name, maxName), cut(i.Account, maxName), providerNames[i.Provider])
 	return checkQuiet(i.QuietStart, i.QuietEnd)
 }
@@ -360,7 +367,11 @@ func (n *Notifier) SetIdentity(ctx context.Context, i Identity, token *string) (
 			}
 		}
 	}
-	return n.put(ctx, i, token)
+	got, err := n.put(ctx, i, token)
+	if err == nil {
+		n.syncControl()
+	}
+	return got, err
 }
 
 // RemoveIdentity forgets an identity and its secret. A Zalo account is signed
@@ -390,6 +401,7 @@ func (n *Notifier) RemoveIdentity(ctx context.Context, id string) error {
 	if i.Provider == ZaloChat {
 		go n.signOut(acc, i.secret, i.Lost)
 	}
+	n.syncControl()
 	return err
 }
 
@@ -418,6 +430,7 @@ func (n *Notifier) lost(ctx context.Context, id string, is bool) {
 	if n.o.Changed != nil {
 		n.o.Changed(who)
 	}
+	n.syncControl()
 }
 
 // sendAs sends to one chat of an identity, once.

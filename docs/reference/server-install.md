@@ -123,6 +123,12 @@ Debian and LXC: in `/etc/default/vnvr`, line `VNVR_ARGS=`, then
 | `--web-root=/mnt/disk2` | another folder for recordings or backups |
 | `--web-cert=… --web-key=…` | your own certificate |
 | `--web-http --web-trusted-proxy=192.168.1.5` | behind a reverse proxy at that address |
+| `--scan-subnets=192.168.1.0/24,192.168.10.0/24` | TCP vendor-port discovery across routed RFC1918 `/24` subnets (max 8) for NAT VMs / L3 Mesh |
+| `--ai-threads=2 --ai-fps=2 --ai-model=nano` | bound ONNX CPU threads (`0`: cgroup `cpu.max` aware, capped at `2`) and AI FPS on VMs |
+| `--min-free-gb=10` | absolute free-space pause floor (`1..100` GiB) with resume hysteresis |
+| `--vault-passphrase-file=/etc/vnvr/vault.passphrase` | wrap the master Vault key in `vault.key.sealed` (or supply `CREDENTIALS_DIRECTORY/vault-passphrase`). Note: without a vTPM, `systemd-creds` host-key encryption remains recoverable from the same VM disk image/snapshot |
+
+Opt-in shared-VM cgroup v2 limits live at `/usr/share/doc/vnvr-server/vnvr-vm.conf` (copy to `/etc/systemd/system/vnvr.service.d/10-vm.conf`, then `systemctl daemon-reload && systemctl restart vnvr`).
 
 Without the last one, only private network addresses are answered and only
 over HTTPS.

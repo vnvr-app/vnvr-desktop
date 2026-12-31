@@ -81,10 +81,21 @@ export function setMseSocketFactory(factory: SocketFactory): void {
   socketFactory = factory;
 }
 
+// [VERIFIED-GOLDEN: vnvr-vm-mse-ws | 2026-12-31 | DO NOT MODIFY UNLESS TARGETED]
+/** Resolves relative WebSocket paths against window.location for legacy/TV WebViews. */
+export function resolveSocketUrl(url: string, loc?: Pick<Location, 'protocol' | 'host'>): string {
+  if (!url.startsWith('/')) return url;
+  const target = loc ?? (globalThis as { location?: Pick<Location, 'protocol' | 'host'> }).location;
+  if (!target?.host) return url;
+  const scheme = target.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${scheme}//${target.host}${url}`;
+}
+
 /** The gateway's WebSocket, or the mock's. */
 export function openSocket(url: string): MseSocket {
-  return socketFactory(url);
+  return socketFactory(resolveSocketUrl(url));
 }
+// [/VERIFIED-GOLDEN]
 
 /**
  * go2rtc names FLAC and Opus in lower case; WebKit only knows them as fLaC and
@@ -211,7 +222,7 @@ export class MsePlayer implements Player {
     await new Promise<void>((resolve) => ms.addEventListener('sourceopen', () => resolve(), { once: true }));
     if (this.stopped) return;
 
-    const ws = socketFactory(withToken(this.url, this.token));
+    const ws = openSocket(withToken(this.url, this.token));
     ws.binaryType = 'arraybuffer';
     this.ws = ws;
 

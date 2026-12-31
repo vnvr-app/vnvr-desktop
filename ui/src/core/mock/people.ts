@@ -34,6 +34,7 @@ export class MockPeople {
   people: (KnownPerson & { hair: string })[] = [];
   seen: PersonSeen[] = [];
   recent: Passer[] = [];
+  autoLearnUntil = '';
   now = () => Date.now();
   private seq = 1;
 
@@ -69,7 +70,14 @@ export class MockPeople {
         return structuredClone({ ...p, ...(last ? { lastSeen: { ...last, picture: undefined } } : {}) });
       }),
       review: this.review(), available: true, maxPeople: MAX_PEOPLE, maxFaces: MAX_FACES, goodFaces: 5,
+      ...(this.autoLearnUntil ? { autoLearnUntil: this.autoLearnUntil } : {}),
     }),
+    'ai.people.autolearn.set': (p: { hours: number; agreed?: boolean }) => {
+      if (p?.hours !== 0 && (!(p?.hours >= 1 && p?.hours <= 72) || p?.agreed !== true)) throw bad('Invalid parameters');
+      this.autoLearnUntil = p.hours > 0 ? new Date(this.now() + p.hours * 3600_000).toISOString() : '';
+      this.changed();
+      return this.handlers['ai.people.list']({});
+    },
     'ai.people.add': (p: { name: string; agreed: boolean }) => {
       if (p?.agreed !== true) throw bad('Invalid parameters');
       if (this.people.length >= MAX_PEOPLE) throw bad('The memory is full');

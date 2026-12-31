@@ -241,6 +241,71 @@ func TestFace(t *testing.T) {
 	}
 }
 
+func TestFaceTailgatingAndCoPresence(t *testing.T) {
+	// 1. Tailgating: family track "1" leaves, stranger track "2" enters 2s later
+	// (within faceBefore = 5s). Track "2" must not inherit track "1"'s Known verdict.
+	d := &fake{}
+	run(t, flow(t, Cfg{Rest: 0, Busy: BusyBoth}, "s.out>p p.yes>f f.known>a f.stranger>b f.unsure>c",
+		n("p", See, Cfg{Class: "person"}), n("f", Face, Cfg{Wait: 5}),
+		n("a", Mark, Cfg{Label: "known"}), n("b", Mark, Cfg{Label: "stranger"}), n("c", Mark, Cfg{Label: "unsure"})), d,
+		func(e *Engine, runs func() []Run) {
+			e.Appear("1", person(time.Now()))
+			time.Sleep(time.Second)
+			e.Face(FaceSeen{Cam: cam, Key: "1", At: time.Now(), Person: "p1", Name: "An", Result: Known})
+			e.Gone(cam, "1")
+			time.Sleep(2 * time.Second)
+			e.Appear("2", person(time.Now()))
+			time.Sleep(10 * time.Second)
+			runs()
+			got := d.list()
+			if len(got) != 2 || got[0] != "mark:known" || got[1] != "mark:unsure" {
+				t.Fatalf("tailgating bypass: want [mark:known mark:unsure], got %v", got)
+			}
+		})
+
+	// 2. Co-presence (Stranger-wins): track "1" (family) and track "2" (stranger)
+	// are in view together; Rest/BusySkip starts only one run on track "1".
+	// Even though track "1" resolves Known first, waitFace waits during the grace
+	// window and switches to Stranger when track "2" resolves Stranger.
+	d = &fake{}
+	run(t, flow(t, Cfg{Rest: 60, Busy: BusySkip}, "s.out>p p.yes>f f.known>a f.stranger>b f.unsure>c",
+		n("p", See, Cfg{Class: "person"}), n("f", Face, Cfg{Wait: 6}),
+		n("a", Mark, Cfg{Label: "known"}), n("b", Mark, Cfg{Label: "stranger"}), n("c", Mark, Cfg{Label: "unsure"})), d,
+		func(e *Engine, runs func() []Run) {
+			now := time.Now()
+			e.Appear("1", person(now))
+			e.Appear("2", person(now))
+			time.Sleep(500 * time.Millisecond)
+			e.Face(FaceSeen{Cam: cam, Key: "1", At: time.Now(), Person: "p1", Name: "An", Result: Known})
+			time.Sleep(time.Second)
+			e.Face(FaceSeen{Cam: cam, Key: "2", At: time.Now(), Result: Stranger})
+			time.Sleep(5 * time.Second)
+			runs()
+			if got := strings.Join(d.list(), " "); got != "mark:stranger" {
+				t.Fatalf("co-presence stranger-wins failed: got %q", got)
+			}
+		})
+
+	// 3. Co-presence with masked companion: track "1" (family Known) and track "2"
+	// (no face ever resolved). After grace expires, must downgrade to Unsure.
+	d = &fake{}
+	run(t, flow(t, Cfg{Rest: 60, Busy: BusySkip}, "s.out>p p.yes>f f.known>a f.stranger>b f.unsure>c",
+		n("p", See, Cfg{Class: "person"}), n("f", Face, Cfg{Wait: 6}),
+		n("a", Mark, Cfg{Label: "known"}), n("b", Mark, Cfg{Label: "stranger"}), n("c", Mark, Cfg{Label: "unsure"})), d,
+		func(e *Engine, runs func() []Run) {
+			now := time.Now()
+			e.Appear("1", person(now))
+			e.Appear("2", person(now))
+			time.Sleep(time.Second)
+			e.Face(FaceSeen{Cam: cam, Key: "1", At: time.Now(), Person: "p1", Name: "An", Result: Known})
+			time.Sleep(6 * time.Second)
+			runs()
+			if got := strings.Join(d.list(), " "); got != "mark:unsure" {
+				t.Fatalf("masked companion must downgrade Known to Unsure: got %q", got)
+			}
+		})
+}
+
 func TestClockHoursAndInView(t *testing.T) {
 	d := &fake{}
 	run(t, flow(t, Cfg{}, "s.out>c c.yes>p p.yes>m p.no>q", n("c", Clock, Cfg{Every: 60}), n("p", See, Cfg{Class: "person"}),

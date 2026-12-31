@@ -104,10 +104,16 @@ func (n *Notifier) StartLink(ctx context.Context, id string, removeWebhook bool)
 			return LinkState{}, err
 		}
 	}
+	// Pause any active Telegram control poller on this token synchronously so
+	// waitCode owns getUpdates exclusively (no 409 Conflict).
+	if i.Provider == Telegram {
+		n.stopTokenPoller(t)
+	}
 	// A webhook makes getUpdates fail: find out now, not after the code.
 	var offset int64
 	ups, err := bot.GetUpdates(ctx, t, 0, 0)
 	if err != nil {
+		n.syncControl()
 		return LinkState{}, err
 	}
 	for _, u := range ups {
@@ -143,10 +149,15 @@ func (n *Notifier) LinkStatus(id string) LinkState {
 // CancelLink stops waiting for a code.
 func (n *Notifier) CancelLink(id string) {
 	n.mu.Lock()
-	defer n.mu.Unlock()
+	stopped := false
 	if l := n.links[id]; l != nil && l.state.State == LinkWaiting {
 		l.cancel()
 		l.state.State, l.state.Code = LinkStopped, ""
+		stopped = true
+	}
+	n.mu.Unlock()
+	if stopped {
+		n.syncControl()
 	}
 }
 
@@ -161,7 +172,10 @@ func (n *Notifier) setLink(l *link, f func(*LinkState)) {
 // waitCode reads the bot's messages for st.Code; st is a copy of the
 // state at the start (l.state changes under n.mu only).
 func (n *Notifier) waitCode(ctx context.Context, l *link, st LinkState, bot *Bot, token string, offset int64) {
-	defer l.cancel()
+	defer func() {
+		l.cancel()
+		n.syncControl()
+	}()
 	code := st.Code
 	fails := 0
 	for ctx.Err() == nil {

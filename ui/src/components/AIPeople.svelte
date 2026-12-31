@@ -93,6 +93,20 @@
     }
   }
 
+  // ---- home auto-learn ----
+  let autoLearnOpen = $state(false);
+  let autoLearnHours = $state(24);
+  let autoLearnAgreed = $state(false);
+  async function setAutoLearn(hours: number, agreed = false) {
+    if (!app.core) return;
+    if (await run(async () => {
+      data = await app.core!.setPeopleAutoLearn(hours, agreed);
+    })) {
+      autoLearnOpen = false;
+      autoLearnAgreed = false;
+    }
+  }
+
   // ---- add somebody ----
   let adding = $state(false);
   let name = $state('');
@@ -198,11 +212,13 @@
     await load();
   }
 
-  // From a camera: the picture as it is now.
+  // From a camera: the picture as it is now, or a guided 5-angle burst.
   const cams = $derived(app.devices.filter((d) => !d.remote).flatMap((d) => d.channels.filter((c) => c.online).map((c) => ({ key: keyOf(d.id, c.index), deviceId: d.id, channel: c.index, name: `${d.name} · ${c.name}` }))));
   let shotOpen = $state(false);
   let shotCam = $state('');
   let shot = $state<string | null>(null);
+  let burstStep = $state('');
+  let bursting = $state(false);
   async function takeShot() {
     const c = cams.find((x) => x.key === shotCam);
     if (!app.core || !c) return;
@@ -221,6 +237,56 @@
     busy = false;
     shot = null;
     await load();
+  }
+  async function burstShots() {
+    const c = cams.find((x) => x.key === shotCam);
+    if (!app.core || !c || !person || !data) return;
+    const prompts = [
+      t('Angle 1/5: Look straight at the camera'),
+      t('Angle 2/5: Turn slightly left'),
+      t('Angle 3/5: Turn slightly right'),
+      t('Angle 4/5: Tilt chin slightly up or down'),
+      t('Angle 5/5: Step back to normal door distance'),
+    ];
+    const targetId = person.id;
+    const targetName = person.name;
+    const maxSlots = data.maxFaces - person.faces.length;
+    const total = Math.min(prompts.length, Math.max(0, maxSlots));
+    if (!total) return;
+    bursting = true;
+    busy = true;
+    notes = [];
+    let added = 0;
+    try {
+      for (let i = 0; i < total; i++) {
+        if (openId !== targetId || !shotOpen) break;
+        burstStep = prompts[i]!;
+        await new Promise((resolve) => setTimeout(resolve, 1300));
+        if (openId !== targetId || !shotOpen) break;
+        try {
+          const s = await app.core.snapshot(c.deviceId, c.channel);
+          shot = `data:${s.mime};base64,${s.data}`;
+          const b64 = await readPicture(await (await fetch(shot)).blob());
+          if (openId !== targetId || !shotOpen) break;
+          const r = await app.core.addFace(targetId, b64);
+          if (r.reason) {
+            notes = [...notes, { ok: false, text: `${c.name} (#${i + 1}): ${faceReason(r.reason)}` }];
+          } else {
+            added++;
+            const w = faceWarning(r, targetName);
+            if (w) notes = [...notes, { ok: false, text: `${c.name} (#${i + 1}): ${w}` }];
+          }
+        } catch (e) {
+          notes = [...notes, { ok: false, text: `${c.name} (#${i + 1}): ${errorText(e)}` }];
+        }
+      }
+      notes = [...notes, { ok: added > 0, text: t('Added {added} of {total} camera pictures.', { added, total }) }];
+    } finally {
+      burstStep = '';
+      bursting = false;
+      busy = false;
+      await load();
+    }
   }
 
   // ---- cameras ----
@@ -317,6 +383,26 @@
         <div class="vn-banner vn-banner--warn" role="status"><TriangleAlert /><div>{t('No camera looks for these people yet.')}</div>
           <button class="vn-btn vn-btn--soft" onclick={() => (app.aiPeopleTab = 'cameras')}>{t('Choose cameras')}</button></div>
       {/if}
+      <div class="vn-card pp-autolearn">
+        <div class="pp-log__body">
+          <b class="pp-name">{t('Home Auto-Learn (Face & Same-Day Body)')}</b>
+          {#if data.autoLearnUntil}
+            <span class="pp-small">{t('Auto-discovering recurring faces until {when}. Confirm names and lock afterward so strangers never enroll.', { when: when(data.autoLearnUntil) })}</span>
+          {:else}
+            <span class="pp-small">{t('Turn on for 24–48 hours while family is home: cameras auto-cluster recurring faces, capture extra angles, and link same-day body build for daytime back-turned recognition. Locks automatically when time is up.')}</span>
+          {/if}
+          {#if data.bodyProfiles}
+            <span class="vn-badge vn-badge--ok">{t('Remembering daytime body profile of {count} family member(s)', { count: data.bodyProfiles })}</span>
+          {/if}
+        </div>
+        <div class="pp-actions">
+          {#if data.autoLearnUntil}
+            <button class="vn-btn vn-btn--danger" disabled={busy} onclick={() => void setAutoLearn(0)}>{t('Lock now')}</button>
+          {:else}
+            <button class="vn-btn vn-btn--soft" disabled={busy} onclick={() => { autoLearnAgreed = false; autoLearnHours = 24; autoLearnOpen = true; }}>{t('Start Home Auto-Learn')}</button>
+          {/if}
+        </div>
+      </div>
       {#if !data.people.length}
         <div class="vn-card pp-empty">
           <UserCheck />
@@ -470,6 +556,25 @@
   {/if}
 {/if}
 
+<Dialog open={autoLearnOpen} title={t('Start Home Auto-Learn')} size="sm" onclose={() => (autoLearnOpen = false)}>
+  <div class="pp-form">
+    <p>{t('Cameras with Recognise People enabled will automatically cluster recurring clear faces into "Người nhà #1, #2…" during this window, then lock automatically.')}</p>
+    <div class="vn-field">
+      <label for="pp-auto-hours">{t('Duration')}</label>
+      <select id="pp-auto-hours" class="vn-input pp-select" bind:value={autoLearnHours}>
+        <option value={24}>{t('24 hours')}</option>
+        <option value={48}>{t('48 hours')}</option>
+      </select>
+    </div>
+    <p class="pp-small">{t('Security rule: night/IR alerts still require a verified face (or short 3-minute door continuity). Review and rename discovered profiles afterward.')}</p>
+    <label class="pp-agree"><input type="checkbox" bind:checked={autoLearnAgreed} /><span>{t('Everyone in this home agrees to temporary auto-discovery')}</span></label>
+  </div>
+  {#snippet footer()}
+    <button class="vn-btn vn-btn--ghost" onclick={() => (autoLearnOpen = false)}>{t('Cancel')}</button>
+    <button class="vn-btn vn-btn--primary" disabled={busy || !autoLearnAgreed} onclick={() => void setAutoLearn(autoLearnHours, true)}>{t('Start Auto-Learn')}</button>
+  {/snippet}
+</Dialog>
+
 <Dialog open={adding} title={t('Add person')} onclose={() => (adding = false)}>
   <div class="pp-form">
     <div class="vn-field"><label for="pp-name">{t('Name used in messages')}</label>
@@ -516,12 +621,14 @@
             <div class="pp-actions">
               <select class="vn-input pp-select" aria-label={t('Camera')} bind:value={shotCam} onchange={() => (shot = null)}>{#each cams as c (c.key)}<option value={c.key}>{c.name}</option>{/each}</select>
               <button class="vn-btn" disabled={busy} onclick={() => void takeShot()}><Camera />{shot ? t('Take again') : t('Take picture')}</button>
-              {#if shot}<button class="vn-btn vn-btn--primary" disabled={busy} onclick={() => void useShot()}><Check />{t('Use this picture')}</button>{/if}
+              <button class="vn-btn vn-btn--primary" disabled={busy || person.faces.length >= data.maxFaces} onclick={() => void burstShots()}>{#if bursting}<LoaderCircle class="app-spin" />{:else}<Camera />{/if}{t('Capture 5 angles')}</button>
+              {#if shot && !bursting}<button class="vn-btn vn-btn--primary" disabled={busy} onclick={() => void useShot()}><Check />{t('Use this picture')}</button>{/if}
             </div>
+            {#if burstStep}<p class="pp-small" role="status"><b>{burstStep}</b></p>{/if}
             {#if shot}<img class="pp-shot__img" src={shot} alt={t('The camera now')} />{/if}
           </div>
         {/if}
-        {#each notes as m, i (i)}<div class="vn-banner vn-banner--warn" role="status"><TriangleAlert /><div>{m.text}</div></div>{/each}
+        {#each notes as m, i (i)}<div class="vn-banner {m.ok ? '' : 'vn-banner--warn'}" role="status">{#if m.ok}<Check />{:else}<TriangleAlert />{/if}<div>{m.text}</div></div>{/each}
       </section>
       <section class="pp-block">
         <div class="pp-block__head"><BellRing class="vn-ico--lg" /><b>{t('When {name} is seen', { name: person.name })}</b></div>
@@ -642,4 +749,5 @@
   .pp-shot { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line-100); border-radius: var(--radius-md); }
   .pp-shot__img { width: 100%; max-width: 480px; border-radius: var(--radius-sm); }
   .pp-rename { flex: 1; min-width: 180px; width: auto; }
+  .pp-autolearn { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 </style>

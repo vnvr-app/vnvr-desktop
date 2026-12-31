@@ -29,6 +29,10 @@ const (
 	MethodAIPeopleActions     = "ai.people.actions.set"
 	MethodAIPeopleActionsTest = "ai.people.actions.test"
 
+	// MethodAIPeopleAutoLearn toggles the temporary Home Auto-Learn window
+	// (hours 1..72 with agreed=true; 0 locks and stops auto-discovery).
+	MethodAIPeopleAutoLearn = "ai.people.autolearn.set"
+
 	// NotifyAIPeople: somebody was seen, or the memory changed; the UI
 	// loads again.
 	NotifyAIPeople = "ai.people.changed"
@@ -36,12 +40,21 @@ const (
 
 // AIPeopleList is the memory. Available is false without the face models.
 type AIPeopleList struct {
-	People    []people.Person `json:"people"`
-	Review    int             `json:"review"` // sightings waiting for an answer
-	Available bool            `json:"available"`
-	MaxPeople int             `json:"maxPeople"`
-	MaxFaces  int             `json:"maxFaces"`
-	GoodFaces int             `json:"goodFaces"`
+	People         []people.Person `json:"people"`
+	Review         int             `json:"review"` // sightings waiting for an answer
+	Available      bool            `json:"available"`
+	MaxPeople      int             `json:"maxPeople"`
+	MaxFaces       int             `json:"maxFaces"`
+	GoodFaces      int             `json:"goodFaces"`
+	AutoLearnUntil string          `json:"autoLearnUntil,omitempty"`
+	BodyProfiles   int             `json:"bodyProfiles,omitempty"`
+}
+
+// AIPeopleAutoLearnParams starts (hours 1..72, agreed=true) or locks (hours=0)
+// automatic family discovery from cameras with Known People enabled.
+type AIPeopleAutoLearnParams struct {
+	Hours  int  `json:"hours"`
+	Agreed bool `json:"agreed,omitempty"`
 }
 
 // AIPeopleAddParams: Agreed says the person, or a child's parent, agreed to

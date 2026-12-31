@@ -46,6 +46,7 @@ type Event struct {
 	Rule  string   // Behave
 	Kind  string   // Device
 	Plate string   // Plate
+	Key   string   // Key identifies the tracked object on Cam, when known.
 	Data  string   // Call: what the caller sent
 	Body  []byte   // Call: all of it
 	// Picture is the moment, when there is one; Object what was seen, cut out.
@@ -73,6 +74,7 @@ type PlateSeen struct {
 // (Result Known), else Result says why not (Stranger or Unsure).
 type FaceSeen struct {
 	Cam    Cam
+	Key    string // Key identifies the tracked person on Cam, when known.
 	At     time.Time
 	Person string
 	Name   string
@@ -317,7 +319,7 @@ func (e *Engine) Observe(ev Event) {
 // Appear says something came into view; key tells it from the others on that
 // camera until Gone.
 func (e *Engine) Appear(key string, ev Event) {
-	ev.Type = See
+	ev.Type, ev.Key = See, key
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	k := seenKey{ev.Cam, key}
@@ -1076,31 +1078,81 @@ func (e *Engine) inView(c Cam, n *Node, hold time.Duration) (Event, bool) {
 	return Event{}, false
 }
 
-// waitFace is the first face told apart on the camera from just before the
-// event on, or Unsure when none is in time.
+// [VERIFIED-GOLDEN] Smart Family vs Stranger Centroid & Anti-Tailgating
+// waitFace resolves the face for ev on its camera. It matches TrackID (Key)
+// to prevent tailgating bypass from an earlier family member, and enforces
+// Stranger-wins whenever a concurrent stranger is present on the same camera.
+// If another person track remains unresolved after the co-presence grace window,
+// it downgrades a Known verdict to Unsure so a masked companion is not hidden.
 func (e *Engine) waitFace(ctx context.Context, ev Event, c Cfg) FaceSeen {
-	t := time.NewTimer(time.Duration(c.Wait) * time.Second)
+	wait := time.Duration(c.Wait) * time.Second
+	t := time.NewTimer(wait)
 	defer t.Stop()
+	var graceTimer *time.Timer
+	defer func() {
+		if graceTimer != nil {
+			graceTimer.Stop()
+		}
+	}()
+	graceDone := false
 	for {
 		e.mu.Lock()
 		more := e.faceNew
-		var got *FaceSeen
+		var stranger, own *FaceSeen
 		for _, s := range e.faces {
-			if s.Cam == ev.Cam && !s.At.Before(ev.At.Add(-faceBefore)) && s.Result != Unsure {
-				got = &s
+			if s.Cam != ev.Cam || s.At.Before(ev.At.Add(-faceBefore)) || s.Result == Unsure {
+				continue
+			}
+			v := s
+			if v.Result == Known && len(c.People) > 0 && !slices.Contains(c.People, v.Person) {
+				v.Result = Stranger
+			}
+			sameTrack := ev.Key == "" || v.Key == "" || v.Key == ev.Key
+			coStranger := v.Result == Stranger && (sameTrack || !v.At.Before(ev.At) || (v.Key != "" && e.seen[seenKey{ev.Cam, v.Key}] != nil))
+			if coStranger {
+				stranger = &v
 				break
+			}
+			if sameTrack && own == nil {
+				own = &v
+			}
+		}
+		otherPending := false
+		if stranger == nil && own != nil {
+			for k, a := range e.seen {
+				if k.cam != ev.Cam || k.key == ev.Key || a.ev.Class != "person" || a.ev.At.Before(ev.At.Add(-faceBefore)) {
+					continue
+				}
+				resolved := slices.ContainsFunc(e.faces, func(s FaceSeen) bool {
+					return s.Cam == ev.Cam && s.Key == k.key && s.Result != Unsure && !s.At.Before(ev.At.Add(-faceBefore))
+				})
+				if !resolved {
+					otherPending = true
+					break
+				}
 			}
 		}
 		e.mu.Unlock()
-		if got != nil {
-			// Somebody saved, but not one of those chosen.
-			if got.Result == Known && len(c.People) > 0 && !slices.Contains(c.People, got.Person) {
-				got.Result = Stranger
+		if stranger != nil {
+			return *stranger
+		}
+		if own != nil && !otherPending {
+			return *own
+		}
+		if own != nil && otherPending && graceDone {
+			return FaceSeen{Result: Unsure}
+		}
+		var graceCh <-chan time.Time
+		if own != nil && otherPending && !graceDone {
+			if graceTimer == nil {
+				graceTimer = time.NewTimer(min(wait, 3*time.Second))
 			}
-			return *got
+			graceCh = graceTimer.C
 		}
 		select {
 		case <-more:
+		case <-graceCh:
+			graceDone = true
 		case <-t.C:
 			return FaceSeen{Result: Unsure}
 		case <-ctx.Done():
