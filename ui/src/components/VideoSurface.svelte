@@ -133,8 +133,9 @@
   const WORKS_MS = 10_000;
   /** Give up on a track that has not started playing after this long. */
   const START_TIMEOUT_MS = 15000;
-  /** Converting is tried with the graphics hardware, then without (transcode.go). */
-  const CONVERT_TIMEOUT_MS = 40_000;
+  /** Converting is tried with the graphics hardware, then without, and each
+   *  time the camera may take long to send a first picture (transcode.go). */
+  const CONVERT_TIMEOUT_MS = 90_000;
   /** This many short-lived videos in a row offer the report, picture or not. */
   const UNSTABLE = 3;
 
@@ -323,7 +324,8 @@
   }
 
   /** The player or the core says the H.265 of the open stream does not get through. */
-  function failedH265(): void {
+  function failedH265(why = ''): void {
+    if (why) note(why);
     if (converting || h265.has(used)) tellChoiceFailed();
     if (converting || h265.has(used)) unconverted.add(used);
     h265.add(used);
@@ -404,7 +406,7 @@
 
   /** The player broke off: whether this computer keeps failing to show the video. */
   function blind(p: Player, msg: string, why: string): boolean {
-    if (compatMode || how !== 'auto') return false;
+    if (compatMode || how === 'direct') return false;
     const now = decoding.broke(key, used, {
       converting,
       step: p.step?.() ?? 'format',
@@ -424,6 +426,8 @@
     silences = 0;
     silent = false;
   });
+  /** Times in a row that pictures (compatibility mode) could not be made. */
+  let compatFailed = 0;
   /** Times in a row that no way of playing the stream worked. */
   let deadEnds = 0;
   /** The last conversion was turned down only for want of room. */
@@ -580,12 +584,23 @@
         // video is not what it said (ONVIF cannot say H.265).
         if (converting && msg.includes('stream: convert:')) {
           crowded = msg.includes('too many videos');
-          return failedH265();
+          return failedH265(msg);
+        }
+        // The repair did not even start: asking for the same again is no use.
+        if (repairing && msg.includes('stream: convert:') && !msg.includes('too many videos')) {
+          if (goCompat(msg)) return;
+          // Not to be had: as it is again, once no repair is left.
+          decoding.unrepaired(key, used);
         }
         if (!converting && !compatMode && (msg.includes('H265') || msg === NO_VIDEO) && !playsHevc(used)) return failedH265();
         if (ticket.compat && msg.includes('stream: compat:')) {
           if (msg.includes('too many videos')) fallback = 'full';
           if (how === 'compat') tellChoiceFailed();
+          // Not a way out either: video again, until the user chooses.
+          else if (!msg.includes('too many videos') && ++compatFailed >= 2) {
+            note(msg);
+            return decoding.noCompat(key, stream);
+          }
         }
         const why = p.detail ? `${msg} (${p.detail()})` : msg;
         // Without a decoder the gateway has nothing to send: the choice cannot work.
@@ -662,7 +677,7 @@
   }
 
   function playing(): void {
-    refused = deadEnds = 0;
+    refused = deadEnds = compatFailed = 0;
     fallback = planned;
     status = 'playing';
     check = false;
@@ -794,7 +809,7 @@
     unconverted.clear();
     told = false;
     choice.reset();
-    deadEnds = silences = 0;
+    deadEnds = silences = compatFailed = 0;
     silent = false;
     unrepairable = false;
     fallback = '';
