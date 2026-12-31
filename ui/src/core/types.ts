@@ -33,6 +33,8 @@ export interface DeviceInfo {
   serial?: string;
   firmware?: string;
   channelCount: number;
+  /** The device's HTTP API did not answer: only its video port did, so channels may be missing. */
+  noApi?: boolean;
   /** Channels the user removed; the channel list leaves them out. */
   removed?: number[];
 }

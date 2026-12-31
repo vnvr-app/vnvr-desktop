@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"strconv"
+	"sync/atomic"
 
 	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers/rtsp"
@@ -14,7 +15,7 @@ import (
 // Many Dahua and Imou firmwares turn their HTTP CGI off (404 or no answer)
 // while RTSP keeps working with the device's main accounts. When CGI is not
 // available, the driver checks the credentials and reads the codecs with an
-// RTSP DESCRIBE on port 554 and reports a single-channel camera.
+// RTSP DESCRIBE on port 554, and counts the channels the same way.
 
 // rtspPort is the device RTSP port; tests point it at a local server.
 var rtspPort = rtsp.DefaultPort
@@ -43,6 +44,70 @@ func rtspStreams(ctx context.Context, t drivers.Target) (main, sub model.StreamI
 		sub.Codec = sc
 	}
 	return main, sub, nil
+}
+
+const (
+	rtspWindow = 8 // channels asked for in one go; none there ends the list
+	rtspWidth  = 4 // at the same time
+)
+
+// rtspChannels lists the channels that give video over RTSP. A recorder
+// refuses the numbers it has no camera for, so the list ends after a whole
+// window of refusals; one skipped before that is kept, offline. A camera that
+// answers to any number has one channel. So has a device behind a tunnel,
+// where each question takes seconds.
+func rtspChannels(ctx context.Context, t drivers.Target) ([]model.Channel, error) {
+	main, sub, err := rtspStreams(ctx, t)
+	if err != nil {
+		return nil, err
+	}
+	out := []model.Channel{{Index: 1, Name: "Channel 1", Online: true, Main: main, Sub: sub}}
+	if t.RTSPPort > 0 {
+		return out, nil
+	}
+	if _, err := rtspDescribe(ctx, t, maxChannel, "0"); err == nil || !refused(err) {
+		return out, nil
+	}
+	for first := 2; first+rtspWindow <= maxChannel; first += rtspWindow {
+		var got [rtspWindow]model.Channel
+		var stop atomic.Bool // the device stopped answering, or refuses the login
+		drivers.Each(rtspWindow, rtspWidth, func(i int) {
+			if stop.Load() {
+				return
+			}
+			n := first + i
+			codec, err := rtspDescribe(ctx, t, n, "0")
+			if err != nil || codec == "" {
+				if err != nil && !refused(err) {
+					stop.Store(true)
+				}
+				return
+			}
+			got[i] = model.Channel{Index: n, Name: "Channel " + strconv.Itoa(n), Online: true, Main: model.StreamInfo{Codec: codec}}
+			if sc, err := rtspDescribe(ctx, t, n, "1"); err == nil {
+				got[i].Sub.Codec = sc
+			}
+		})
+		last := len(out)
+		for i, c := range got {
+			if c.Index == 0 {
+				continue
+			}
+			for n := len(out) + 1; n < first+i; n++ {
+				out = append(out, model.Channel{Index: n, Name: "Channel " + strconv.Itoa(n)})
+			}
+			out = append(out, c)
+		}
+		if len(out) == last || stop.Load() {
+			break
+		}
+	}
+	return out, nil
+}
+
+// refused: the device answered that it has no such video.
+func refused(err error) bool {
+	return errorsIs(err, drivers.ErrNoChannel) || errorsIs(err, drivers.ErrUnsupported)
 }
 
 // rtspDescribe sends DESCRIBE (answering one Digest or Basic challenge) and

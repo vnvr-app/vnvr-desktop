@@ -2248,6 +2248,7 @@
   "Not a factory or common password": "Không phải mật khẩu xuất xưởng hay phổ biến",
   "Not a plate: 4 to 12 letters and digits": "Chưa phải biển số: cần 4 đến 12 chữ và số",
   "Not accepted by the relay": "Relay không chấp nhận",
+  "Only 1 camera of {name} was found, because its HTTP port did not answer. If it is a recorder, open Edit camera and enter the HTTP port from its network settings.": "Chỉ tìm thấy 1 camera của {name} vì cổng HTTP của thiết bị không trả lời. Nếu đây là đầu ghi, mở Sửa camera và nhập cổng HTTP ghi trong cài đặt mạng của đầu ghi.",
   "Not activated": "Chưa kích hoạt",
   "Not an object": "Không phải đối tượng",
   "Not available in the web interface": "Không dùng được trên giao diện web",

@@ -37,7 +37,7 @@ func (Driver) Probe(ctx context.Context, t drivers.Target) (*model.DeviceInfo, e
 		if _, _, rerr := rtspStreams(ctx, t); rerr != nil {
 			return nil, rerr
 		}
-		return &model.DeviceInfo{Vendor: model.VendorDahua, ChannelCount: 1}, nil
+		return &model.DeviceInfo{Vendor: model.VendorDahua, ChannelCount: 1, NoAPI: true}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -54,10 +54,10 @@ func (Driver) Probe(ctx context.Context, t drivers.Target) (*model.DeviceInfo, e
 		return nil, err
 	}
 	chans, err := channels(ctx, c, t)
-	if err != nil {
+	if err != nil && !errors.Is(err, drivers.ErrUnsupported) {
 		return nil, err
 	}
-	info.ChannelCount = len(chans)
+	info.ChannelCount = max(len(chans), 1)
 	return info, nil
 }
 
@@ -65,11 +65,11 @@ func (Driver) Probe(ctx context.Context, t drivers.Target) (*model.DeviceInfo, e
 func (Driver) Channels(ctx context.Context, t drivers.Target) ([]model.Channel, error) {
 	out, err := channels(ctx, httpauth.Client(t), t)
 	if cgiOff(err) {
-		main, sub, rerr := rtspStreams(ctx, t)
-		if rerr != nil {
-			return nil, rerr
+		list, rerr := rtspChannels(ctx, t)
+		if rerr != nil && errors.Is(err, drivers.ErrUnsupported) && !errors.Is(rerr, drivers.ErrAuth) {
+			return nil, err // it answers HTTP: the caller goes by the count
 		}
-		return []model.Channel{{Index: 1, Name: "Channel 1", Online: true, Main: main, Sub: sub}}, nil
+		return list, rerr
 	}
 	return out, err
 }
@@ -96,13 +96,17 @@ func channels(ctx context.Context, c *http.Client, t drivers.Target) ([]model.Ch
 			count = max(count, i+1)
 		}
 	}
-	if count == 0 {
+	none := count == 0
+	if none {
 		count = 1 // a camera that answers none of the above
 	}
 	// Codecs and resolutions from the encode config.
 	enc, err := getKV(ctx, c, t, "/cgi-bin/configManager.cgi?action=getConfig&name=Encode")
 	if err != nil && !errors.Is(err, drivers.ErrUnsupported) {
 		return nil, err
+	}
+	if none && len(enc) == 0 {
+		return nil, fmt.Errorf("%w: nothing about its channels", drivers.ErrUnsupported)
 	}
 	// A hybrid recorder counts its network and its analog inputs apart, so
 	// the count can leave some out: every channel with video set up counts.
@@ -349,7 +353,8 @@ func check(r *httpauth.Response) error {
 	case r.Status == http.StatusBadRequest, r.Status == http.StatusNotFound, r.Status == http.StatusNotImplemented:
 		return drivers.ErrUnsupported
 	case r.Status >= 200 && r.Status < 300:
-		if strings.HasPrefix(strings.TrimSpace(body), "error") {
+		// "<": the page of a web server that is not the device's CGI.
+		if b := strings.TrimSpace(body); strings.HasPrefix(b, "error") || strings.HasPrefix(b, "<") {
 			return drivers.ErrUnsupported
 		}
 		return nil

@@ -22,7 +22,7 @@ When adding several devices at once, the login window does not close on a click 
 |---|---|
 | **Type** | **Detect automatically**, Hikvision, Dahua, ONVIF or **RTSP stream address** |
 | **IP address or host name** | for example `192.168.1.64` |
-| **Port** | leave empty for the default |
+| **Port** | the HTTP port of the device; empty means 80. When a Dahua or KBVision recorder uses another one, VNVR asks the recorder for it, on the local network |
 | **User name**, **Password** | the account on the device (`admin` is filled in) |
 | **Name (optional)** | the name shown in VNVR |
 

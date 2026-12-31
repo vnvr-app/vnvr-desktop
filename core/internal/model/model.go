@@ -50,6 +50,10 @@ type DeviceInfo struct {
 	Serial       string `json:"serial,omitempty"`
 	Firmware     string `json:"firmware,omitempty"`
 	ChannelCount int    `json:"channelCount"`
+	// NoAPI: the device's HTTP API did not answer, so what is known comes from
+	// its video port alone (no model, names or events; perhaps not every
+	// channel).
+	NoAPI bool `json:"noApi,omitempty"`
 	// Removed are the channels the user took out of the device: its channel
 	// list leaves them out, also after it is read again.
 	Removed []int `json:"removed,omitempty"`

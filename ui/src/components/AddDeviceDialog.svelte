@@ -15,7 +15,7 @@
   import { deviceErrorText, errorText } from '../lib/errors.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { hubDeviceErrorText, hubManageBlock, viewedHub } from '../lib/hub.ts';
-  import { CLOUD_PROVIDERS, LAN_BRANDS, VENDOR_LABELS, applyBrand, brandRtsp, emptyForm, lanBrand, fromFound, scanBrand, splitRtspUrl, toCloudParams, toParams, unreachableHint, validate, validateCloud, type DeviceForm, type FormErrors } from '../lib/device-form.ts';
+  import { CLOUD_PROVIDERS, LAN_BRANDS, VENDOR_LABELS, applyBrand, brandRtsp, emptyForm, lanBrand, fromFound, scanBrand, splitRtspUrl, toCloudParams, toParams, oneCameraHint, unreachableHint, validate, validateCloud, type DeviceForm, type FormErrors } from '../lib/device-form.ts';
   import type { Found, Vendor } from '../core/index.ts';
   import ScanSearch from '@lucide/svelte/icons/scan-search';
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
@@ -198,6 +198,8 @@
       await app.reloadDevices();
       app.addDeviceOpen = false;
       toast(t('{name} added to the Hub {hub}: {count, plural, one {# camera} other {# cameras}}.', { name: d.name, hub: hubName, count: d.channels.length }));
+      const one = oneCameraHint(d);
+      if (one) toast(t(one, { name: d.name }), { kind: 'danger', ms: 0 });
     } catch (err) {
       submitError = hubDeviceErrorText(err, rtsp);
     } finally {
@@ -222,6 +224,8 @@
       await app.reloadDevices();
       app.addDeviceOpen = false;
       toast(t('{name} added: {count, plural, one {# camera} other {# cameras}}.', { name: added.name, count: added.channels.length }));
+      const one = oneCameraHint(added);
+      if (one) toast(t(one, { name: added.name }), { kind: 'danger', ms: 0 });
     } catch (err) {
       submitError = deviceErrorText(err, !cloud && form.vendor === 'rtsp');
       // Refused before the device was asked (bad details, already added): nothing to report.

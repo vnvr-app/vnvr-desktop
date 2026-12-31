@@ -25,6 +25,7 @@ import (
 type ownPortDevice struct {
 	port   int
 	refuse bool // the login
+	web    int  // the HTTP port it tells
 	empty  bool // nothing recorded
 	logins atomic.Int32
 	find   atomic.Value // condition of the last findFile
@@ -96,6 +97,8 @@ func (d *ownPortDevice) serve(c net.Conn) {
 		switch req.Method {
 		case "global.getCurrentTime":
 			res["params"] = map[string]any{"time": time.Now().UTC().Add(7 * time.Hour).Format(wallLayout)}
+		case "configManager.getConfig":
+			res["params"] = map[string]any{"table": map[string]any{"Enable": true, "Port": d.web}}
 		case "mediaFileFind.factory.create":
 			res["result"] = 4242
 		case "mediaFileFind.findFile":

@@ -6,8 +6,11 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
+	"time"
 
+	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/rpc"
 )
@@ -19,6 +22,9 @@ const minChannels = 2
 // takeChannels gives d what was just read from it, without the channels the
 // user removed.
 func takeChannels(d *model.Device, info model.DeviceInfo, channels []model.Channel) {
+	if info.NoAPI {
+		info.ChannelCount = len(channels) // the probe counts none
+	}
 	info.Removed = d.Info.Removed
 	kept := without(channels, info.Removed)
 	if len(kept) < min(minChannels, len(channels)) {
@@ -26,6 +32,48 @@ func takeChannels(d *model.Device, info model.DeviceInfo, channels []model.Chann
 		info.Removed, kept = nil, channels
 	}
 	d.Info, d.Channels = info, kept
+}
+
+// probe is drv.Probe. When the device does not answer at d's port but tells
+// that its API is on another one, that port is put in d and used; the target
+// for the next call is returned.
+func (a *App) probe(ctx context.Context, d *model.Device, drv drivers.Driver, t drivers.Target) (*model.DeviceInfo, drivers.Target, error) {
+	pctx, cancel := context.WithTimeout(ctx, a.probeTimeout(d))
+	info, err := drv.Probe(pctx, t)
+	cancel()
+	pf, ok := drv.(drivers.PortFinder)
+	if !ok || d.Link != model.LinkDirect || ctx.Err() != nil {
+		return info, t, err
+	}
+	if err == nil && !info.NoAPI || err != nil && !errors.Is(err, drivers.ErrUnreachable) && !errors.Is(err, drivers.ErrUnsupported) {
+		return info, t, err
+	}
+	fctx, cancel := context.WithTimeout(ctx, a.probeTimeout(d))
+	port := pf.FindPort(fctx, t)
+	cancel()
+	if port == 0 {
+		return info, t, err
+	}
+	t2 := t
+	t2.Port = port
+	pctx, cancel = context.WithTimeout(ctx, a.probeTimeout(d))
+	info2, err2 := drv.Probe(pctx, t2)
+	cancel()
+	if err2 != nil || info2.NoAPI {
+		return info, t, err
+	}
+	a.log.Info("device: its API is on another port", "driver", string(drv.Vendor()), "typed", d.Port, "port", port)
+	d.Port = port
+	return info2, t2, nil
+}
+
+// channelsTimeout bounds reading the channels. Without its API a device first
+// lets the HTTP call run out, then is asked for one channel after another.
+func (a *App) channelsTimeout(d *model.Device, info *model.DeviceInfo) time.Duration {
+	if info.NoAPI {
+		return 2 * a.probeTimeout(d)
+	}
+	return a.probeTimeout(d)
 }
 
 func without(channels []model.Channel, removed []int) []model.Channel {

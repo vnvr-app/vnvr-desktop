@@ -61,6 +61,13 @@ type Tester interface {
 	Test(ctx context.Context, t Target) error
 }
 
+// PortFinder is a driver that can ask a device which HTTP port its API is on,
+// when the one the user typed leads nowhere.
+type PortFinder interface {
+	// FindPort returns a port other than t.Port, or 0.
+	FindPort(ctx context.Context, t Target) int
+}
+
 // Errors every driver maps its failures to, so the UI can show the right message.
 var (
 	ErrAuth        = errors.New("wrong username or password")

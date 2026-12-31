@@ -44,6 +44,7 @@ Xem thông báo trên ô camera hoặc khi thêm thiết bị:
 | Thiết bị đã khóa tài khoản này | Đợi vài phút rồi thử lại; nhiều thiết bị tự khóa sau vài lần sai mật khẩu. |
 | Lúc này thiết bị chưa nhận đăng nhập qua P2P. | Mật khẩu chưa chắc sai. Đợi một phút, không bấm thử lại liên tục, rồi thử lại. Nếu vẫn vậy, thêm thiết bị qua mạng nội bộ khi ở cùng mạng, hoặc gửi báo cáo. |
 | Không kết nối được thiết bị | Kiểm tra địa chỉ, cổng, và máy tính có cùng mạng với thiết bị. |
+| Chỉ tìm thấy 1 camera của đầu ghi | VNVR không đọc được danh sách kênh vì cổng HTTP không trả lời. Xem cổng HTTP trong cài đặt mạng của đầu ghi (không phải cổng 37777), rồi mở **Sửa camera** và nhập vào ô **Cổng**. |
 | Thiết bị này chưa được hỗ trợ | Thử thêm bằng loại ONVIF, hoặc bằng địa chỉ luồng RTSP. |
 
 Thêm vài cách:

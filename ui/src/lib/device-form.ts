@@ -68,6 +68,16 @@ export function unreachableHint(f: Pick<DeviceForm, 'brand' | 'vendor'>): string
 }
 
 /**
+ * Said after adding or refreshing a device that shows one camera only because
+ * its HTTP port did not answer: a recorder has more. An English key.
+ */
+export function oneCameraHint(d: Pick<Device, 'channels' | 'info'>): string | undefined {
+  return d.info.noApi && d.channels.length === 1
+    ? t('Only 1 camera of {name} was found, because its HTTP port did not answer. If it is a recorder, open Edit camera and enter the HTTP port from its network settings.')
+    : undefined;
+}
+
+/**
  * Consumer brands viewed on the local network (docs/reference/camera-brands.md).
  * Picking one sets the driver that gives the most (Dahua or ONVIF bring
  * channels, PTZ and events; plain RTSP is the fallback), the port, an RTSP

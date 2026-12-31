@@ -289,11 +289,9 @@ func (a *App) devicesAdd(ctx context.Context, x *rpc.Session, raw json.RawMessag
 	var best error
 	for _, v := range candidates {
 		dr, _ := a.d.Drivers.Get(v)
-		pctx, cancel := context.WithTimeout(diag.WithDriver(ctx, string(v)), a.probeTimeout(&d))
-		i, err := dr.Probe(pctx, t)
-		cancel()
+		i, nt, err := a.probe(diag.WithDriver(ctx, string(v)), &d, dr, t)
 		if err == nil {
-			info, drv = i, dr
+			info, drv, t = i, dr, nt
 			break
 		}
 		a.log.Info("device add: probe", "driver", string(v), "err", rpc.Redact(err.Error()))
@@ -310,6 +308,9 @@ func (a *App) devicesAdd(ctx context.Context, x *rpc.Session, raw json.RawMessag
 		a.log.Info("device add: probe failed", "vendor", string(d.Info.Vendor), "err", rpc.Redact(best.Error()))
 		return nil, mapErr(best)
 	}
+	if duplicateOf(d, existing) {
+		return nil, errDuplicate // added before, at the port just found
+	}
 	if ts, ok := drv.(drivers.Tester); ok {
 		// The system may be asking the user to allow the camera.
 		tctx, cancel := context.WithTimeout(ctx, webcamTestTimeout)
@@ -324,7 +325,7 @@ func (a *App) devicesAdd(ctx context.Context, x *rpc.Session, raw json.RawMessag
 	info.Vendor = drv.Vendor()
 	d.Info = *info
 
-	cctx, cancel := context.WithTimeout(diag.WithDriver(ctx, string(drv.Vendor())), a.probeTimeout(&d))
+	cctx, cancel := context.WithTimeout(diag.WithDriver(ctx, string(drv.Vendor())), a.channelsTimeout(&d, info))
 	channels, err := drv.Channels(cctx, t)
 	cancel()
 	if errors.Is(err, drivers.ErrUnsupported) {
@@ -336,6 +337,9 @@ func (a *App) devicesAdd(ctx context.Context, x *rpc.Session, raw json.RawMessag
 		return nil, mapErr(err)
 	}
 	d.Channels = channels
+	if d.Info.NoAPI {
+		d.Info.ChannelCount = len(channels)
+	}
 	if d.Name == "" {
 		d.Name = info.Model
 		if d.Name == "" {
@@ -449,13 +453,23 @@ func (a *App) devicesRefresh(ctx context.Context, _ *rpc.Session, raw json.RawMe
 // rereadDevice asks the device for its details and channels again and saves
 // them.
 func (a *App) rereadDevice(ctx context.Context, d *model.Device, drv drivers.Driver, t drivers.Target) error {
-	pctx, cancel := context.WithTimeout(ctx, a.probeTimeout(d))
-	info, err := drv.Probe(pctx, t)
-	cancel()
+	typed := d.Port
+	info, t, err := a.probe(ctx, d, drv, t)
 	if err != nil {
 		return mapErr(err)
 	}
-	cctx, cancel := context.WithTimeout(ctx, a.probeTimeout(d))
+	if d.Port != typed {
+		// The right port may be that of a device added since.
+		list, err := a.d.Store.ListDevices(ctx)
+		if err != nil {
+			return err
+		}
+		if duplicateOf(*d, list) {
+			return errDuplicate
+		}
+		a.log.Info("device: port corrected", "id", d.ID, "from", typed, "to", d.Port)
+	}
+	cctx, cancel := context.WithTimeout(ctx, a.channelsTimeout(d, info))
 	channels, err := drv.Channels(cctx, t)
 	cancel()
 	if errors.Is(err, drivers.ErrUnsupported) {
@@ -472,6 +486,10 @@ func (a *App) rereadDevice(ctx context.Context, d *model.Device, drv drivers.Dri
 	soloName(d)
 	if err := a.d.Store.PutDevice(ctx, *d); err != nil {
 		return err
+	}
+	if d.Port != typed {
+		a.stopEvents(d.ID)
+		a.startEvents(d)
 	}
 	return nil
 }

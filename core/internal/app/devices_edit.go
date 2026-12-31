@@ -158,7 +158,7 @@ func (a *App) devicesUpdate(ctx context.Context, x *rpc.Session, raw json.RawMes
 		}
 		if addrChanged {
 			// Another address may be another device: read its channels again.
-			cctx, cancel := context.WithTimeout(ctx, a.probeTimeout(&nd))
+			cctx, cancel := context.WithTimeout(ctx, a.channelsTimeout(&nd, info))
 			channels, err := drv.Channels(cctx, t2)
 			cancel()
 			if errors.Is(err, drivers.ErrUnsupported) {

@@ -22,7 +22,7 @@ Khi thêm nhiều thiết bị một lúc, cửa sổ nhập tài khoản không
 |---|---|
 | **Loại** | **Tự nhận diện**, Hikvision, Dahua, ONVIF hoặc **Địa chỉ luồng RTSP** |
 | **Địa chỉ IP hoặc tên máy** | ví dụ `192.168.1.64` |
-| **Cổng** | để trống là cổng mặc định |
+| **Cổng** | cổng HTTP của thiết bị; để trống là 80. Đầu ghi Dahua, KBVision dùng cổng khác thì VNVR tự hỏi đầu ghi, trong cùng mạng nội bộ |
 | **Tên đăng nhập**, **Mật khẩu** | tài khoản trên thiết bị (mặc định điền `admin`) |
 | **Tên (không bắt buộc)** | tên hiện trong VNVR |
 

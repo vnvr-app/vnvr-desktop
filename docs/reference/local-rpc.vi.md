@@ -244,7 +244,7 @@ interface StreamInfo { codec?: 'h264' | 'h265'; width?: number; height?: number 
 interface Channel { index: number; name: string; online: boolean; main: StreamInfo; sub: StreamInfo; hasPtz: boolean; hasAudio: boolean }
 interface Device {
   id: string; name: string; host: string; port: number;
-  info: { vendor: Vendor; model?: string; serial?: string; firmware?: string; channelCount: number };
+  info: { vendor: Vendor; model?: string; serial?: string; firmware?: string; channelCount: number; noApi?: true };  // noApi: chỉ đọc được qua RTSP, cổng HTTP không trả lời
   channels: Channel[]; rtspUrl?: string;
 }
 type EventKind = 'motion' | 'line' | 'intrusion' | 'videoloss' | 'tamper' | 'person' | 'vehicle' | 'other';
