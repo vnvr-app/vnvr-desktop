@@ -13,13 +13,25 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
 )
 
-// channelRTSP answers DESCRIBE without a login for the channels has accepts.
+// channelRTSP answers DESCRIBE without a login for the channels has accepts, and 404 for others.
 func channelRTSP(t *testing.T, has func(n int) bool) {
+	t.Helper()
+	statusRTSP(t, func(n int) int {
+		if has(n) {
+			return 200
+		}
+		return 404
+	})
+}
+
+// statusRTSP answers DESCRIBE for channel n with status(n); 0 is no answer at all.
+func statusRTSP(t *testing.T, status func(n int) int) {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -44,8 +56,13 @@ func channelRTSP(t *testing.T, has func(n int) bool) {
 				h, _ := tp.ReadMIMEHeader()
 				u, _ := url.Parse(strings.Fields(line)[1])
 				n, _ := strconv.Atoi(u.Query().Get("channel"))
-				if !has(n) {
-					fmt.Fprintf(c, "RTSP/1.0 404 Not Found\r\nCSeq: %s\r\n\r\n", h.Get("Cseq"))
+				switch st := status(n); st {
+				case 200:
+				case 0:
+					_, _ = tp.ReadLine() // until the other side gives up
+					return
+				default:
+					fmt.Fprintf(c, "RTSP/1.0 %d No\r\nCSeq: %s\r\n\r\n", st, h.Get("Cseq"))
 					return
 				}
 				fmt.Fprintf(c, "RTSP/1.0 200 OK\r\nCSeq: %s\r\nContent-Length: %d\r\n\r\n%s", h.Get("Cseq"), len(testSDP), testSDP)
@@ -91,6 +108,76 @@ func TestChannelsWithoutCGI(t *testing.T) {
 				if c.Index != i+1 || c.Online == slices.Contains(tc.offline, c.Index) || c.Online && c.Main.Codec != "h265" {
 					t.Fatalf("channel %+v", c)
 				}
+			}
+		})
+	}
+}
+
+// What real recorders answer: nothing for an offline camera, 403 for a number
+// they do not have.
+func TestChannelsOverRTSPAsRecordersAnswer(t *testing.T) {
+	old := rtspSilence
+	rtspSilence = 300 * time.Millisecond
+	t.Cleanup(func() { rtspSilence = old })
+	for _, tc := range []struct {
+		name         string
+		status       func(int) int
+		want, online int
+	}{
+		// DHI-NVR2108HS-4KS2, seen 2026-12-31.
+		{"8 channels, 7 and 8 offline", func(n int) int {
+			switch {
+			case n <= 6:
+				return 200
+			case n <= 8:
+				return 0
+			case n == 9:
+				return 404
+			}
+			return 403
+		}, 8, 6},
+		{"offline up to the end of a window", func(n int) int {
+			switch {
+			case n <= 7:
+				return 200
+			case n <= 9:
+				return 0
+			}
+			return 403
+		}, 9, 7},
+		{"goes away after channel 3", func(n int) int {
+			switch {
+			case n <= 3:
+				return 200
+			case n == maxChannel:
+				return 403
+			}
+			return 0
+		}, 3, 3},
+		{"refuses the login later", func(n int) int {
+			switch {
+			case n <= 2:
+				return 200
+			case n == maxChannel:
+				return 404
+			}
+			return 401
+		}, 2, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			statusRTSP(t, tc.status)
+			got, err := rtspChannels(context.Background(), drivers.Target{Host: "127.0.0.1"})
+			online := 0
+			for i, c := range got {
+				if c.Index != i+1 {
+					t.Fatalf("channel %d at %d", c.Index, i)
+				}
+				if c.Online {
+					online++
+				}
+			}
+			if err != nil || len(got) != tc.want || online != tc.online {
+				t.Fatalf("%d channels, %d online, %v; want %d, %d", len(got), online, err, tc.want, tc.online)
 			}
 		})
 	}
