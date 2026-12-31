@@ -58,6 +58,7 @@ const REMOTE_KEY = 'mock.hub.remote';
 const CLIENTS_KEY = 'mock.hub.clients';
 const LICENCE_KEY = 'mock.hub.licence';
 const EMAIL_KEY = 'mock.hub.email';
+const OWN_TURN_KEY = 'mock.hub.ownTurn';
 const GB = 1e9;
 
 const HUB_ID = 'k7q2m4x9a3b5c8d1';
@@ -80,6 +81,7 @@ export class MockHub {
   sessions: HubSession[] = [];
   pairing: PairingState | null = null;
   licence: string;
+  private ownTurn = '';
   private email: string;
   private login?: { url: string; code: string; expires: string };
   freeUsed = 4.2 * GB;
@@ -114,6 +116,7 @@ export class MockHub {
     this.relay = parse(h.setting(RELAY_KEY), { mode: 'cloud' as RelayMode, url: CLOUD_RELAY });
     this.remote = parse<RemoteHub | null>(h.setting(REMOTE_KEY), null);
     this.licence = h.setting(LICENCE_KEY) || '';
+    this.ownTurn = h.setting(OWN_TURN_KEY) || '';
     this.email = h.setting(EMAIL_KEY) || '';
     this.clients = parse<HubClient[]>(h.setting(CLIENTS_KEY), [
       { id: 'p3n8w2k5r7t1y4u6', name: 'Lan’s laptop', platform: 'desktop', role: 'operator', pairedAt: iso(-9 * 864e5), lastSeen: iso(-3600e3), online: false },
@@ -132,6 +135,7 @@ export class MockHub {
       relay: { ...this.relay, url: this.relay.mode === 'lan' ? '' : this.relay.url },
       relayState: this.role === 'hub' ? this.relayState : 'off',
       discoverable: this.discoverable,
+      ...(this.ownTurn ? { ownTurn: { keyId: this.ownTurn, state: 'ok' as const } } : {}),
       ...(this.role === 'hub' && this.pairing ? { pairing: structuredClone(this.pairing) } : {}),
       ...(this.remote ? { remote: this.role === 'client' ? { ...this.remote } : { hubId: this.remote.hubId, name: this.remote.name, role: this.remote.role, state: 'off' as const } } : {}),
     };
@@ -319,6 +323,20 @@ export class MockHub {
       this.h.save(RELAY_KEY, JSON.stringify(relay));
       if (p?.role !== undefined && p.role !== this.role) this.setRole(p.role);
       else if (relayChanged && this.role === 'hub') this.goOnline();
+      this.changed();
+      return this.status();
+    },
+    // A token containing "wrong" is refused, as Cloudflare would.
+    'hub.turn.set': (p: { keyId: string; token: string }) => {
+      const id = (p?.keyId ?? '').trim();
+      const token = (p?.token ?? '').trim();
+      if (id || token) {
+        if (!/^[0-9a-f]{32}$/.test(id)) throw new RpcError(ErrorCode.Invalid, 'This is not a Cloudflare TURN key ID (32 letters and digits)');
+        if (!token) throw new RpcError(ErrorCode.Invalid, 'This is not a Cloudflare TURN API token');
+        if (token.includes('wrong')) throw new RpcError(ErrorCode.Invalid, 'Cloudflare did not accept this key. Check the key ID and the API token');
+      }
+      this.ownTurn = id;
+      this.h.save(OWN_TURN_KEY, id);
       this.changed();
       return this.status();
     },

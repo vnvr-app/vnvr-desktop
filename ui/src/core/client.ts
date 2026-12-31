@@ -1269,6 +1269,11 @@ export class CoreClient {
     return this.call('hub.config.set', p);
   }
 
+  /** Tries and saves the owner's own Cloudflare TURN key; both '' remove it. */
+  setOwnTurn(keyId: string, token: string): Promise<HubStatus> {
+    return this.call('hub.turn.set', { keyId, token });
+  }
+
   /** Opens pairing for one device; empty channels means every channel. */
   pairStart(role: HubRole, channels?: HubChan[]): Promise<PairingState> {
     return this.call('hub.pair.start', { role, ...(channels?.length ? { channels } : {}) });

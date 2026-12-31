@@ -47,6 +47,22 @@ Lần ghép đầu tiên, **hai máy phải ở cùng một mạng**. Sau đó m
 - Ô camera đang được xem từ xa hiện nhãn **Đang xem từ xa**.
 - **Tắt Hub**: mọi người đang xem bị ngắt, thiết bị đã ghép không kết nối được cho tới khi bật lại, nhưng vẫn giữ ghép.
 
+## Dùng máy chủ TURN riêng
+
+Không bắt buộc. Khi hai thiết bị không nối thẳng được với nhau, video đi qua một máy chủ TURN, bình thường là của relay. Nếu có khóa **Cloudflare TURN** của riêng bạn, video này đi qua tài khoản Cloudflare của bạn và không tính vào lượng xem HD từ xa hằng tháng. Không cần tên miền hay máy chủ. Vẫn cần relay để các thiết bị tìm thấy Hub, nên mục này không có tác dụng với **Chỉ LAN**.
+
+1. Trong trang quản trị Cloudflare, mở **Realtime › TURN Server** và tạo một khóa. Chép **Key ID** và **API token**; token chỉ hiện một lần.
+2. Trên máy Hub: **Hub › Máy chủ TURN riêng › Thêm khóa Cloudflare TURN**, dán hai giá trị rồi bấm **Kiểm tra và lưu**. VNVR thử khóa với Cloudflare trước khi lưu.
+
+Cần biết trước khi dùng:
+
+- **Chi phí**: Cloudflare miễn phí 1.000 GB mỗi tháng, sau đó khoảng 0,05 USD mỗi GB, tính vào tài khoản của bạn. Một giờ video HD khoảng 2 GB. VNVR không xem được và không chặn được mức dùng này.
+- **Riêng tư**: video vẫn được mã hóa đầu cuối. Cloudflare thấy địa chỉ IP của các thiết bị, thời điểm kết nối và dung lượng.
+- **Khóa**: API token chỉ nằm trên máy Hub. Thiết bị đã ghép chỉ nhận mã tạm có hạn 24 giờ; thu hồi thiết bị không làm mã đó hết hạn sớm hơn.
+- **Phiên bản**: thiết bị xem cũng cần bản VNVR có tính năng này. Bản cũ hơn vẫn dùng máy chủ TURN của relay.
+
+Nếu Cloudflare từ chối khóa hoặc không trả lời, VNVR dùng lại máy chủ TURN của relay và báo ngay trong mục này. **Gỡ** xóa khóa khỏi máy Hub; hãy xóa cả trong Cloudflare nếu không cần nữa.
+
 ## Quản lý camera của Hub từ điện thoại
 
 Điện thoại có vai trò **Chủ sở hữu** và được xem tất cả camera có thể thêm, sửa, gỡ thiết bị trên Hub từ bất cứ đâu, không cần chung mạng. Việc quét và đăng nhập do Hub làm; mật khẩu được lưu trên Hub, không lưu trên điện thoại.
