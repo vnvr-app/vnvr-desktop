@@ -61,14 +61,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - target: darwin_arm64
-            mode: ${{ inputs.mac || vars.RELEASE_MAC_RUNNER || 'github' }}
-            github: macos-latest
-            local: '["self-hosted","macOS","vnvr-mac"]'
-          - target: darwin_amd64
-            mode: ${{ inputs.mac || vars.RELEASE_MAC_RUNNER || 'github' }}
-            github: macos-latest
-            local: '["self-hosted","macOS","vnvr-mac"]'
           - target: windows_amd64
             mode: ${{ inputs.mac || vars.RELEASE_MAC_RUNNER || 'github' }}
             github: ubuntu-latest
@@ -127,20 +119,6 @@ jobs:
             mode: ${{ inputs.windows || vars.RELEASE_WINDOWS_RUNNER || 'github' }}
             github: windows-latest
             local: '["self-hosted","windows","vnvr-win"]'
-          - target: darwin_arm64
-            triple: aarch64-apple-darwin
-            bundles: app,dmg
-            updater_arch: aarch64
-            mode: ${{ inputs.mac || vars.RELEASE_MAC_RUNNER || 'github' }}
-            github: macos-latest
-            local: '["self-hosted","macOS","vnvr-mac"]'
-          - target: darwin_amd64
-            triple: x86_64-apple-darwin
-            bundles: app,dmg
-            updater_arch: x64
-            mode: ${{ inputs.mac || vars.RELEASE_MAC_RUNNER || 'github' }}
-            github: macos-latest
-            local: '["self-hosted","macOS","vnvr-mac"]'
     name: bundle (${{ matrix.target }}, ${{ matrix.mode }})
     runs-on: ${{ matrix.mode == 'mac' && fromJSON('["self-hosted","macOS","vnvr-mac"]') || matrix.mode == 'local' && fromJSON(matrix.local) || matrix.github }}
     timeout-minutes: 120
@@ -148,7 +126,7 @@ jobs:
       HAS_WINDOWS_CERT: ${{ secrets.WINDOWS_CERT_PFX != '' }}
       HAS_APPLE_CERT: ${{ secrets.APPLE_CERTIFICATE != '' }}
       HAS_APPLE_NOTARY: ${{ secrets.APPLE_ID != '' }}
-      HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+      HAS_UPDATER_KEY: 'false' # a test build is never an update
     steps:
       - name: Git settings (Windows)
         if: runner.os == 'Windows'
