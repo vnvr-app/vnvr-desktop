@@ -1,7 +1,8 @@
 <script lang="ts" module>
   /** login: the device refused the stored user name or password; locked: it
-   *  locked the account after failed logins. Both retry slowly. */
-  export type SurfaceStatus = 'connecting' | 'playing' | 'reconnecting' | 'offline' | 'login' | 'locked';
+   *  locked the account after failed logins; sealed: the video is encrypted and
+   *  its password is missing or wrong. All retry slowly. */
+  export type SurfaceStatus = 'connecting' | 'playing' | 'reconnecting' | 'offline' | 'login' | 'locked' | 'sealed';
 </script>
 
 <script lang="ts">
@@ -12,13 +13,14 @@
   import { onDestroy, untrack } from 'svelte';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import VideoOff from '@lucide/svelte/icons/video-off';
+  import KeyRound from '@lucide/svelte/icons/key-round';
   import { canPlayHevc, plan } from '../lib/video/codec.ts';
   import { addReport } from '../lib/video/reports.ts';
   import { decoding } from '../lib/video/decoding.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { keyOf } from '../lib/wall.ts';
   import { t } from '../lib/i18n.svelte.ts';
-  import { errorText } from '../lib/errors.ts';
+  import { errorText, isSealed } from '../lib/errors.ts';
   import { OPEN_TIMEOUT_MS, quickReopen, retryDelay, STEADY_MS, type RetryKind } from '../lib/video/retry.ts';
   import { app } from '../lib/app.svelte.ts';
   import { createPlayer, type Player } from '../lib/video/player.ts';
@@ -154,6 +156,8 @@
   let reason = $state('');
   /** Set once a start has failed: the next live.open checks the login. */
   let check = false;
+  /** The same for the next start: the video could not be decoded, it may be encrypted. */
+  let doubt = false;
   /** Why the video is opened again, for the core's log. */
   let again = '';
   let generation = 0;
@@ -258,7 +262,7 @@
 
   // A video that says it is offline has given up for now: no need to wait.
   $effect(() => {
-    const due = !shown && !failed && (fallback !== 'none' || !playbackStart) && status !== 'login' && status !== 'locked' && (stuck || status === 'offline');
+    const due = !shown && !failed && (fallback !== 'none' || !playbackStart) && status !== 'login' && status !== 'locked' && status !== 'sealed' && (stuck || status === 'offline');
     report = due || restarts >= UNSTABLE ? reportText : null;
   });
 
@@ -324,6 +328,7 @@
 
   /** The player or the core says the H.265 of the open stream does not get through. */
   function failedH265(): void {
+    check = true;
     if (converting || h265.has(used)) tellChoiceFailed();
     if (converting || h265.has(used)) unconverted.add(used);
     h265.add(used);
@@ -365,6 +370,7 @@
 
   /** Opens the H.265 that does not decode here converted instead. */
   function convertInstead(why: string): void {
+    check = true;
     if (decoding.repair(key, used)) {
       note(`${why}; repaired by the core next`);
       playingSince = 0;
@@ -396,6 +402,7 @@
   function goCompat(why: string): boolean {
     if (compatMode || !decoding.useCompat(key, stream)) return false;
     note(`${why}; compatibility mode next`);
+    doubt = true;
     playingSince = 0;
     // The effect below opens again, as pictures.
     if (decoding.tellCompat(key)) toast(t('{name}: shown in compatibility mode, without sound.', { name: app.lookup(key).channel?.name ?? '' }), { ms: 12_000 });
@@ -540,7 +547,7 @@
     tries++;
     try {
       const opening = playbackStart
-        ? core.openPlayback({ deviceId, channel, stream: used, start: playbackStart, ...transcode, ...(speed > 1 ? { speed } : {}) })
+        ? core.openPlayback({ deviceId, channel, stream: used, start: playbackStart, ...transcode, ...(check ? { check } : {}), ...(speed > 1 ? { speed } : {}) })
         : core.openLive({ deviceId, channel, stream: used, ...transcode, ...(check ? { check } : {}), ...(again ? { again } : {}) });
       const ticket = await within(opening, OPEN_TIMEOUT_MS);
       if (ticket === 'timeout') {
@@ -635,6 +642,7 @@
         reopen(err.code === ErrorCode.DeviceAuth ? 'login' : 'locked', errorText(e));
         return;
       }
+      if (isSealed(e)) return reopen('sealed', errorText(e), err.message);
       const offline = err.code === ErrorCode.Unreachable || err.code === ErrorCode.NotFound;
       // The player's own errors reach errorText as "cannot reach the service":
       // the log keeps what really failed.
@@ -799,10 +807,23 @@
     unrepairable = false;
     fallback = '';
     reason = '';
-    check = false;
+    check = doubt;
+    doubt = false;
     again = '';
     void open(generation);
   }
+
+  // The password was entered, or the encryption turned off: no need to wait.
+  const device = $derived(app.device(deviceId));
+  const lock = $derived(device?.info.videoLock ?? '');
+  $effect(() => {
+    if (lock === '' || lock === 'open') untrack(() => {
+      if (status !== 'sealed' || playbackStart) return;
+      teardown();
+      status = 'connecting';
+      start();
+    });
+  });
 
   function retry(e: Event): void {
     e.stopPropagation(); // the tile under the button has its own click
@@ -842,6 +863,9 @@
     {:else}
       <span>{t('Could not play this recording.')}</span>
       {#if reason}<small>{reason}</small>{/if}
+      {#if status === 'sealed' && lock !== 'foreign' && device && app.canEditDevice(device)}
+        <button class="vn-btn vn-btn--sm" onclick={(e) => { e.stopPropagation(); app.openEditDevice(deviceId); }} ondblclick={(e) => e.stopPropagation()}><KeyRound size={14} />{t('Enter password')}</button>
+      {/if}
       <button class="vn-btn vn-btn--sm" onclick={retry} ondblclick={(e) => e.stopPropagation()}><RotateCcw size={14} />{t('Try again')}</button>
     {/if}
   </div>

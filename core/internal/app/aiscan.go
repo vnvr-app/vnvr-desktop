@@ -264,7 +264,7 @@ func (f footage) openDevice(ctx context.Context, ch scan.Channel, p scan.Piece) 
 	// Same "d<id>c" prefix as other streams: removing the device ends it.
 	name := StreamName(d.ID, ch.Channel, kind) + "s" + hex.EncodeToString(rnd[:])
 	if a.d.Speed != nil {
-		local, err := a.d.Speed.Register(name, src, rtspscale.Options{Speed: rate, Retime: true})
+		local, err := a.d.Speed.Register(name, src, rtspscale.Options{Speed: rate, Retime: true, Key: t.Creds.VideoKey})
 		if err != nil {
 			return nil, 0, err
 		}

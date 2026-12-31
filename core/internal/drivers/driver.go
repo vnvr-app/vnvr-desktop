@@ -177,6 +177,12 @@ type LiveResolver interface {
 	ResolveLive(ctx context.Context, t Target, channel int, kind model.StreamKind) (string, error)
 }
 
+// VideoSealer is a driver that can ask the device whether its stream
+// encryption is on. known is false when the device does not say.
+type VideoSealer interface {
+	VideoSealed(ctx context.Context, t Target) (on, known bool)
+}
+
 // LiveAddress is the source to give the video engine for a live stream.
 func LiveAddress(ctx context.Context, d Driver, t Target, channel int, kind model.StreamKind) (string, error) {
 	if r, ok := d.(LiveResolver); ok {
