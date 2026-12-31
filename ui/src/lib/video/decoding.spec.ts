@@ -49,4 +49,17 @@ describe('choices', () => {
     expect(decoding.unrepaired('d:9', 'sub')).toBe(true);
     expect(decoding.repair('d:9', 'sub')).toBe(2);
   });
+
+  it('shows pictures when "converted" was chosen and fails, not when "direct" was', () => {
+    decoding.set('d:10', 'converted');
+    expect(decoding.compat('d:10', 'sub')).toBe(false);
+    expect(decoding.useCompat('d:10', 'sub')).toBe(true);
+    expect(decoding.compat('d:10', 'sub')).toBe(true);
+    // Chosen again: converting is tried again.
+    decoding.set('d:10', 'converted');
+    expect(decoding.compat('d:10', 'sub')).toBe(false);
+    decoding.set('d:10', 'direct');
+    expect(decoding.useCompat('d:10', 'sub')).toBe(false);
+    expect(decoding.compat('d:10', 'sub')).toBe(false);
+  });
 });
