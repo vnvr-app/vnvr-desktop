@@ -19,6 +19,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/vnvr-app/vnvr-desktop/core/internal/picdir"
 )
 
 // Kind is one sort of picture.
@@ -78,6 +80,10 @@ type Store struct {
 	DB *sql.DB
 	// EventDir and the others are the folders the kinds are kept in.
 	EventDir, ObjectDir, PlateDir, ViolationDir, ScanDir string
+	// Folders says where else they are kept (nil: nowhere). A folder that
+	// does not answer is left out: its pictures are neither measured nor
+	// cleared.
+	Folders *picdir.Folders
 }
 
 // Valid reports whether k is a kind.
@@ -137,10 +143,15 @@ func parse(k Kind, name string) (id int64, plate, ok bool) {
 
 // walk calls f for every picture file of k.
 func (s *Store) walk(ctx context.Context, k Kind, f func(file) error) error {
-	root := s.dir(k)
-	if root == "" {
-		return nil
+	for _, root := range s.Folders.All(s.dir(k)) {
+		if err := walk(ctx, root, k, f); err != nil {
+			return err
+		}
 	}
+	return nil
+}
+
+func walk(ctx context.Context, root string, k Kind, f func(file) error) error {
 	return filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -422,10 +433,15 @@ func (s *Store) clearPeople(ctx context.Context, before time.Time, res *Result, 
 // removeEmptyDays drops the day folders (20060102 or 2006-01-02) nothing is
 // left in. The last days stay: a picture may be on its way into them.
 func (s *Store) removeEmptyDays(k Kind, now time.Time) {
-	root := s.dir(k)
-	if root == "" || (k != Objects && k != Plates) {
+	if k != Objects && k != Plates {
 		return
 	}
+	for _, root := range s.Folders.All(s.dir(k)) {
+		removeEmptyDays(root, now)
+	}
+}
+
+func removeEmptyDays(root string, now time.Time) {
 	days, _ := os.ReadDir(root)
 	cut := now.UTC().Add(-48 * time.Hour).Format("20060102")
 	for _, d := range days {

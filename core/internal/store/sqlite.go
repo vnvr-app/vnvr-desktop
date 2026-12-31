@@ -421,6 +421,9 @@ var migrations = []string{
 	// these each lookup read the whole table.
 	`CREATE INDEX ai_plates_object ON ai_plates (object_id);
 	CREATE INDEX ai_violations_object ON ai_violations (object_id);`,
+	// 25: the plate log lists and counts the plates of every camera by time
+	// (Log in ai/plate).
+	`CREATE INDEX IF NOT EXISTS ai_plates_first ON ai_plates (first, text)`,
 }
 
 // SQLite is a Store backed by a SQLite file.

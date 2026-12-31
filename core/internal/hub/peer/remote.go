@@ -15,6 +15,7 @@ import (
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/recorder"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/rpc"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/stream"
 )
 
 // Congestion thresholds of a media channel's send buffer.
@@ -349,7 +350,7 @@ func (m *Manager) serveRPC(s *session, conn *dc.Stream) {
 			}
 			return proto.HelloResult{Proto: proto.Version, HubID: proto.ID(key.Public().(ed25519.PublicKey)), HubName: m.o.HubName(),
 				Version: m.o.Version, ClientID: s.clientID, Role: g.Role, Channels: g.Channels, Perms: perms, Direct: addrs,
-				Caps: []string{proto.CapMSE, proto.CapAISearch, proto.CapAIStats, proto.CapAIViolations, proto.CapAIObjects, proto.CapPhoneCamera}}, nil
+				Caps: []string{proto.CapMSE, proto.CapAISearch, proto.CapAIStats, proto.CapAIViolations, proto.CapAIObjects, proto.CapPhoneCamera, proto.CapComputerRecordings}}, nil
 		},
 		Guard: func(method string, params json.RawMessage) error {
 			err := s.grantNow(m).Check(method, params)
@@ -463,7 +464,7 @@ func (m *Manager) serveMedia(s *session, d *webrtc.DataChannel, raw interface {
 		fail("Track not found")
 		return
 	}
-	if m.o.Media == nil {
+	if m.o.Media == nil && tr.Open == nil {
 		fail(errNoMedia.Error())
 		return
 	}
@@ -497,7 +498,13 @@ func (m *Manager) serveMedia(s *session, d *webrtc.DataChannel, raw interface {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	d.OnClose(cancel)
-	mse, err := m.o.Media.MSE(ctx, tr.Stream, open.Codecs)
+	start := tr.Open
+	if start == nil {
+		start = func(ctx context.Context, codecs string) (stream.MSEStream, error) {
+			return m.o.Media.MSE(ctx, tr.Stream, codecs)
+		}
+	}
+	mse, err := start(ctx, open.Codecs)
 	if err != nil {
 		m.log.Info("remote media not started", "track", trackID, "err", err)
 		fail("Camera not reachable")

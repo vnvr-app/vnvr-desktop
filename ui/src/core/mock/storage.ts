@@ -4,7 +4,7 @@
 // shows what it looks like afterwards.
 
 import { RpcError } from '../client.ts';
-import { ErrorCode, PICTURE_AGES, PICTURE_KINDS, type PictureKind, type StorageClear, type StorageInfo, type StorageTotal } from '../types.ts';
+import { ErrorCode, PICTURE_AGES, PICTURE_KINDS, type PictureFolder, type PictureKind, type RecordingFolderCheck, type StorageClear, type StorageInfo, type StorageTotal } from '../types.ts';
 
 const DAY = 864e5;
 
@@ -18,6 +18,8 @@ const SEED: Record<PictureKind, { perDay: number; size: number; kept: number }> 
   people: { perDay: 9, size: 21e3, kept: 4 },
 };
 const DAYS = 30;
+/** \\\\server\\share, or a mounted network drive. */
+const NETWORK = /^\\\\|^\/Volumes\/|^\/mnt\//;
 
 interface Hooks {
   later: (ms: number, fn: () => void) => void;
@@ -41,7 +43,26 @@ export class MockStorage {
 
   constructor(private h: Hooks) {}
 
+  private dir = '';
+  private folder(): PictureFolder {
+    const defaultDir = '/Users/demo/Library/Application Support/VNVR';
+    const network = NETWORK.test(this.dir);
+    return { dir: this.dir, defaultDir, inUse: this.dir ? `${this.dir}/VNVR-pictures-1a2b3c4d` : defaultDir, network, ...(network ? { free: 5.2e12, total: 8e12 } : { free: 312e9, total: 1000e9 }) };
+  }
+  private check(dir: string): RecordingFolderCheck {
+    if (!NETWORK.test(dir) && !dir.startsWith('/')) throw new RpcError(ErrorCode.Invalid, 'This folder cannot be used for pictures. Choose another folder.');
+    const network = NETWORK.test(dir);
+    return { dir, network, ...(network ? { free: 5.2e12, total: 8e12, speed: 62e6 } : { free: 312e9, total: 1000e9, speed: 900e6 }) };
+  }
+
   readonly handlers = {
+    'storage.folder.get': (): PictureFolder => this.folder(),
+    'storage.folder.check': (p: { dir: string }): RecordingFolderCheck => this.check(p.dir),
+    'storage.folder.set': (p: { dir: string }): PictureFolder => {
+      if (p.dir) this.check(p.dir);
+      this.dir = p.dir;
+      return this.folder();
+    },
     'storage.get': (p: { refresh?: boolean }): StorageInfo => {
       if (!this.clearing && !this.measuring && (p?.refresh || this.now() - this.measuredAt > 60e3)) this.measure();
       return this.info();

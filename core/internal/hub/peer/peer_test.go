@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -380,4 +381,57 @@ func TestNewLicenceKeepsSessions(t *testing.T) {
 		t.Fatalf("new session: %v", err)
 	}
 	s2.Close()
+}
+
+// A track of the Hub's own recordings brings its media along; the ACL is the
+// same as for any other playback.
+func TestRemoteComputerRecordings(t *testing.T) {
+	e := setupWith(t, store.HubClient{Role: "operator", Channels: []store.HubChan{{DeviceID: "d1", Channel: 2}}}, func(o *peer.Options) {
+		o.Media = nil // not from go2rtc
+		tracks := o.Tracks.(*fakeApp)
+		o.RPC.Handle("playback.open", func(_ context.Context, x *rpc.Session, raw json.RawMessage) (any, error) {
+			var p rpc.PlaybackOpenParams
+			if json.Unmarshal(raw, &p) != nil || p.Source != rpc.SourceComputer {
+				return nil, rpc.NewError(rpc.CodeInvalid, "source lost")
+			}
+			tracks.mu.Lock()
+			defer tracks.mu.Unlock()
+			tracks.tracks["rec"] = app.TrackInfo{ID: "rec", DeviceID: p.DeviceID, Channel: p.Channel, Session: x.ID, Playback: true,
+				Open: func(ctx context.Context, codecs string) (stream.MSEStream, error) {
+					return fakeMedia{}.MSE(ctx, "", codecs)
+				}}
+			return rpc.LiveOpenResult{Ticket: stream.Ticket{TrackID: "rec"}, Codec: "h264"}, nil
+		})
+	})
+	s, err := e.dial(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if !slices.Contains(s.Hello.Caps, proto.CapComputerRecordings) {
+		t.Fatalf("caps %v", s.Hello.Caps)
+	}
+	ctx := context.Background()
+	p := rpc.PlaybackOpenParams{DeviceID: "d1", Channel: 1, Start: time.Now(), Source: rpc.SourceComputer}
+	var re *rpc.Error
+	if err := s.RPC.Call(ctx, "playback.open", p, nil); !errors.As(err, &re) || re.Code != rpc.CodeNotFound {
+		t.Fatalf("a camera outside the grant: %v", err)
+	}
+	p.Channel = 2
+	if err := s.RPC.Call(ctx, "playback.open", p, nil); err != nil {
+		t.Fatal(err)
+	}
+	m, err := s.OpenMedia(ctx, "rec", "avc1.640029")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, err := m.Next(); err != nil || len(f) != 40<<10 {
+		t.Fatalf("%d bytes, %v", len(f), err)
+	}
+	// Files on this computer are never named or opened directly.
+	for _, method := range []string{rpc.MethodRecordingList, rpc.MethodRecordingOpen, rpc.MethodRecordingConfigGet} {
+		if err := s.RPC.Call(ctx, method, struct{}{}, nil); !errors.As(err, &re) || re.Code != rpc.CodeForbidden {
+			t.Fatalf("%s: %v", method, err)
+		}
+	}
 }

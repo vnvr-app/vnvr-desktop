@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/recorder"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/rpc"
@@ -30,6 +31,8 @@ type Recorder interface {
 	Status(deviceID string, channel int) recorder.ChannelStatus
 	Disk(ctx context.Context) (recorder.Disk, error)
 	Changed()
+	// Replay streams what this computer recorded of a channel.
+	Replay(ctx context.Context, deviceID string, channel int, start time.Time, speed int, codecs string) (*recorder.Replay, error)
 	// Observe is told of every stored event, for event recording.
 	Observe(e model.Event)
 }
@@ -401,4 +404,101 @@ func (a *App) recordingOpen(ctx context.Context, _ *rpc.Session, raw json.RawMes
 		return nil, err
 	}
 	return rpc.RecordingOpenResult{URL: u, Mime: "video/mp4"}, nil
+}
+
+// computerRecordings answers recordings.search for this computer's own files.
+func (a *App) computerRecordings(ctx context.Context, p rpc.RecordingsSearchParams) (any, error) {
+	recs, err := a.recordings()
+	if err != nil {
+		return nil, err
+	}
+	d, _, _, err := a.loadDevice(ctx, p.DeviceID)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := findChannel(d, p.Channel); err != nil {
+		return nil, err
+	}
+	list, err := recs.ListRecordings(ctx, store.RecordingQuery{DeviceID: p.DeviceID, Channel: p.Channel, From: p.From, To: p.To})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.Recording, 0, len(list))
+	for _, r := range list {
+		out = append(out, model.Recording{Start: r.Start.UTC(), End: r.End.UTC(), Event: r.Trigger == recorder.TriggerEvent})
+	}
+	if out = drivers.MergeRecordings(out, p.From, p.To); out == nil {
+		out = []model.Recording{}
+	}
+	return rpc.RecordingsSearchResult{Recordings: out}, nil
+}
+
+func (a *App) replayErr(err error) error {
+	switch {
+	case errors.Is(err, recorder.ErrNoRecording):
+		return rpc.NewError(rpc.CodeNotFound, "No recording on this computer at this time")
+	case errors.Is(err, recorder.ErrOffline):
+		return errFolderOffline
+	}
+	return err
+}
+
+// computerPlayback opens a track that plays this computer's own files. The
+// file is opened when the player connects, and tried here first so a missing
+// one is said at once.
+func (a *App) computerPlayback(ctx context.Context, s *rpc.Session, p rpc.PlaybackOpenParams) (any, error) {
+	if _, err := a.recordings(); err != nil {
+		return nil, err
+	}
+	gw, ok := a.d.Gateway.(stream.SourceGateway)
+	if !ok {
+		return nil, errNoRecorder
+	}
+	d, _, _, err := a.loadDevice(ctx, p.DeviceID)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := findChannel(d, p.Channel); err != nil {
+		return nil, err
+	}
+	try, err := a.rec.Replay(ctx, d.ID, p.Channel, p.Start, p.Speed, "")
+	if err != nil {
+		a.log.Info("replay of this computer's recordings refused", "device", d.ID, "channel", p.Channel, "err", rpc.Redact(err.Error()))
+		return nil, a.replayErr(err)
+	}
+	codec := "h264"
+	if strings.Contains(try.Mime(), "hvc1") {
+		codec = "h265"
+	}
+	try.Close()
+	var open stream.MSEOpener = func(ctx context.Context, codecs string) (stream.MSEStream, error) {
+		r, err := a.rec.Replay(ctx, d.ID, p.Channel, p.Start, p.Speed, codecs)
+		if err != nil {
+			return nil, err
+		}
+		return r, nil
+	}
+	a.streamMu.Lock()
+	defer a.streamMu.Unlock()
+	if a.closed {
+		return nil, rpc.ErrInternal
+	}
+	ticket, err := gw.IssueSource(open, a.d.TicketTTL)
+	if err != nil {
+		return nil, err
+	}
+	a.tracks[ticket.TrackID] = &track{id: ticket.TrackID, device: d.ID, channel: p.Channel, session: s, playback: true, open: open}
+	a.ownTracksLocked(s)
+	a.log.Info("playback of this computer's recordings opened", "track", ticket.TrackID, "device", d.ID, "channel", p.Channel)
+	return rpc.LiveOpenResult{Ticket: ticket, Codec: codec}, nil
+}
+
+// ownTracksLocked has a session's tracks closed with it.
+func (a *App) ownTracksLocked(s *rpc.Session) {
+	if a.sessions[s.ID] {
+		return
+	}
+	a.sessions[s.ID] = true
+	sid := s.ID
+	s.OnClose(func() { a.closeSessionTracks(sid) })
 }

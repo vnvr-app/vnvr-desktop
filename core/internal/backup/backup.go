@@ -31,6 +31,8 @@ import (
 	"unicode"
 
 	"filippo.io/age"
+
+	"github.com/vnvr-app/vnvr-desktop/core/internal/picdir"
 )
 
 // maxWorkFactor is age's default scrypt cost (log2 N), about 256 MB.
@@ -82,6 +84,8 @@ type Source struct {
 	Machine  string
 	TempDir  string // on the same disk as the database
 	EventDir string // pictures, when Pictures
+	// Folders says where else the pictures are kept (nil: nowhere).
+	Folders *picdir.Folders
 	// SiteDir holds the installer's site book; empty or no book adds nothing.
 	SiteDir string
 	// Secrets returns the vault entries the database needs, by key.
@@ -170,14 +174,22 @@ func Run(ctx context.Context, src Source, o Options, now time.Time) (Result, err
 		}
 	}
 	m.Secrets = len(secrets)
-	var pics []string
-	if o.Pictures && src.EventDir != "" {
-		_ = filepath.WalkDir(src.EventDir, func(p string, d fs.DirEntry, err error) error {
-			if err == nil && d.Type().IsRegular() {
-				pics = append(pics, p)
-			}
-			return nil
-		})
+	type pic struct{ rel, path string }
+	var pics []pic
+	if o.Pictures {
+		seen := map[string]bool{}
+		for _, dir := range src.Folders.All(src.EventDir) {
+			_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+				if err != nil || !d.Type().IsRegular() {
+					return nil
+				}
+				if rel, err := filepath.Rel(dir, p); err == nil && !seen[rel] {
+					seen[rel] = true
+					pics = append(pics, pic{rel, p})
+				}
+				return nil
+			})
+		}
 	}
 	m.Files = len(pics)
 
@@ -254,11 +266,7 @@ func Run(ctx context.Context, src Source, o Options, now time.Time) (Result, err
 		if err := ctx.Err(); err != nil {
 			return Result{}, err
 		}
-		rel, err := filepath.Rel(src.EventDir, p)
-		if err != nil {
-			continue
-		}
-		if err := addFile("pictures/"+filepath.ToSlash(rel), p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := addFile("pictures/"+filepath.ToSlash(p.rel), p.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return Result{}, err
 		}
 	}

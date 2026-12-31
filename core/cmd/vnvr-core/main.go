@@ -58,6 +58,7 @@ import (
 	"github.com/vnvr-app/vnvr-desktop/core/internal/notices"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/notify"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/phonecam"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/picdir"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/pictures"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/pybox"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/recorder"
@@ -219,7 +220,10 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 
 	var streamReplaced atomic.Pointer[func(string)] // set once the app exists
 	var media stream.MSESource                      // remote access reads go2rtc's MSE output
-	deps := app.Deps{Vault: v, Store: st, Logger: log, MediaDir: c.MediaDir, EventDir: eventDir, Version: version}
+	// Pictures stay in the data directory unless the user chose a folder.
+	pics := picdir.New(ctx, picdir.Options{Store: st, Default: c.DataDir, Login: app.PicturesLogin(v), Logger: log})
+	go pics.Run(ctx)
+	deps := app.Deps{Vault: v, Store: st, Logger: log, MediaDir: c.MediaDir, EventDir: eventDir, Pictures: pics, Version: version}
 	deps.SiteDir = filepath.Join(c.DataDir, "site")
 	deps.CallDir = filepath.Join(c.DataDir, "calls")
 	deps.Python = &pybox.Box{Dir: filepath.Join(c.DataDir, "python")}
@@ -320,7 +324,7 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 	{
 		bk := &backup.Service{Store: st, Vault: v, DataDir: c.DataDir, Logger: log,
 			Source: backup.Source{DB: st.DB(), Schema: store.LatestSchema(), Version: version, Machine: machineName(),
-				TempDir: filepath.Join(c.DataDir, "tmp"), EventDir: eventDir, SiteDir: deps.SiteDir, Secrets: backupSecrets(st, v)}}
+				TempDir: filepath.Join(c.DataDir, "tmp"), EventDir: eventDir, Folders: pics, SiteDir: deps.SiteDir, Secrets: backupSecrets(st, v)}}
 		restored := backup.TakeApplied(c.DataDir)
 		if restored != nil {
 			d := map[string]any{"machine": restored.Manifest.Machine, "created": restored.Manifest.Created, "ok": restored.Error == ""}
@@ -374,7 +378,7 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 	// The folders below are written by the event and AI code; what they take
 	// is shown, and cleared, in Settings.
 	a.SetPictures(&pictures.Store{DB: st.DB(), EventDir: eventDir, ObjectDir: filepath.Join(c.DataDir, "ai-objects"),
-		PlateDir: filepath.Join(c.DataDir, "ai-plates"), ViolationDir: filepath.Join(c.DataDir, "violations"), ScanDir: filepath.Join(c.DataDir, "ai-scan")})
+		PlateDir: filepath.Join(c.DataDir, "ai-plates"), ViolationDir: filepath.Join(c.DataDir, "violations"), ScanDir: filepath.Join(c.DataDir, "ai-scan"), Folders: pics})
 	defer a.StartFlows(ctx, nil)()
 	defer a.StartMCP(ctx)()
 	if c.AI != "off" {
@@ -382,7 +386,7 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 		if bin == "" {
 			bin = ai.DefaultBinary()
 		}
-		opts := ai.Options{Binary: bin, Store: st, Streams: a.AIStreams(), EventDir: deps.EventDir, Notify: a.NotifyEvent, Logger: log, OnChange: a.NotifyAIStatus,
+		opts := ai.Options{Binary: bin, Store: st, Streams: a.AIStreams(), EventDir: deps.EventDir, Folders: pics, Notify: a.NotifyEvent, Logger: log, OnChange: a.NotifyAIStatus,
 			Objects: a.RecordObject, Violation: a.RecordViolation, People: a.People, Person: a.RecordPerson, Away: a.Away, Tracks: a.LiveTracks, Appear: a.FlowAppear, Plates: a.FlowTracks}
 		// A server has no app window to be closed: its AI always runs.
 		if c.Web.Addr == "" {
@@ -434,18 +438,18 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 		// Searching recordings.
 		if sq, ok := any(st).(interface{ DB() *sql.DB }); ok {
 			sc := scan.New(scan.Options{DB: sq.DB(), Footage: a.Footage(), Analyser: m, Plate: a.RecordScanPlate,
-				PictureDir: filepath.Join(c.DataDir, "ai-scan"), Notify: a.NotifyScan, Logger: log})
+				PictureDir: filepath.Join(c.DataDir, "ai-scan"), Folders: pics, Notify: a.NotifyScan, Logger: log})
 			if err := sc.Start(ctx); err != nil {
 				return fmt.Errorf("start ai scan: %w", err)
 			}
 			defer sc.Stop()
 			a.SetScanner(sc)
 			// Objects and counts.
-			a.SetStats(&stats.Store{DB: sq.DB(), ThumbDir: filepath.Join(c.DataDir, "ai-objects")})
+			a.SetStats(&stats.Store{DB: sq.DB(), ThumbDir: filepath.Join(c.DataDir, "ai-objects"), Folders: pics})
 			// Rule violations.
-			a.SetViolations(&violations.Store{DB: sq.DB(), Dir: filepath.Join(c.DataDir, "violations")})
+			a.SetViolations(&violations.Store{DB: sq.DB(), Dir: filepath.Join(c.DataDir, "violations"), Folders: pics})
 			// Licence plates.
-			a.SetPlates(&plate.Store{DB: sq.DB(), Dir: filepath.Join(c.DataDir, "ai-plates")})
+			a.SetPlates(&plate.Store{DB: sq.DB(), Dir: filepath.Join(c.DataDir, "ai-plates"), Folders: pics})
 			// The vehicle log of gates and car parks.
 			a.SetGates(&gate.Store{DB: sq.DB()})
 			// Enrolled people.

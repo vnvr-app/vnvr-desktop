@@ -188,7 +188,7 @@ Khi chủ Hub đổi vai trò hoặc danh sách kênh của một client đang k
 | `snapshot.get` | view | |
 | `events.list` / `events.snapshot` | view | Chỉ sự kiện của kênh trong ACL |
 | `events.subscribe` / `events.unsubscribe` | view | Bật/tắt `events.new` cho phiên |
-| `recordings.search` / `playback.open` | playback | |
+| `recordings.search` / `playback.open` | playback | Thêm `source: "computer"` thì lấy bản ghi trên chính máy tính của Hub (thư mục ghi hình, ổ đĩa hoặc NAS) thay cho đầu ghi. Hub có thì `caps` có `computer-recordings`; Hub cũ bỏ qua `source` và trả bản ghi của đầu ghi, nên chỉ gửi khi có mục này. Track kết thúc ở chỗ ngắt quãng đầu tiên của file (`x`); mở lại tại bản ghi kế tiếp |
 | `ptz.move` / `ptz.stop` / `ptz.preset.goto` | ptz | |
 | `talk.open` / `talk.data` / `talk.close` | talk | Nói qua loa camera, như RPC cục bộ: PCM 16 bit mono, mỗi lần một lời gọi `talk.data`. Mỗi thiết bị một phiên; chỉ phiên đã mở mới gửi và đóng được; tự đóng sau 5 giây không có tiếng, hoặc khi mất kết nối. Nghe camera chỉ cần `view`: tiếng nằm trong luồng trực tiếp. Hub cũ không có quyền `talk`: client không hiện nút |
 | `phonecam.open` / `phonecam.data` / `phonecam.close` | devices | Điện thoại gọi trở thành một camera của Hub (hãng `phone`, mỗi client một camera; lần `open` đầu tiên thêm vào danh sách). `open {name}` → `{camId, deviceId, name}`; `data {camId, frames?: [{t, d}]}` → `{wanted, key}`: `t` là ms theo đồng hồ đều, `d` là một hình H.264 (Annex B, base64, tối đa 2 MiB; hình tự đứng được kèm SPS, PPS). Mỗi lần một lời gọi, ít nhất 5 giây một lần; chỉ gửi hình khi `wanted: true`; `key: true` là cần một hình tự đứng được. Tự đóng sau 12 giây không có lời gọi, khi mất phiên hoặc khi bị xoá khỏi Hub. Hub có thì `caps` có `phone-camera` |

@@ -10,6 +10,9 @@ import (
 const (
 	MethodStorageGet           = "storage.get"
 	MethodStoragePicturesClear = "storage.pictures.clear"
+	MethodStorageFolderGet     = "storage.folder.get"
+	MethodStorageFolderSet     = "storage.folder.set"
+	MethodStorageFolderCheck   = "storage.folder.check"
 )
 
 // StorageGetParams: Refresh measures again even when the last measurement is
@@ -68,4 +71,31 @@ type StorageClear struct {
 	pictures.Result
 	EndedAt time.Time `json:"endedAt,omitzero"`
 	Error   string    `json:"error,omitempty"`
+}
+
+// StorageFolder is where the pictures VNVR takes by itself go: events, people
+// and vehicles, plates, violations, searches. Recordings have a folder of
+// their own (recording.config).
+type StorageFolder struct {
+	// Dir is the chosen folder; empty: DefaultDir.
+	Dir        string `json:"dir"`
+	DefaultDir string `json:"defaultDir"`
+	// InUse is where new pictures go now: inside Dir, or DefaultDir while
+	// Dir does not answer (Offline).
+	InUse   string `json:"inUse"`
+	Offline bool   `json:"offline,omitempty"`
+	Network bool   `json:"network,omitempty"`
+	Free    uint64 `json:"free"`
+	Total   uint64 `json:"total"`
+	// Away are folders used before that do not answer: the pictures kept
+	// there cannot be shown now.
+	Away []string `json:"away,omitempty"`
+}
+
+// StorageFolderSetParams chooses the folder of new pictures; empty: the
+// default. Pictures there already stay where they are and are still shown.
+type StorageFolderSetParams struct {
+	Dir string `json:"dir"`
+	// Login is for a network folder on Windows, as in recording.config.set.
+	Login *RecordingLogin `json:"login,omitempty"`
 }

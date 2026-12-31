@@ -145,6 +145,7 @@ export class MockHub {
     // As the core: the r- id, and nothing of how the Hub reaches the device.
     return this.hubDevices.map(({ rtspUrl: _u, cloudSerial: _s, ...d }) => ({
       ...structuredClone(d), id: `r-${d.id}`, host: '', port: 0, remote: ref,
+      capabilities: [...(d.capabilities ?? ['playback', 'ptz', 'speed']), 'computer-recordings'],
       channels: d.channels.map((c) => ({ ...c, online: c.online && online })),
     }));
   }

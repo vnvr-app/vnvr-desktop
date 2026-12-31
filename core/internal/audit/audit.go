@@ -34,6 +34,7 @@ const (
 	KindDeviceTimeSync    = "device.timeSync"
 	KindRecordingConfig   = "recording.config"
 	KindRecordingSettings = "recording.settings"
+	KindPicturesFolder    = "pictures.folder"
 	KindHubConfig         = "hub.config"
 	KindHubPair           = "hub.pair"
 	KindHubClientUpdate   = "hub.clientUpdate"

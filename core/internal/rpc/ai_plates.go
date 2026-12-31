@@ -34,6 +34,38 @@ type AIPlatesRecentResult struct {
 	More   bool        `json:"more,omitempty"`
 }
 
+// The plate log: every vehicle kept (30 days), of all cameras, filtered and
+// paged; not offered to paired phones.
+const MethodAIPlatesLog = "ai.plates.log"
+
+// AIPlatesLogParams: every field is optional and narrows the list. FromTime
+// and ToTime ("HH:MM", this computer's time, ToTime included) keep one part of
+// each day, over midnight when FromTime is later.
+type AIPlatesLogParams struct {
+	// Text is any part of the plate, or a pattern with ? and *. Near also
+	// finds plates one wrong character or a few look-alikes away.
+	Text string `json:"text,omitempty"`
+	Near bool   `json:"near,omitempty"`
+	// Status is "read" or "unread".
+	Status   string    `json:"status,omitempty"`
+	DeviceID string    `json:"deviceId,omitempty"`
+	Channel  int       `json:"channel,omitempty"`
+	Class    string    `json:"class,omitempty"`
+	From     time.Time `json:"from,omitzero"`
+	To       time.Time `json:"to,omitzero"`
+	FromTime string    `json:"fromTime,omitempty"`
+	ToTime   string    `json:"toTime,omitempty"`
+	// List is "yes" (in the vehicle list) or "no"; Group is one of its groups.
+	List   string `json:"list,omitempty"`
+	Group  string `json:"group,omitempty"`
+	Offset int    `json:"offset,omitempty"`
+	Limit  int    `json:"limit,omitempty"`
+}
+
+// AIPlatesLogResult is one page, newest first, how many match, and the counts
+// of everything kept.
+type AIPlatesLogResult = plate.LogPage
+
 // Plate classes (what a background colour means: Vietnam red military,
 // blue state, white private, yellow service). get is a read (remote:
 // search permission); set only on this computer, audited.

@@ -17,6 +17,8 @@
   import McpSettings from './McpSettings.svelte';
   import AuditLog from './AuditLog.svelte';
   import RecordingFolder from './RecordingFolder.svelte';
+  import UsageSetting from './UsageSetting.svelte';
+  import { canMeasure } from '../lib/usage.ts';
   import StorageSettings from './StorageSettings.svelte';
   import BackupSettings from './BackupSettings.svelte';
   import { isWeb } from '../core/platform.ts';
@@ -178,6 +180,7 @@
                 {#each LANGUAGES as l (l.code)}<option value={l.code} lang={l.code}>{l.name}</option>{/each}
               </select>
             </div>
+            {#if canMeasure()}<UsageSetting />{/if}
           </div>
         </section>
 

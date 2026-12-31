@@ -181,6 +181,10 @@ func (l *Log) hooks() map[string]hook {
 			}
 			return KindRecordingConfig, "", d, true
 		},
+		rpc.MethodStorageFolderSet: func(c *call) (string, string, map[string]any, bool) {
+			p, _ := decode[rpc.StorageFolderSetParams](c.raw)
+			return KindPicturesFolder, "", map[string]any{"folder": p.Dir}, true
+		},
 		rpc.MethodRecordingSettingsSet: func(c *call) (string, string, map[string]any, bool) {
 			p, _ := decode[rpc.RecordingSettingsSetParams](c.raw)
 			d := map[string]any{"deviceId": p.DeviceID, "channel": p.Channel, "enabled": p.Enabled}

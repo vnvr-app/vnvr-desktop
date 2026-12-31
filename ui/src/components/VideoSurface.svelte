@@ -53,6 +53,11 @@
     aspect?: number;
     /** Set to replay recordings from this RFC 3339 instant instead of live. */
     playbackStart?: string;
+    /** 'computer': replay what the Hub's computer recorded, not the recorder. */
+    from?: 'computer';
+    /** A replay from the Hub's computer stopped after it had played: its files
+     *  end at every gap. The parent goes on; nothing is opened again here. */
+    onended?: () => void;
     /** Replay speed (1, 2, 4, 8). */
     speed?: number;
     /** Live only: store the first frame as this channel's last picture. */
@@ -83,7 +88,7 @@
     /** The page can be opened behind this surface: H.265 may play in the app's own player, under it. */
     under?: boolean;
   }
-  let { deviceId, channel, stream, status = $bindable('connecting'), codec = $bindable(''), quality = $bindable(''), kbps = $bindable(0), fit = 'fill', aspect, playbackStart, speed = 1, thumbKey, track = $bindable(null), shown = $bindable(false), zoom, failed = $bindable(false), notice = true, held = $bindable(false), sound = false, hasSound = $bindable(false), report = $bindable(null), fallback = $bindable(''), refused = $bindable(0), silent = $bindable(false), under = false }: Props = $props();
+  let { deviceId, channel, stream, status = $bindable('connecting'), codec = $bindable(''), quality = $bindable(''), kbps = $bindable(0), fit = 'fill', aspect, playbackStart, from, onended, speed = 1, thumbKey, track = $bindable(null), shown = $bindable(false), zoom, failed = $bindable(false), notice = true, held = $bindable(false), sound = false, hasSound = $bindable(false), report = $bindable(null), fallback = $bindable(''), refused = $bindable(0), silent = $bindable(false), under = false }: Props = $props();
 
   /** The frame on screen as a full-size JPEG (base64, no data: prefix), or null before the first frame. */
   export function frameJpeg(): string | null {
@@ -540,7 +545,7 @@
     tries++;
     try {
       const opening = playbackStart
-        ? core.openPlayback({ deviceId, channel, stream: used, start: playbackStart, ...transcode, ...(speed > 1 ? { speed } : {}) })
+        ? core.openPlayback({ deviceId, channel, stream: used, start: playbackStart, ...(from ? { source: from } : {}), ...transcode, ...(speed > 1 ? { speed } : {}) })
         : core.openLive({ deviceId, channel, stream: used, ...transcode, ...(check ? { check } : {}), ...(again ? { again } : {}) });
       const ticket = await within(opening, OPEN_TIMEOUT_MS);
       if (ticket === 'timeout') {
@@ -708,6 +713,11 @@
     silent = silences >= SILENT_TRIES;
     note(played ? `${log || next} (played ${Math.round(played / 1000)} s)` : log || next);
     playingSince = 0;
+    if (from && onended && played && shown) {
+      teardown();
+      status = 'offline';
+      return onended();
+    }
     const quick = quickReopen(!!playbackStart, next, played);
     const wait = retryDelay(!!playbackStart, next, attempt++);
     const delay = quick ? 0 : wait;

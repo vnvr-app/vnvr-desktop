@@ -29,6 +29,7 @@ import (
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/notify"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/phonecam"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/picdir"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/pybox"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/rpc"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/rtspscale"
@@ -119,6 +120,9 @@ type Deps struct {
 	EventBackoff time.Duration
 	// EventDir keeps one picture per event (<id>.jpg). Empty: no pictures.
 	EventDir string
+	// Pictures says where else pictures are kept, and where new ones go
+	// (nil: only in EventDir and the like).
+	Pictures *picdir.Folders
 	// MediaDir is where clips and pictures are saved; empty means the
 	// user's Movies/Videos and Pictures folders, each with a VNVR folder.
 	MediaDir string
@@ -251,6 +255,7 @@ type track struct {
 	channel  int
 	session  *rpc.Session
 	playback bool
+	open     stream.MSEOpener // plays this computer's files; nil: a go2rtc stream
 }
 
 // TrackInfo describes an open track (remote access serves its media).
@@ -261,6 +266,8 @@ type TrackInfo struct {
 	Channel  int
 	Session  uint64 // rpc session that opened it
 	Playback bool
+	// Open gives the media of a track that is not a go2rtc stream.
+	Open stream.MSEOpener
 }
 
 // Track returns an open track.
@@ -271,7 +278,7 @@ func (a *App) Track(id string) (TrackInfo, bool) {
 	if tr == nil {
 		return TrackInfo{}, false
 	}
-	return TrackInfo{ID: tr.id, Stream: tr.stream, DeviceID: tr.device, Channel: tr.channel, Session: tr.session.ID, Playback: tr.playback}, true
+	return TrackInfo{ID: tr.id, Stream: tr.stream, DeviceID: tr.device, Channel: tr.channel, Session: tr.session.ID, Playback: tr.playback, Open: tr.open}, true
 }
 
 // TracksOf lists the tracks a session has open.
@@ -281,7 +288,7 @@ func (a *App) TracksOf(session uint64) []TrackInfo {
 	var out []TrackInfo
 	for _, tr := range a.tracks {
 		if tr.session.ID == session {
-			out = append(out, TrackInfo{ID: tr.id, Stream: tr.stream, DeviceID: tr.device, Channel: tr.channel, Session: session, Playback: tr.playback})
+			out = append(out, TrackInfo{ID: tr.id, Stream: tr.stream, DeviceID: tr.device, Channel: tr.channel, Session: session, Playback: tr.playback, Open: tr.open})
 		}
 	}
 	return out

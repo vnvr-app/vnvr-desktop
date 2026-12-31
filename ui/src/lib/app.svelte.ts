@@ -58,7 +58,7 @@ export function settingsTabLabel(tab: SettingsTab): string {
 export type PlaybackSearch = 'objects' | 'color' | 'plate';
 export type HubTab = 'hub' | 'connect';
 /** AI page tabs. */
-export type AITab = 'overview' | 'cameras' | 'vehicles' | 'people';
+export type AITab = 'overview' | 'cameras' | 'plates' | 'vehicles' | 'people';
 /** Tabs of the AI page: models, the library, AI providers, what is encrypted. */
 export type ModelsTab = 'models' | 'library' | 'providers' | 'vault';
 export type AIPeopleTab = 'people' | 'review' | 'history' | 'cameras';
