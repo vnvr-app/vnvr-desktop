@@ -30,7 +30,8 @@ func (a *App) devicesList(ctx context.Context, _ *rpc.Session, _ json.RawMessage
 	for i := range list {
 		a.withCaps(&list[i])
 	}
-	return rpc.DevicesListResult{Devices: list, Groups: a.listGroups(ctx), Order: a.listOrder(ctx, list)}, nil
+	groups := a.listGroups(ctx, list)
+	return rpc.DevicesListResult{Devices: list, Groups: groups, Order: a.listOrder(ctx, list, groups)}, nil
 }
 
 // autoOrder is the order vendors are tried when devices.add has no vendor:

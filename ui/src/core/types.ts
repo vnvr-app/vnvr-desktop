@@ -57,10 +57,18 @@ export interface Device {
   groupId?: string;
 }
 
-/** A user-made group of separate cameras, shown like a recorder. */
+/** One channel of a recorder in a group. */
+export interface GroupChannel {
+  deviceId: string;
+  channel: number;
+}
+
+/** A user-made group of cameras, shown like a recorder. A separate camera names its one group (Device.groupId). */
 export interface DeviceGroup {
   id: string;
   name: string;
+  /** Channels of recorders in it. They stay in their recorder too, and may be in several groups. */
+  channels?: GroupChannel[];
 }
 
 export interface Found {
@@ -1076,8 +1084,8 @@ export interface Methods {
   hello: [HelloParams, HelloResult];
   'devices.list': [Record<string, never>, { devices: Device[]; groups?: DeviceGroup[]; order?: Record<string, string[]> }];
   'devices.order.set': [{ unitId: string; keys: string[] }, Record<string, never>];
-  'groups.add': [{ name: string; deviceIds?: string[] }, { group: DeviceGroup }];
-  'groups.update': [{ groupId: string; name: string }, { group: DeviceGroup }];
+  'groups.add': [{ name: string; deviceIds?: string[]; channels?: GroupChannel[] }, { group: DeviceGroup }];
+  'groups.update': [{ groupId: string; name: string; channels?: GroupChannel[] }, { group: DeviceGroup }];
   'groups.remove': [{ groupId: string }, Record<string, never>];
   'devices.add': [AddDeviceParams, { device: Device }];
   'webcams.list': [Record<string, never>, WebcamList];

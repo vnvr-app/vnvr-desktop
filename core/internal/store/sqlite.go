@@ -421,6 +421,17 @@ var migrations = []string{
 	// these each lookup read the whole table.
 	`CREATE INDEX ai_plates_object ON ai_plates (object_id);
 	CREATE INDEX ai_violations_object ON ai_violations (object_id);`,
+	// 25: channels of recorders in camera groups. A channel stays in its
+	// recorder and may be in several groups; a separate camera is still in
+	// one, named by devices.group_id.
+	`CREATE TABLE device_group_channels (
+		group_id  TEXT NOT NULL,
+		device_id TEXT NOT NULL,
+		channel   INTEGER NOT NULL,
+		pos       INTEGER NOT NULL,
+		PRIMARY KEY (group_id, device_id, channel)
+	) WITHOUT ROWID;
+	CREATE INDEX device_group_channels_device ON device_group_channels (device_id);`,
 }
 
 // SQLite is a Store backed by a SQLite file.
@@ -572,14 +583,22 @@ func (s *SQLite) PutDevice(ctx context.Context, d model.Device) error {
 }
 
 func (s *SQLite) DeleteDevice(ctx context.Context, id string) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM devices WHERE id = ?`, id)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `DELETE FROM devices WHERE id = ?`, id)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
 	}
-	return nil
+	if _, err := tx.ExecContext(ctx, `DELETE FROM device_group_channels WHERE device_id = ?`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *SQLite) GetSetting(ctx context.Context, key string) (string, error) {

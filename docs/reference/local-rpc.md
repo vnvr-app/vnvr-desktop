@@ -31,7 +31,7 @@ Times are RFC 3339; `data` fields are base64; channels start at 1.
 | `devices.remove` / `devices.refresh` | `{deviceId}` |
 | `devices.order.set` | `{unitId, keys}`; empty `keys` restores the default order |
 | `devices.exportQr` | `{deviceId}` → `{qr, qrSize, serial, name}` (Dahua/KBVision) |
-| `groups.add` / `update` / `remove` | `{name, deviceIds?}` / `{groupId, name}` / `{groupId}`; names 1–100 characters; single-channel devices only |
+| `groups.add` / `update` / `remove` | `{name, deviceIds?, channels?}` / `{groupId, name, channels?}` / `{groupId}`; names 1–100 characters. `deviceIds`: single-channel devices, which move into this one group (`groupId`). `channels`: `[{deviceId, channel}]` of recorders, which stay in their recorder and may be in several groups; `update` replaces the list, and leaves it when absent |
 | `discovery.scan` | `{timeoutMs?}` (default 3000, max 10000) → `{found}` |
 | `diag.report` | `{deviceId?, reportId?, labelModel?, symptom?, appVersion?}` → `{reportId, text}`; no passwords, user names, serials or addresses |
 | `diag.debug.get` / `set` | — / `{on}` → `{on, until?}`; turns off after 24 hours |

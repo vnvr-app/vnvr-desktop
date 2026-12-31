@@ -595,7 +595,7 @@
               <option value="">{t('None, on its own')}</option>
               {#each app.groups as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
             </select>
-            <span class="vn-field__help" id="dev-group-help">{t('For a single camera. A recorder cannot join a group.')}</span>
+            <span class="vn-field__help" id="dev-group-help">{t('For a single camera. For a recorder, choose its cameras in the group after adding it.')}</span>
           </div>
         {/if}
       </div>

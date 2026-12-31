@@ -36,6 +36,7 @@ import {
   type AIPlatesSearchParams,
   type AISearchResult,
   type DeviceGroup,
+  type GroupChannel,
   type DeviceUpdate,
   type LocalRecording,
   type LocalRecordingSettings,
@@ -456,21 +457,31 @@ export class MockCore implements Transport {
       ...this.backup.handlers,
       ...this.speed.handlers,
       'devices.update': (p: DeviceUpdate) => ({ device: structuredClone(p?.deviceId?.startsWith('r-') ? this.hub.updateDevice(p) : this.update(p)) }),
-      'groups.add': (p: { name: string; deviceIds?: string[] }) => {
+      'groups.add': (p: { name: string; deviceIds?: string[]; channels?: GroupChannel[] }) => {
         const name = groupName(p?.name);
         const cams = (p.deviceIds ?? []).map((id) => this.device(id));
         if (cams.some((d) => d.channels.length !== 1)) throw new RpcError(ErrorCode.Invalid, 'Only a single camera can join a group, not a recorder');
-        const group = { id: `g${Date.now().toString(36)}${(this.seq++).toString(36)}`, name };
+        const channels = this.groupChannels(p.channels ?? []);
+        const group: DeviceGroup = { id: `g${Date.now().toString(36)}${(this.seq++).toString(36)}`, name, ...(channels.length ? { channels } : {}) };
         this.groups.push(group);
         for (const d of cams) d.groupId = group.id;
-        this.installer.record('device.group', name, { action: 'add', cameras: cams.length });
+        this.installer.record('device.group', name, { action: 'add', cameras: cams.length + channels.length });
         this.emitLater({ method: 'devices.changed' });
         return { group: { ...group } };
       },
-      'groups.update': (p: { groupId: string; name: string }) => {
+      'groups.update': (p: { groupId: string; name: string; channels?: GroupChannel[] }) => {
         const name = groupName(p?.name);
         const g = this.groups.find((x) => x.id === p?.groupId);
         if (!g) throw new RpcError(ErrorCode.NotFound, 'Group not found');
+        if (p.channels) {
+          const have = this.recorderKeys();
+          const channels = [...this.groupChannels(p.channels), ...(g.channels ?? []).filter((c) => !have.has(`${c.deviceId}:${c.channel}`))];
+          if (JSON.stringify(channels) !== JSON.stringify(g.channels ?? [])) {
+            g.channels = channels;
+            this.installer.record('device.group', name, { action: 'cameras', to: channels.length });
+            this.emitLater({ method: 'devices.changed' });
+          }
+        }
         if (g.name !== name) {
           this.installer.record('device.group', name, { action: 'rename', from: g.name, to: name });
           g.name = name;
@@ -515,7 +526,7 @@ export class MockCore implements Transport {
         if (p?.proto !== PROTOCOL_VERSION) throw new RpcError(ErrorCode.Invalid, 'Unsupported protocol version.');
         return { proto: PROTOCOL_VERSION, coreVersion: '0.1.0-mock', role: this.hub.role };
       },
-      'devices.list': () => ({ devices: structuredClone([...this.devices, ...this.hub.remoteDevices()]), groups: structuredClone(this.groups), order: structuredClone(this.order) }),
+      'devices.list': () => ({ devices: structuredClone([...this.devices, ...this.hub.remoteDevices()]), groups: structuredClone(this.listedGroups()), order: structuredClone(this.order) }),
       'devices.order.set': (p: { unitId: string; keys: string[] }) => {
         this.order[p.unitId] = [...p.keys];
         this.emitLater({ method: 'devices.changed' });
@@ -579,6 +590,7 @@ export class MockCore implements Transport {
         }
         const gone = this.device(p?.deviceId);
         this.devices = this.devices.filter((d) => d.id !== p.deviceId);
+        for (const g of this.groups) g.channels = g.channels?.filter((c) => c.deviceId !== p.deviceId);
         this.installer.record('device.remove', gone.id, { name: gone.name, host: gone.host });
         this.events = this.events.filter((e) => e.deviceId !== p.deviceId);
         this.security.forget(p.deviceId);
@@ -1042,6 +1054,25 @@ export class MockCore implements Transport {
     if (!ch.hasPtz || this.device(p.deviceId).info.vendor === 'hikvision')
       throw new RpcError(ErrorCode.Unsupported, 'PTZ is not supported on this device.');
     return ch;
+  }
+
+  /** Channels that can be in groups on their own: those of this computer's recorders. */
+  private recorderKeys(): Set<string> {
+    return new Set(this.devices.filter((d) => d.channels.length > 1).flatMap((d) => d.channels.map((c) => `${d.id}:${c.index}`)));
+  }
+
+  private groupChannels(want: GroupChannel[]): GroupChannel[] {
+    const have = this.recorderKeys();
+    if (want.some((c) => !have.has(`${c.deviceId}:${c.channel}`))) throw new RpcError(ErrorCode.NotFound, 'Camera not found');
+    return want.filter((c, i) => want.findIndex((x) => x.deviceId === c.deviceId && x.channel === c.channel) === i);
+  }
+
+  private listedGroups(): DeviceGroup[] {
+    const have = this.recorderKeys();
+    return this.groups.map(({ channels, ...g }) => {
+      const shown = (channels ?? []).filter((c) => have.has(`${c.deviceId}:${c.channel}`));
+      return shown.length ? { ...g, channels: shown } : g;
+    });
   }
 
   private add(p: AddDeviceParams): Device {

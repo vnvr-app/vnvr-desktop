@@ -127,11 +127,9 @@ func (a *App) hideDevice(ctx context.Context, s *diag.Scrubber, d *model.Device)
 	for _, c := range d.Channels {
 		name(c.Name)
 	}
-	if d.GroupID != "" {
-		for _, g := range a.listGroups(ctx) {
-			if g.ID == d.GroupID {
-				name(g.Name)
-			}
+	for _, g := range a.listGroups(ctx, []model.Device{*d}) {
+		if g.ID == d.GroupID || len(g.Channels) > 0 {
+			name(g.Name)
 		}
 	}
 }

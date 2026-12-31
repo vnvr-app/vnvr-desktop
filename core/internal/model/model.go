@@ -100,10 +100,19 @@ type Device struct {
 	Remote *RemoteRef `json:"remote,omitempty"`
 }
 
-// Group is a user-made group of separate cameras, shown like a recorder.
+// Group is a user-made group of cameras, shown like a recorder. A separate
+// camera names its one group in Device.GroupID. Channels are those of
+// recorders: they stay in their recorder too, and may be in several groups.
 type Group struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID       string         `json:"id"`
+	Name     string         `json:"name"`
+	Channels []GroupChannel `json:"channels,omitempty"`
+}
+
+// GroupChannel is one channel of a recorder in a group.
+type GroupChannel struct {
+	DeviceID string `json:"deviceId"`
+	Channel  int    `json:"channel"`
 }
 
 // RemoteRef names the Hub a remote device belongs to.

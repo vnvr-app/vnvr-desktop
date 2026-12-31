@@ -616,7 +616,7 @@ func TestCameraGroups(t *testing.T) {
 	wantCode(t, call(c, app.MethodDevicesUpdate, app.DevicesUpdateParams{DeviceID: nvr.ID, GroupID: &g.Group.ID}, nil), rpc.CodeInvalid)
 
 	var list rpc.DevicesListResult
-	if err := call(c, rpc.MethodDevicesList, nil, &list); err != nil || len(list.Groups) != 1 || list.Groups[0] != g.Group || len(list.Devices) != 3 {
+	if err := call(c, rpc.MethodDevicesList, nil, &list); err != nil || len(list.Groups) != 1 || list.Groups[0].ID != g.Group.ID || len(list.Devices) != 3 {
 		t.Fatalf("list %+v %v", list, err)
 	}
 	for _, d := range list.Devices {

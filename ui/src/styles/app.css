@@ -239,6 +239,7 @@ html, body { overflow: hidden; }
 .app-tree__name { min-width: 0; overflow-wrap: anywhere; }
 .app-tree__text { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; }
 .app-tree__text small { margin-left: 0; font-family: var(--font-mono); font-size: 11px; font-weight: 500; color: var(--ink-subtle); overflow-wrap: anywhere; }
+.app-tree__text .app-tree__from { font-family: inherit; font-size: 12px; }
 .app-tree__group { align-items: flex-start; }
 .app-tree__group .app-tree__chev { margin-top: 2px; flex: none; }
 .app-tree__row { align-items: flex-start; }

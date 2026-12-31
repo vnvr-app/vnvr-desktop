@@ -120,6 +120,7 @@ func (a *App) devicesUpdate(ctx context.Context, x *rpc.Session, raw json.RawMes
 	if len(c.Username) > 128 || len(c.Password) > 256 {
 		return nil, invalid("Invalid parameters")
 	}
+	another := false // the new address is that of another device
 	addrChanged := nd.Host != d.Host || nd.Port != d.Port || nd.RTSPURL != d.RTSPURL || nd.CloudSerial != d.CloudSerial
 	if addrChanged {
 		list, err := a.d.Store.ListDevices(ctx)
@@ -169,9 +170,10 @@ func (a *App) devicesUpdate(ctx context.Context, x *rpc.Session, raw json.RawMes
 			}
 			info.Vendor = d.Info.Vendor
 			// The same recorder at a new address keeps what was removed from
-			// it; another device starts whole.
+			// it and its groups; another device starts whole.
 			if info.Serial == "" || info.Serial != d.Info.Serial {
 				nd.Info.Removed = nil
+				another = true
 			}
 			takeChannels(&nd, *info, channels)
 		}
@@ -202,6 +204,13 @@ func (a *App) devicesUpdate(ctx context.Context, x *rpc.Session, raw json.RawMes
 	}
 	if err := a.d.Store.PutDevice(ctx, nd); err != nil {
 		return nil, err
+	}
+	if another {
+		if gs, err := a.groupStore(); err == nil {
+			if err := gs.DropGroupChannels(ctx, d.ID); err != nil {
+				a.log.Warn("groups: channels of the device before", "id", d.ID, "err", err)
+			}
+		}
 	}
 	if addrChanged || credsChanged {
 		// Streams carry the old address or login in their source: drop them.
