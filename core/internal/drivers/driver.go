@@ -75,6 +75,9 @@ var (
 	ErrUnreachable = errors.New("device not reachable")
 	ErrUnsupported = errors.New("not supported by this device")
 	ErrNoChannel   = errors.New("no such channel")
+	// ErrRefused: the device answered that the request itself was wrong, or
+	// that it failed on it.
+	ErrRefused = errors.New("request refused by the device")
 	// ErrRTSPDigest: the camera accepts only SHA-256 sign-in for video, which
 	// the video engine (go2rtc) does not speak. Not a wrong password.
 	ErrRTSPDigest = errors.New("RTSP sign-in needs Digest SHA-256, which is not supported")
