@@ -63,6 +63,7 @@ type Device struct {
 	Host     string          `json:"host,omitempty"`
 	Port     int             `json:"port,omitempty"`
 	RTSPPort int             `json:"rtspPort,omitempty"`
+	RTSPURL  string          `json:"rtspUrl,omitempty"` // vendor "rtsp": its stream address, without a login
 	Cached   json.RawMessage `json:"cached,omitempty"`
 	User     string          `json:"user"`
 	Password string          `json:"password"`

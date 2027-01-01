@@ -106,6 +106,23 @@ func TestMendLeavesGoodAlone(t *testing.T) {
 	}
 }
 
+// A camera that declares a good SPS and then sends an unreadable one with every
+// picture: the good one stays, and nothing takes its place.
+func TestMendKeepsGoodParameters(t *testing.T) {
+	broken := append([]byte{0x67, 0x03}, realSPS[2:]...)
+	key, next := []byte("\x65a picture"), []byte("\x41the next")
+	in := slices.Concat(testInit(realSPS, realPPS), testFrag(1, units(broken, realPPS, key)), testFrag(1, units(next)), testFrag(1, units(broken, realPPS, key)))
+	want := slices.Concat(testInit(realSPS, realPPS), testFrag(1, units(key)), testFrag(1, units(next)), testFrag(1, units(key)))
+	if out, found := mendAll(t, 9, in); !found || !bytes.Equal(out, want) {
+		t.Fatalf("found %v\n%q\nwant\n%q", found, out, want)
+	}
+	// Without a good one nothing is made up, and the ffmpeg repair gets its turn.
+	in = slices.Concat(testInit(madeUp, realPPS), testFrag(1, units(broken, realPPS, key)))
+	if out, found := mendAll(t, 9, in); found || !bytes.Equal(out, in) {
+		t.Fatalf("no good parameters: found %v, %q", found, out)
+	}
+}
+
 func TestMendQueueIsBounded(t *testing.T) {
 	in := testInit(madeUp, realPPS)
 	for range 3 * mendQueue {

@@ -170,7 +170,7 @@ func (s *Service) build(p buildParams) (any, error) {
 			var present, sent []string
 			hashes, current := map[string]string{}, st.deviceHashes(id)
 			for _, d := range st.Devices {
-				if d.ProjectID != id || d.RemovedAt != 0 || d.Mine {
+				if d.ProjectID != id || d.RemovedAt != 0 || d.Mine || d.Vendor == vendorRTSP {
 					continue
 				}
 				present = append(present, d.ID)
