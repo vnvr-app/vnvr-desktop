@@ -50,8 +50,7 @@ func serviceCommand(args []string) int {
 }
 
 // installService registers (or updates) the vnvr-core service: automatic
-// start, the virtual account, restart 10 s after a failure at most 3 times an
-// hour, and the installing user's data folder, media folder and SID. Running
+// start, the virtual account, restart after a failure, and the installing user's data folder, media folder and SID. Running
 // it again on an upgrade rewrites the configuration and restarts the service.
 func installService(args []string) error {
 	fs := flag.NewFlagSet("service install", flag.ContinueOnError)
@@ -143,9 +142,8 @@ func installService(args []string) error {
 	}
 	defer s.Close()
 
-	restart := mgr.RecoveryAction{Type: mgr.ServiceRestart, Delay: 10 * time.Second}
-	if err := s.SetRecoveryActions([]mgr.RecoveryAction{restart, restart, restart}, uint32(time.Hour/time.Second)); err != nil {
-		return fmt.Errorf("recovery actions: %w", err)
+	if err := restartAfterFailure(s); err != nil {
+		return err
 	}
 
 	// The virtual account exists now: let it write the user's VNVR folders.
@@ -161,6 +159,22 @@ func installService(args []string) error {
 	}
 	if err := s.Start(); err != nil {
 		return fmt.Errorf("start service: %w", err)
+	}
+	return nil
+}
+
+// restartAfterFailure starts the service again 3 s after it ends by itself,
+// and every minute once it has failed three times within an hour.
+func restartAfterFailure(s *mgr.Service) error {
+	soon := mgr.RecoveryAction{Type: mgr.ServiceRestart, Delay: 3 * time.Second}
+	later := mgr.RecoveryAction{Type: mgr.ServiceRestart, Delay: time.Minute}
+	if err := s.SetRecoveryActions([]mgr.RecoveryAction{soon, soon, soon, later}, uint32(time.Hour/time.Second)); err != nil {
+		return fmt.Errorf("recovery actions: %w", err)
+	}
+	// Without this Windows restarts only a process that crashed, not one that
+	// reports a failure and stops, as the core does to apply a restore.
+	if err := s.SetRecoveryActionsOnNonCrashFailures(true); err != nil {
+		return fmt.Errorf("recovery after a failure: %w", err)
 	}
 	return nil
 }
