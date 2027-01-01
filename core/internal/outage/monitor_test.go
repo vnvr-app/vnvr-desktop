@@ -45,7 +45,7 @@ func newWorld(t *testing.T) *world {
 	w.recorder("cam", "Gate", 1)
 	w.start()
 	c := Default()
-	c.Send = true
+	c.Send, c.To = true, []Target{{Account: "a", Chat: "1"}}
 	if err := w.m.SetConfig(context.Background(), c); err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func (w *world) start() {
 			return Result{Up: true, States: &s}
 		},
 		Recording: func(context.Context) Recording { w.mu.Lock(); defer w.mu.Unlock(); return w.rec },
-		Send: func(_ context.Context, _ []string, b Batch) error {
+		Send: func(_ context.Context, _ []Target, b Batch) error {
 			w.mu.Lock()
 			defer w.mu.Unlock()
 			if w.sendErr != nil {
@@ -393,7 +393,7 @@ func TestMessagesOffThenOn(t *testing.T) {
 	w.pass(time.Minute)
 	w.set(func() { w.down["cam"] = true })
 	w.pass(5 * time.Minute)
-	c.Send = true
+	c.Send, c.To = true, []Target{{Account: "a", Chat: "1"}}
 	_ = w.m.SetConfig(context.Background(), c)
 	w.pass(5 * time.Minute)
 	w.want() // old news
@@ -464,7 +464,7 @@ func TestStopWhileSending(t *testing.T) {
 	w.pass(time.Minute)
 	ctx, stop := context.WithCancel(context.Background())
 	sent := 0
-	w.m.o.Send = func(sctx context.Context, _ []string, _ Batch) error {
+	w.m.o.Send = func(sctx context.Context, _ []Target, _ Batch) error {
 		stop()
 		sent++
 		return sctx.Err()

@@ -85,7 +85,7 @@ type Options struct {
 	Recording func(ctx context.Context) Recording
 	// Send delivers a message to the accounts (none: all). An error means
 	// that nobody got it: it is tried again later.
-	Send func(ctx context.Context, to []string, b Batch) error
+	Send func(ctx context.Context, to []Target, b Batch) error
 	// Notice puts a batch in the notification centre.
 	Notice  func(b Batch)
 	Changed func() // what Status returns changed

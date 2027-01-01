@@ -7,7 +7,7 @@ import { templates } from '../../lib/flows/templates.ts';
 import { t } from '../../lib/i18n.svelte.ts';
 import { RpcError } from '../client.ts';
 import { drawScene } from './plates.ts';
-import { ErrorCode, type AIChannelConfig, type AICloudService, type AIDetector, type Flow, type FlowCalls, type FlowCfg, type FlowSent, type FlowNeed, type FlowRun, type FlowState, type FlowStep, type FlowsList, type Notification, type PythonProject, type PythonState, type PythonTried, type SpeechSettings, type SpeechVoice } from '../types.ts';
+import { ErrorCode, type AIChannelConfig, type AICloudService, type AIDetector, type Flow, type FlowCalls, type FlowCfg, type FlowSender, type FlowSent, type FlowNeed, type FlowRun, type FlowState, type FlowStep, type FlowsList, type Notification, type NotifyIdentity, type PythonProject, type PythonState, type PythonTried, type SpeechSettings, type SpeechVoice } from '../types.ts';
 
 export interface MockFlowsDeps {
   emit: (n: Notification) => void;
@@ -18,6 +18,7 @@ export interface MockFlowsDeps {
   services: () => readonly AICloudService[];
   paused: () => boolean;
   camera: (deviceId: string, channel: number) => string;
+  identities: () => NotifyIdentity[];
 }
 
 const bad = (msg: string) => new RpcError(ErrorCode.Invalid, msg);
@@ -289,6 +290,11 @@ export class MockFlows {
     startOf(car!).cfg.cams = [cam];
     startOf(stranger!).cfg.cams = [{ device: 'dip01', channel: 1 }];
     for (const n of stranger!.nodes) if (n.type === 'ask') n.cfg.service = service;
+    for (const n of [...stranger!.nodes, ...car!.nodes]) {
+      if (!isSender(n.type)) continue;
+      const by = this.d.identities().find((x) => x.provider === SENDERS[n.type as FlowSender]);
+      n.cfg = { ...n.cfg, ...(by ? { identity: by.id } : {}), chats: by?.chats.map((x) => x.id) ?? ['demo'] };
+    }
     const loss = build(t('Camera lost'), 'workflow', { rest: 0 }, ['device', { kind: 'loss' }, ['notice', { text: t('No picture from the camera'), loud: true }, ['end']]], defaultsOf);
     this.list = [car!, stranger!, loss];
     for (const f of this.list) {

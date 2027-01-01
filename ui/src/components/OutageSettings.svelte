@@ -5,9 +5,9 @@
   import { app } from '../lib/app.svelte.ts';
   import { errorText } from '../lib/errors.ts';
   import { providerName } from '../lib/alert-text.ts';
-  import { awayText, outageLosses } from '../lib/outages.ts';
+  import { awayText, outageLosses, sameTarget, targetsOf } from '../lib/outages.ts';
   import { toast } from '../lib/toast.svelte.ts';
-  import type { NotifyConfig, OutageConfig, OutageDevice, Outages } from '../core/index.ts';
+  import type { NotifyConfig, NotifyIdentity, OutageConfig, OutageDevice, Outages, OutageTarget } from '../core/index.ts';
   import Dialog from './Dialog.svelte';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
@@ -22,7 +22,6 @@
 
   const WAITS = [60, 120, 300, 600, 1800, 3600];
   let form = $state<OutageConfig | null>(null);
-  let chosen = $state(false); // only some accounts
   let quiet = $state(false);
   let from = $state('22:00');
   let to = $state('06:00');
@@ -36,7 +35,6 @@
   $effect(() => {
     if (open && !was) {
       form = structuredClone($state.snapshot(config)) as OutageConfig;
-      chosen = form.to.length > 0;
       quiet = !!form.quietStart;
       from = form.quietStart || '22:00';
       to = form.quietEnd || '06:00';
@@ -47,24 +45,27 @@
     was = open;
   });
 
-  /** The accounts that can send now. */
-  const ready = $derived(
-    (accounts?.ready ?? []).map((id) => {
-      const i = accounts?.identities.find((x) => x.id === id);
-      return { id, name: i ? i.name : t('Webhook'), kind: i ? providerName(i.provider) : '' };
-    }),
-  );
+  const webhook = $derived(!!accounts?.ready.includes('webhook'));
+  /** Somebody can be chosen. */
+  const any = $derived(webhook || !!accounts?.identities.some((i) => i.chats.length));
+  function trouble(i: NotifyIdentity): string {
+    if (i.state === 'lost') return i.provider === 'zalochat' ? t('{name} is signed out.', { name: i.name }) : t('The token of {name} is no longer accepted.', { name: i.name });
+    if (i.state === 'token') return t('{name} has no token.', { name: i.name });
+    return i.chats.length ? '' : t('No chat is linked to {name} yet.', { name: i.name });
+  }
   const problem = $derived.by(() => {
     if (!form?.enabled || !form.send) return '';
-    if (accounts && !ready.length) return t('No account can send yet. Add a Telegram or Zalo account first.');
-    if (chosen && !form.to.some((id) => ready.some((r) => r.id === id))) return t('Choose at least one account.');
+    if (accounts && !any) return t('There is nobody to send to yet. Add a Telegram or Zalo account and link a chat first.');
+    if (!kept(form.to).length) return t('Choose at least one person or group to send to.');
     if (quiet && (!from || !to || from === to)) return t('Enter two different times for the quiet hours.');
     return '';
   });
 
+  /** Without those no longer linked, once the accounts are known. */
+  const kept = (to: OutageTarget[]) => (accounts ? targetsOf(to, accounts).map((x) => x.target) : to);
   function result(): OutageConfig {
     const f = $state.snapshot(form!) as OutageConfig;
-    return { ...f, to: chosen ? f.to : [], quietStart: quiet ? from : '', quietEnd: quiet ? to : '' };
+    return { ...f, to: kept(f.to), quietStart: quiet ? from : '', quietEnd: quiet ? to : '' };
   }
   const nameOf = (id: string, channel?: number) => {
     const d = devices.find((x) => x.id === id);
@@ -95,6 +96,10 @@
   }
 </script>
 
+{#snippet who(x: OutageTarget, name: string)}
+  <label class="os-check"><input type="checkbox" checked={form!.to.some((y) => sameTarget(x, y))} onchange={(e) => (form!.to = toggle(form!.to, x, e.currentTarget.checked, sameTarget))} />{name}</label>
+{/snippet}
+
 <Dialog open={open} persistent title={t('Alerts for lost connections')} onclose={() => busy || onclose()}>
   {#if form}
     <div>
@@ -116,20 +121,22 @@
         {#if form.send}
           <div class="app-setting">
             <div class="app-setting__label">
-              <b>{t('Send through')}</b>
-              {#if !ready.length}
-                <span>{t('No account can send yet. Add a Telegram or Zalo account first.')}</span>
-              {:else}
-                <label class="os-check"><input type="radio" name="os-to" checked={!chosen} onchange={() => (chosen = false)} />{t('Every account that is on')}</label>
-                <label class="os-check"><input type="radio" name="os-to" checked={chosen} onchange={() => (chosen = true)} />{t('Only these')}</label>
-                {#if chosen}
-                  {#each ready as r (r.id)}
-                    <label class="os-check os-check--in"><input type="checkbox" checked={form.to.includes(r.id)} onchange={(e) => (form!.to = toggle(form!.to, r.id, e.currentTarget.checked))} />{r.name}{r.kind && r.kind !== r.name ? ` (${r.kind})` : ''}</label>
-                  {/each}
-                {/if}
+              <b>{t('Send to')}</b>
+              {#if accounts && !any}
+                <span>{t('There is nobody to send to yet. Add a Telegram or Zalo account and link a chat first.')}</span>
+              {:else if accounts}
+                <span>{t('Only the people and groups you tick get the messages. Tick at least one.')}</span>
+                {#each accounts.identities as i (i.id)}
+                  <div class="os-from" role="group" aria-label={i.name}>
+                    <b>{i.name}{#if providerName(i.provider) !== i.name}<small>{providerName(i.provider)}</small>{/if}</b>
+                    {#if trouble(i)}<span>{trouble(i)}</span>{/if}
+                    {#each i.chats as c (c.id)}{@render who({ account: i.id, chat: c.id }, c.name || c.id)}{/each}
+                  </div>
+                {/each}
+                {#if webhook}<div class="os-from">{@render who({ account: 'webhook' }, t('Webhook'))}</div>{/if}
               {/if}
             </div>
-            {#if !ready.length}<button type="button" class="vn-btn" onclick={() => { onclose(); app.openSettings('notifications'); }}>{t('Open Notifications')}</button>{/if}
+            <button type="button" class="vn-btn" onclick={() => { onclose(); app.openSettings('notifications'); }}>{t('Open Notifications')}</button>
           </div>
           <div class="app-setting">
             <label class="app-setting__label" for="os-quiet"><b>{t('Quiet hours')}</b><span>{t('Nothing is sent in this time; one message at the end sums up what is still lost and what came back. The quiet hours of each account do not apply here.')}</span></label>
@@ -190,7 +197,10 @@
 <style>
   .os-check { display: flex; align-items: center; gap: var(--space-2); font-size: 14px; line-height: 20px; padding: 3px 0; overflow-wrap: anywhere; }
   .os-check input { flex: none; width: 16px; height: 16px; margin: 0; }
-  .os-check--in { padding-left: var(--space-5); }
+  .os-from { padding-top: var(--space-2); }
+  .os-from > b { display: flex; flex-wrap: wrap; gap: var(--space-2); font-size: 14px; line-height: 20px; }
+  .os-from small { font-size: 13px; font-weight: 400; color: var(--ink-muted); }
+  .os-from > span { font-size: 13px; line-height: 20px; color: var(--ink-muted); }
   .app-setting__label .os-check { color: var(--ink); }
   .os-devices { flex-direction: column; align-items: stretch; }
   .os-list { display: flex; flex-direction: column; gap: 2px; }

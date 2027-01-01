@@ -80,7 +80,7 @@ Playback in the webview: MSE over `mseUrl?token=…` (go2rtc `/api/ws` protocol)
 | `notifications.list` | `{limit?}` (100, max 200) → `{items, unread}` |
 | `notifications.add` | `{kind, level: "info"\|"ok"\|"warn"\|"error", params?, link?, key?}` → `{item}` |
 | `notifications.markRead` / `clear` | `{ids?}` / — → `{unread}` |
-| `outages.get` | → `{config, status}`. `config`: `{enabled, waitSec (60–3600), send, to: [account id or "webhook"] (empty: all), quietStart?, quietEnd?, offDevices, offCameras: [{deviceId, channel}]}`. `status`: `{checked?, devices: [{id, name, state, since?, unstable?, refused?, cameras}], other}`; `state`: `ok`, `failing` (not long enough to tell), `lost`, `unknown`, `off`, `skipped` |
+| `outages.get` | → `{config, status}`. `config`: `{enabled, waitSec (60–3600), send, to: [{account, chat}] (`{account: "webhook"}` for the webhook; with `send` at least one), quietStart?, quietEnd?, offDevices, offCameras: [{deviceId, channel}]}`. `status`: `{checked?, devices: [{id, name, state, since?, unstable?, refused?, cameras}], other}`; `state`: `ok`, `failing` (not long enough to tell), `lost`, `unknown`, `off`, `skipped` |
 | `outages.history` | `{before? (id), limit? (≤ 200)}` → `{items: [{id, kind, deviceId?, channel?, device?, camera?, cameras?, start, end?, reason?}], more}`; `kind`: `device`, `camera`, `recording`, `diskFull`, `diskAway`, `vnvr`. Kept 365 days |
 | `outages.config.set` | `config` → as `outages.get` |
 

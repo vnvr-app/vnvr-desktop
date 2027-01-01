@@ -5,8 +5,8 @@
   import { app } from '../lib/app.svelte.ts';
   import { errorText } from '../lib/errors.ts';
   import { dayLabel, clockLabel } from '../lib/dates.ts';
-  import { awayText, outageDetail, outageRank, outageTitle } from '../lib/outages.ts';
-  import type { Outage, OutageDevice, Outages } from '../core/index.ts';
+  import { awayText, outageDetail, outageRank, outageTitle, targetsOf } from '../lib/outages.ts';
+  import type { NotifyConfig, Outage, OutageDevice, Outages } from '../core/index.ts';
   import EventsTabs from './EventsTabs.svelte';
   import OutageSettings from './OutageSettings.svelte';
   import Activity from '@lucide/svelte/icons/activity';
@@ -18,6 +18,7 @@
 
   let data = $state<Outages | null>(null);
   let items = $state<Outage[]>([]);
+  let accounts = $state<NotifyConfig | null>(null);
   let more = $state(false);
   let error = $state('');
   let unavailable = $state(false);
@@ -30,6 +31,7 @@
     if (!core) return;
     try {
       const [d, h] = await Promise.all([core.outages(), core.outageHistory()]);
+      accounts = d.config.send ? await core.getNotifyConfig().catch(() => null) : null;
       // Pages loaded with "Show older" stay below the newest.
       const last = h.items.at(-1)?.id ?? 0;
       const older = items.filter((x) => x.id < last);
@@ -72,6 +74,8 @@
   const devices = $derived([...(data?.status.devices ?? [])].sort((a, b) => outageRank(a) - outageRank(b)));
   const bad = $derived(devices.filter((d) => outageRank(d) < 3).length + (data?.status.other.length ?? 0));
   const watched = $derived(devices.filter((d) => d.state !== 'off' && d.state !== 'skipped').length);
+  /** Who gets the messages; null: not known. */
+  const told = $derived(data && accounts ? targetsOf(data.config.to, accounts).map((x) => x.name) : null);
   const checked = $derived(data?.status.checked);
 
   const since = (at: string | undefined) => (at ? t('for {time}', { time: awayText((now - Date.parse(at)) / 1000) }) : '');
@@ -133,6 +137,10 @@
             {/if}
             {#if !data.config.send}
               <div class="vn-banner ou-plain" role="note"><BellOff /><div>{t('Messages are off: a lost connection shows here and under the bell, but nothing is sent to Telegram or Zalo.')}</div></div>
+            {:else if told && !told.length}
+              <div class="vn-banner vn-banner--danger" role="alert"><TriangleAlert /><div>{t('No message is sent: the people and groups you chose are no longer linked. Choose again in “Set up alerts”.')}</div></div>
+            {:else if told}
+              <p class="app-settings__note">{t('Messages go to: {names}', { names: told.join(', ') })}</p>
             {/if}
           {/if}
           <div class="vn-card ou-card">

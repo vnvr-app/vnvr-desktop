@@ -554,13 +554,18 @@ export interface Outage {
   /** Why it ended without coming back (removed, off), or why VNVR did not run (stopped, sleep). */
   reason?: 'removed' | 'off' | 'stopped' | 'sleep';
 }
+/** A chat linked to an account of Settings, Notifications, or the webhook (account "webhook", no chat). */
+export interface OutageTarget {
+  account: string;
+  chat?: string;
+}
 export interface OutageConfig {
   enabled: boolean;
   /** 60 to 3600. */
   waitSec: number;
   send: boolean;
-  /** Account ids, or "webhook"; empty: all that are on. */
-  to: string[];
+  /** Who gets the messages; at least one while send is on. */
+  to: OutageTarget[];
   quietStart?: string;
   quietEnd?: string;
   offDevices: string[];
@@ -3029,7 +3034,7 @@ export interface FlowCfg {
   object?: boolean;
   /** Senders, and alarm of Start: the identity. Empty: the bot an older version had. */
   identity?: string;
-  /** Empty: every linked chat. */
+  /** Who gets the message, or with alarm is told of a failure. Empty: nobody, and the scenario cannot be turned on. */
   chats?: string[];
   /** May hold {camera} {time} {person} {plate} {answer} {reply} {status} {data}. */
   text?: string;

@@ -14,8 +14,8 @@ VNVR cảnh báo khi:
 
 1. Nếu chưa có tài khoản gửi thông báo, hãy thêm Telegram hoặc Zalo trước. Xem [Tài khoản gửi thông báo](telegram.md).
 2. Mở **Sự kiện**, chọn tab **Mất kết nối**, bấm **Cài đặt cảnh báo**.
-3. Bật **Gửi tin nhắn**. Mục **Gửi qua** hiện ra bên dưới.
-4. Chọn **Mọi tài khoản đang bật**, hoặc **Chỉ những tài khoản này** rồi chọn từng tài khoản.
+3. Bật **Gửi tin nhắn**. Mục **Gửi tới** hiện ra bên dưới.
+4. Trong **Gửi tới**, đánh dấu từng người hoặc nhóm nhận tin. Ban đầu chưa ai được chọn, và phải có ít nhất một người hoặc nhóm mới lưu được.
 5. Bấm **Lưu**.
 
 ## Trạng thái thiết bị
@@ -36,7 +36,7 @@ Mở **Sự kiện › Mất kết nối**. Phần **Hiện tại** hiển thị
 
 - **Thời gian chờ trước khi báo**: mất kết nối ngắn hơn thời gian này sẽ không báo và không lưu vào nhật ký. Đầu ghi khởi động lại mất khoảng hai phút; nếu mạng hay chập chờn, hãy chọn 5 hoặc 10 phút.
 - **Gửi tin nhắn**: gửi khi mất kết nối và khi kết nối lại. Nhiều thiết bị mất kết nối cùng lúc được gộp trong một tin.
-- **Gửi qua**: tài khoản dùng để gửi tin. Mục này chỉ hiện khi đã bật **Gửi tin nhắn**.
+- **Gửi tới**: những người và nhóm nhận tin, xếp theo tài khoản gửi. Mục này chỉ hiện khi đã bật **Gửi tin nhắn**.
 - **Giờ nghỉ**: không gửi tin trong khoảng thời gian này. Hết giờ nghỉ, bạn nhận một tin tổng hợp. Giờ nghỉ riêng của từng tài khoản không áp dụng ở đây.
 - **Thiết bị được theo dõi**: bỏ chọn những thiết bị bạn thường chủ động tắt. Bấm vào số camera để chọn từng camera.
 
@@ -55,7 +55,7 @@ Khi một thiết bị mất kết nối ba lần trong một giờ, VNVR gửi 
 
 ## Không nhận được tin nhắn
 
-1. Mở **Cài đặt cảnh báo**, kiểm tra **Gửi tin nhắn** đã bật và đã chọn đúng tài khoản.
+1. Mở **Cài đặt cảnh báo**, kiểm tra **Gửi tin nhắn** đã bật và đã chọn đúng người hoặc nhóm nhận tin.
 2. Kiểm tra hiện tại có nằm trong **Giờ nghỉ** không.
 3. Kiểm tra thiết bị có đang ở trạng thái **Không theo dõi** không.
 4. Mở **Cài đặt › Thông báo** và gửi tin thử từ tài khoản đó.

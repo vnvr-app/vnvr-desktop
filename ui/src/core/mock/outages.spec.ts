@@ -14,6 +14,8 @@ describe('mock outages', () => {
     expect(set.status.devices.find((d) => d.id === id)?.state).toBe('off');
     expect(told).toBe(1);
     off();
+    await expect(core.setOutageConfig({ ...got.config, send: true })).rejects.toThrow();
+    expect((await core.setOutageConfig({ ...got.config, send: true, to: [{ account: 'webhook' }] })).config.send).toBe(true);
     const first = await core.outageHistory(undefined, 2);
     expect(first.more).toBe(true);
     const next = await core.outageHistory(first.items[1].id, 2);

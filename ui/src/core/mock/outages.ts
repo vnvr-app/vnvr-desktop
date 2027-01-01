@@ -2,6 +2,8 @@
 // are lost, and there is a little history.
 
 import type { Device, Outage, OutageConfig, OutageDevice, Outages } from '../types.ts';
+import { ErrorCode } from '../types.ts';
+import { RpcError } from '../client.ts';
 
 const MIN = 60_000;
 
@@ -59,6 +61,7 @@ export class MockOutages {
   }
 
   set(c: OutageConfig): Outages {
+    if (c.send && !c.to.length) throw new RpcError(ErrorCode.Invalid, 'Nobody to send to');
     this.config = structuredClone(c);
     this.changed();
     return this.get();

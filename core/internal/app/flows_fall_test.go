@@ -53,7 +53,7 @@ func TestFallSample(t *testing.T) {
 		{ID: "a", Type: flows.Ask, Cfg: flows.Cfg{Service: cloud.Services[0].ID, Question: "Fallen?"}},
 		{ID: "o", Type: flows.Once, Cfg: flows.Cfg{Gap: 600}},
 		{ID: "n", Type: flows.Notice, Cfg: flows.Cfg{Text: "Fallen at {camera}", Loud: true}},
-		{ID: "t", Type: flows.Tele, Cfg: flows.Cfg{Identity: bot, Text: "Fallen: {answer}", Picture: true, Retry: 2}},
+		{ID: "t", Type: flows.Tele, Cfg: flows.Cfg{Identity: bot, Chats: []string{"42"}, Text: "Fallen: {answer}", Picture: true, Retry: 2}},
 		{ID: "u", Type: flows.Notice, Cfg: flows.Cfg{Text: "Not sure"}},
 	}, Edges: []flows.Edge{{ID: "1", From: "s", Port: "out", To: "c"}, {ID: "2", From: "c", Port: "yes", To: "p"}, {ID: "3", From: "p", Port: "out", To: "a"},
 		{ID: "4", From: "a", Port: "yes", To: "o"}, {ID: "5", From: "o", Port: "yes", To: "n"}, {ID: "6", From: "o", Port: "yes", To: "t"}, {ID: "7", From: "a", Port: "unsure", To: "u"}}}

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { OutageConfig, OutageDevice } from '../core/types.ts';
-import { awayText, outageLosses, outageRank, outageTitle } from './outages.ts';
+import { awayText, outageLosses, outageRank, outageTitle, targetsOf } from './outages.ts';
+
+describe('who gets the messages', () => {
+  it('names those still linked and leaves out the rest', () => {
+    const c = { ready: ['webhook'], identities: [{ id: 'z', provider: 'zalochat' as const, name: 'Shop', enabled: false, chats: [{ id: 'group:1', name: 'Guards' }, { id: 'user:2' }], state: 'ok' as const, usedBy: [] }] };
+    const to = [{ account: 'z', chat: 'group:1' }, { account: 'z', chat: 'user:2' }, { account: 'z', chat: 'gone' }, { account: 'old', chat: 'group:1' }, { account: 'webhook' }];
+    expect(targetsOf(to, c).map((x) => x.name)).toEqual(['Guards', 'user:2', 'Webhook']);
+    expect(targetsOf([{ account: 'webhook' }], { ...c, ready: [] })).toEqual([]);
+  });
+});
 
 const base: OutageConfig = { enabled: true, waitSec: 120, send: true, to: [], offDevices: [], offCameras: [] };
 const name = (id: string, ch?: number) => (ch ? `${id}/${ch}` : id);

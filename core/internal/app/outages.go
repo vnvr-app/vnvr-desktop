@@ -185,7 +185,11 @@ func (a *App) recordingTrouble(ctx context.Context) outage.Recording {
 	return out
 }
 
-func (a *App) sendOutage(ctx context.Context, to []string, b outage.Batch) error {
+func (a *App) sendOutage(ctx context.Context, to []outage.Target, b outage.Batch) error {
+	chats := make([]notify.Target, len(to))
+	for i, x := range to {
+		chats[i] = notify.Target(x)
+	}
 	p := &notify.WebhookOutage{State: b.Tell, Items: []notify.WebhookOutageItem{}}
 	for _, o := range b.Items {
 		x := notify.WebhookOutageItem{Kind: o.Kind, DeviceID: o.DeviceID, DeviceName: o.Device, Channel: o.Channel, Camera: o.Camera, Start: o.Start.UTC()}
@@ -195,7 +199,7 @@ func (a *App) sendOutage(ctx context.Context, to []string, b outage.Batch) error
 		}
 		p.Items = append(p.Items, x)
 	}
-	return a.alerts.Broadcast(ctx, to, outage.Text(a.alerts.Language(ctx), b), notify.WebhookPayload{Type: "vnvr.outage", Outage: p})
+	return a.alerts.Broadcast(ctx, chats, outage.Text(a.alerts.Language(ctx), b), notify.WebhookPayload{Type: "vnvr.outage", Outage: p})
 }
 
 // noticeOutage puts b in the notification centre. The recording folder has

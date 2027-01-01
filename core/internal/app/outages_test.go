@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -38,6 +39,11 @@ func TestOutagesRPC(t *testing.T) {
 	cfg := res.Config
 	cfg.WaitSec = 1
 	wantCode(t, call(c, rpc.MethodOutagesConfigSet, cfg, nil), rpc.CodeInvalid)
+	cfg.WaitSec, cfg.Send = 300, true // to nobody
+	wantCode(t, call(c, rpc.MethodOutagesConfigSet, cfg, nil), rpc.CodeInvalid)
+	cfg.To = []outage.Target{{Account: "a"}} // an account, and no chat
+	wantCode(t, call(c, rpc.MethodOutagesConfigSet, cfg, nil), rpc.CodeInvalid)
+	cfg.Send, cfg.To = false, nil
 	cfg.WaitSec, cfg.OffDevices = 300, []string{d.ID}
 	if err := call(c, rpc.MethodOutagesConfigSet, cfg, &res); err != nil || res.Status.Devices[0].State != outage.StateOff {
 		t.Fatalf("%v %+v", err, res.Status.Devices)
@@ -57,7 +63,7 @@ func TestOutagesRPC(t *testing.T) {
 	}
 }
 
-// A message goes out to the accounts chosen, in the user's language, and a
+// A message goes out to the chats chosen and to no other, in the user's language, and a
 // failure is told to the caller.
 func TestBroadcast(t *testing.T) {
 	api := fakes.NewTelegramAPI(botToken, "1001", "1002")
@@ -65,22 +71,28 @@ func TestBroadcast(t *testing.T) {
 	n := notify.New(notify.Options{Settings: settings{}, Vault: fakes.NewMemVault(), BaseURL: api.URL(), MaxAttempts: 1, RetryBase: time.Millisecond})
 	defer n.Close()
 	ctx := context.Background()
-	if err := n.Broadcast(ctx, nil, "x", notify.WebhookPayload{}); err != notify.ErrNobody {
+	if err := n.Broadcast(ctx, nil, "x", notify.WebhookPayload{}); !errors.Is(err, notify.ErrNobody) {
 		t.Fatal(err)
 	}
 	e := newEnv(t, func(d *app.Deps) { d.TelegramAPI = api.URL() })
 	c := e.connect()
 	addBot(t, c, "telegram", botToken, true, "1001")
-	other := addBot(t, c, "telegram", botToken, true, "1002")
-	if err := e.app.SendOutage(ctx, []string{other}, outage.Batch{Tell: outage.TellLost, Items: []store.Outage{{Kind: outage.KindDevice, Device: "Shop", Start: time.Now()}}}); err != nil {
+	bot := addBot(t, c, "telegram", botToken, false, "1001", "1002") // not for alerts
+	other := []outage.Target{{Account: bot, Chat: "1002"}}
+	if err := e.app.SendOutage(ctx, other, outage.Batch{Tell: outage.TellLost, Items: []store.Outage{{Kind: outage.KindDevice, Device: "Shop", Start: time.Now()}}}); err != nil {
 		t.Fatal(err)
+	}
+	for _, to := range [][]outage.Target{nil, {{Account: bot, Chat: "1003"}}, {{Account: "gone", Chat: "1001"}}} {
+		if err := e.app.SendOutage(ctx, to, outage.Batch{Tell: outage.TellLost, Items: []store.Outage{{Kind: outage.KindDevice, Device: "Shop"}}}); !errors.Is(err, notify.ErrNobody) {
+			t.Fatalf("%v: %v", to, err)
+		}
 	}
 	m := api.Messages()
 	if len(m) != 1 || m[0].ChatID != "1002" || !strings.Contains(m[0].Text, "Shop") {
 		t.Fatalf("%+v", m)
 	}
 	api.Fail(fakes.TelegramFailure{Status: 401, Description: "Unauthorized"})
-	if err := e.app.SendOutage(ctx, []string{other}, outage.Batch{Tell: outage.TellLost, Items: []store.Outage{{Kind: outage.KindDevice, Device: "Shop"}}}); err == nil {
+	if err := e.app.SendOutage(ctx, other, outage.Batch{Tell: outage.TellLost, Items: []store.Outage{{Kind: outage.KindDevice, Device: "Shop"}}}); err == nil {
 		t.Fatal("nobody got it, and no error")
 	}
 }

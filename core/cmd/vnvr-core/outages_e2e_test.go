@@ -91,7 +91,7 @@ func TestOutagesEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := outage.Default()
-	cfg.WaitSec, cfg.Send = 60, true
+	cfg.WaitSec, cfg.Send, cfg.To = 60, true, []outage.Target{{Account: notify.WebhookID}}
 	if err := call("outages.config.set", cfg, nil); err != nil {
 		t.Fatal(err)
 	}

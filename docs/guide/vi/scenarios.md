@@ -57,7 +57,7 @@ Mỗi kết quả đi một nhánh riêng.
 ### Khối làm việc
 
 - **Chụp ảnh**: toàn khung hình hoặc cận cảnh, từ camera đã thấy hoặc một camera khác.
-- **Gửi Telegram**, **Gửi bằng Zalo Bot**, **Gửi bằng Zalo Chat**: chọn tài khoản gửi rồi chọn cuộc trò chuyện. Chưa có tài khoản thì thêm ngay trong khối. Xem [Tài khoản gửi thông báo](telegram.md).
+- **Gửi Telegram**, **Gửi bằng Zalo Bot**, **Gửi bằng Zalo Chat**: chọn tài khoản gửi, rồi đánh dấu từng người hoặc nhóm nhận tin. Ban đầu chưa ai được chọn, và phải có ít nhất một người hoặc nhóm mới bật được kịch bản. Chưa có tài khoản thì thêm ngay trong khối. Xem [Tài khoản gửi thông báo](telegram.md).
 - **Thông báo trong ứng dụng**: hiện thông báo, có thể kèm âm thanh.
 - **Phát ra loa**: đọc câu bạn viết qua loa của **Máy này**, hoặc gửi câu đó tới loa ở nơi khác bằng **API hoặc webhook**. Bấm **Nghe thử** để nghe trước.
 - **Gọi API (HTTP)**: gửi request tới hệ thống khác và dùng response ở các khối sau.
@@ -103,7 +103,7 @@ Phần **Việc bạn cần tự làm** hiện khi còn thiếu gì đó, ví d�
 
 ### Khi một bước bị lỗi
 
-VNVR báo ở biểu tượng chuông. Bấm vào thông báo để mở đúng lần chạy bị lỗi. Trong khối **Bắt đầu**, mục **Khi một bước bị lỗi**, bạn có thể chọn báo thêm qua Telegram hoặc Zalo. Lỗi kéo dài thì báo nhiều nhất mỗi giờ một lần, và báo lại khi đã chạy được.
+VNVR báo ở biểu tượng chuông. Bấm vào thông báo để mở đúng lần chạy bị lỗi. Trong khối **Bắt đầu**, mục **Khi một bước bị lỗi**, bạn có thể chọn báo thêm qua Telegram hoặc Zalo, rồi chọn người hoặc nhóm nhận tin. Lỗi kéo dài thì báo nhiều nhất mỗi giờ một lần, và báo lại khi đã chạy được.
 
 ## Gọi API và nhận webhook
 

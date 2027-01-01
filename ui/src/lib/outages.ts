@@ -1,6 +1,6 @@
 // Words for lost connections: the Connections tab and its notices.
 
-import type { Outage, OutageConfig, OutageDevice } from '../core/types.ts';
+import type { NotifyConfig, Outage, OutageConfig, OutageDevice, OutageTarget } from '../core/types.ts';
 import { t } from './i18n.svelte.ts';
 
 /** How long something was away, in its two largest units. */
@@ -59,6 +59,16 @@ export function outageRank(d: OutageDevice): number {
   if (d.cameras.some((c) => c.state === 'lost')) return 2;
   if (d.refused || d.unstable || d.cameras.some((c) => c.state === 'failing' || c.unstable)) return 3;
   return own;
+}
+
+export const sameTarget = (a: OutageTarget, b: OutageTarget) => a.account === b.account && (a.chat ?? '') === (b.chat ?? '');
+/** The chosen people and groups that are still linked, and their names. */
+export function targetsOf(to: readonly OutageTarget[], c: Pick<NotifyConfig, 'identities' | 'ready'>): { target: OutageTarget; name: string }[] {
+  return to.flatMap((x) => {
+    if (x.account === 'webhook') return c.ready.includes('webhook') ? [{ target: x, name: t('Webhook') }] : [];
+    const chat = c.identities.find((i) => i.id === x.account)?.chats.find((y) => y.id === x.chat);
+    return chat ? [{ target: x, name: chat.name || chat.id }] : [];
+  });
 }
 
 /** What a change gives up, one sentence each; empty: nothing to warn about. */

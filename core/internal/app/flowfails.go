@@ -94,7 +94,7 @@ func (h *flowHost) watch(f flows.Flow, r flows.Run) {
 			}
 			_, by := sender(x.Cfg.Alarm, x.Cfg.Identity)
 			if _, failed := sender(n.Type, n.Cfg.Identity); x.Cfg.Alarm != n.Type || by != failed {
-				go h.alarm(x.Cfg.Alarm, x.Cfg.Identity, tell, f.Name, n.Type, camera, r.At)
+				go h.alarm(x.Cfg.Alarm, x.Cfg.Identity, x.Cfg.Chats, tell, f.Name, n.Type, camera, r.At)
 			}
 		}
 	}
@@ -109,7 +109,7 @@ var blockWords = map[string]map[string]string{
 
 // alarm sends the words, without a picture and without the reason, which may
 // name addresses of the user's.
-func (h *flowHost) alarm(by, identity string, failed bool, name, block, camera string, at time.Time) {
+func (h *flowHost) alarm(by, identity string, chats []string, failed bool, name, block, camera string, at time.Time) {
 	if h.a.alerts == nil {
 		return
 	}
@@ -129,7 +129,7 @@ func (h *flowHost) alarm(by, identity string, failed bool, name, block, camera s
 		i = 1
 	}
 	to, id := sender(by, identity)
-	if err := h.a.alerts.Direct(ctx, to, id, nil, fmt.Sprintf(form[i], name, word, camera, at.Local().Format("15:04")), nil); err != nil {
+	if err := h.a.alerts.Direct(ctx, to, id, chats, fmt.Sprintf(form[i], name, word, camera, at.Local().Format("15:04")), nil); err != nil {
 		h.a.log.Warn("flows: could not tell about a failure", "by", by, "err", err)
 	}
 }

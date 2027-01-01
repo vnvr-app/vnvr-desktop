@@ -14,8 +14,8 @@ You are told when:
 
 1. Add a Telegram or Zalo account if you have none. See [Accounts for notifications](telegram.md).
 2. Open **Events**, choose the **Lost connections** tab and click **Set up alerts**.
-3. Turn on **Send a message**. **Send through** appears below it.
-4. Choose **Every account that is on**, or **Only these** and tick the accounts.
+3. Turn on **Send a message**. **Send to** appears below it.
+4. Under **Send to**, tick each person or group that gets the messages. Nobody is ticked at first, and you need at least one to save.
 5. Click **Save**.
 
 ## Device status
@@ -36,7 +36,7 @@ Open **Events › Lost connections**. **Now** shows how each device is doing. **
 
 - **Wait before alerting**: a shorter loss is not told and not kept. A recorder that restarts needs about two minutes; on an unsteady network, choose 5 or 10 minutes.
 - **Send a message**: when something is lost and when it is back. What is lost together comes in one message.
-- **Send through**: the accounts that send. It shows only while **Send a message** is on.
+- **Send to**: the people and groups that get the messages, listed by the account that sends. It shows only while **Send a message** is on.
 - **Quiet hours**: nothing is sent in this time. One message at the end sums it up. The quiet hours of each account do not apply here.
 - **What is watched**: clear the devices you switch off yourself. Click the number of cameras to clear single cameras.
 
@@ -55,7 +55,7 @@ After three losses within an hour VNVR sends one **Connection keeps dropping** m
 
 ## No message?
 
-1. Open **Set up alerts** and check that **Send a message** is on, with the right account.
+1. Open **Set up alerts** and check that **Send a message** is on, with the right people or groups.
 2. Check that it is not within **Quiet hours**.
 3. Check that the device is not **Not watched**.
 4. Open **Settings › Notifications** and send a test from that account.

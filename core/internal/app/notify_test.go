@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"sync"
@@ -217,7 +218,7 @@ func TestNotifyZaloChatRPC(t *testing.T) {
 	f := flows.Flow{Name: "Gate", Nodes: []flows.Node{
 		{ID: "s", Type: flows.Start, Cfg: flows.Cfg{Cams: []flows.Cam{{Device: e.addHik(c).ID, Channel: 1}}}},
 		{ID: "c", Type: flows.Clock, Cfg: flows.Cfg{Every: 60}},
-		{ID: "z", Type: flows.ZaloChat, Cfg: flows.Cfg{Identity: id, Text: "Someone at the gate"}},
+		{ID: "z", Type: flows.ZaloChat, Cfg: flows.Cfg{Identity: id, Chats: []string{l.Items[0].ID}, Text: "Someone at the gate"}},
 	}, Edges: []flows.Edge{{ID: "1", From: "s", Port: "out", To: "c"}, {ID: "2", From: "c", Port: "yes", To: "z"}}}
 	var saved rpc.FlowState
 	if err := call(c, rpc.MethodFlowsSave, rpc.FlowsSaveParams{Flow: f, Accept: true}, &saved); err != nil {
@@ -291,17 +292,31 @@ func TestNotifyOldBotKeepsSending(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	defer e.app.StartFlows(ctx, &speech.Speaker{OS: "none"})()
 	c := e.connect()
 	addBot(t, c, "telegram", botToken, true, "2002")
-	f := flows.Flow{Name: "Old", Nodes: []flows.Node{
-		{ID: "s", Type: flows.Start, Cfg: flows.Cfg{Cams: []flows.Cam{{Device: e.addHik(c).ID, Channel: 1}}}},
+	f := flows.Flow{ID: "old", Name: "Old", Nodes: []flows.Node{
+		{ID: "s", Type: flows.Start, Cfg: flows.Cfg{Cams: []flows.Cam{{Device: e.addHik(c).ID, Channel: 1}}, Alarm: flows.Tele}},
 		{ID: "c", Type: flows.Clock, Cfg: flows.Cfg{Every: 60}},
 		{ID: "t", Type: flows.Tele, Cfg: flows.Cfg{Text: "Hello"}},
 	}, Edges: []flows.Edge{{ID: "1", From: "s", Port: "out", To: "c"}, {ID: "2", From: "c", Port: "yes", To: "t"}}}
-	var st rpc.FlowState
-	if err := call(c, rpc.MethodFlowsSave, rpc.FlowsSaveParams{Flow: f, Accept: true}, &st); err != nil {
+	b, _ := json.Marshal([]flows.Flow{f})
+	if err := e.store.SetSetting(ctx, "flows.list", string(b)); err != nil {
 		t.Fatal(err)
+	}
+	stop := e.app.StartFlows(ctx, &speech.Speaker{OS: "none"})
+	defer func() { stop() }()
+	list := func() flows.Flow {
+		t.Helper()
+		var l rpc.FlowsListResult
+		if err := call(c, rpc.MethodFlowsList, nil, &l); err != nil || len(l.Flows) != 1 {
+			t.Fatalf("%+v %v", l, err)
+		}
+		return l.Flows[0].Flow
+	}
+	// Who it sent to is now written in it.
+	st := struct{ Flow flows.Flow }{list()}
+	if g := st.Flow.Nodes; !slices.Equal(g[0].Cfg.Chats, []string{"1001"}) || !slices.Equal(g[2].Cfg.Chats, []string{"1001"}) {
+		t.Fatalf("%+v", g)
 	}
 	if err := call(c, rpc.MethodFlowsRun, rpc.FlowsRunParams{Flow: st.Flow, Accept: true}, nil); err != nil {
 		t.Fatal(err)
@@ -314,5 +329,20 @@ func TestNotifyOldBotKeepsSending(t *testing.T) {
 	var cfg rpc.NotifyConfig
 	if err := call(c, rpc.MethodNotifyConfigGet, nil, &cfg); err != nil || len(cfg.Identities) != 2 || !slices.Equal(cfg.Identities[0].UsedBy, []string{"Old"}) || len(cfg.Identities[1].UsedBy) != 0 {
 		t.Fatalf("used by %+v %v", cfg.Identities, err)
+	}
+	// Once only: one saved later with nobody chosen is not filled in, cannot be
+	// turned on and sends nothing.
+	f.Nodes[0].Cfg.Alarm = ""
+	if err := call(c, rpc.MethodFlowsSave, rpc.FlowsSaveParams{Flow: f, Accept: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	stop()
+	stop = e.app.StartFlows(ctx, &speech.Speaker{OS: "none"})
+	if g := list(); len(g.Nodes[2].Cfg.Chats) != 0 {
+		t.Fatalf("%+v", g)
+	}
+	wantCode(t, call(c, rpc.MethodFlowsTurn, rpc.FlowsTurnParams{ID: "old", On: true, Accept: true}, nil), rpc.CodeInvalid)
+	if m := api.Messages(); len(m) != 1 {
+		t.Fatalf("sent %+v", m)
 	}
 }

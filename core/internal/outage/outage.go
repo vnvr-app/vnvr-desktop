@@ -56,6 +56,16 @@ type Ref struct {
 	Channel  int    `json:"channel"`
 }
 
+// Target is one chat of an account (a notify identity). The account "webhook"
+// has no chat.
+type Target struct {
+	Account string `json:"account"`
+	Chat    string `json:"chat,omitempty"`
+}
+
+// webhook is notify.WebhookID.
+const webhook = "webhook"
+
 // Config is what the user chose. What is not watched is listed, so a device
 // added later is watched.
 type Config struct {
@@ -65,8 +75,9 @@ type Config struct {
 	// Send sends messages; the history and the notification centre work
 	// without.
 	Send bool `json:"send"`
-	// To are the accounts (notify identities, or "webhook"); empty: all.
-	To []string `json:"to"`
+	// To are the chats that get them. Nobody is chosen for the user: with
+	// Send there is at least one, and a chat linked later is not added.
+	To []Target `json:"to"`
 	// Quiet hours hold messages back; one message at the end sums them up.
 	QuietStart string `json:"quietStart,omitempty"`
 	QuietEnd   string `json:"quietEnd,omitempty"`
@@ -77,7 +88,7 @@ type Config struct {
 
 // Default watches everything and sends no messages until the user says so.
 func Default() Config {
-	return Config{Enabled: true, WaitSec: DefaultWait, To: []string{}, OffDevices: []string{}, OffCameras: []Ref{}}
+	return Config{Enabled: true, WaitSec: DefaultWait, To: []Target{}, OffDevices: []string{}, OffCameras: []Ref{}}
 }
 
 var clockRE = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
@@ -94,7 +105,15 @@ func (c *Config) Normalize() error {
 		return ErrInvalid
 	}
 	if c.To == nil {
-		c.To = []string{}
+		c.To = []Target{}
+	}
+	for i, x := range c.To {
+		if x.Account == "" || (x.Chat == "") != (x.Account == webhook) || slices.Contains(c.To[:i], x) {
+			return ErrInvalid
+		}
+	}
+	if c.Send && len(c.To) == 0 {
+		return ErrInvalid
 	}
 	if c.OffDevices == nil {
 		c.OffDevices = []string{}

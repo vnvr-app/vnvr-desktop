@@ -7,33 +7,39 @@ import (
 	"sync"
 )
 
-// ErrNobody: none of the accounts asked for is on and set up.
-var ErrNobody = errors.New("no account to send to")
+// ErrNobody: no account or webhook can send.
+var ErrNobody = errors.New("notify: no account can send")
 
-// Broadcast sends one text now to every chat of the accounts to (none: all
-// that are on) and to the webhook, which gets p. It reports an error when
-// nobody got it, so the caller can try again later. Alert rules and the
-// accounts' quiet hours do not apply: the caller decides when.
-func (n *Notifier) Broadcast(ctx context.Context, to []string, text string, p WebhookPayload) error {
+// Target is one linked chat of an identity. The account WebhookID has no chat.
+type Target struct{ Account, Chat string }
+
+// Broadcast sends text to the chats in to, and p to the webhook when it is
+// among them, and nobody else. As with Direct, the identity need not carry
+// alerts, and a chat that is no longer linked gets nothing. It reports an
+// error when nobody got it, so the caller can try again later. Alert rules and
+// the accounts' quiet hours do not apply: the caller decides when.
+func (n *Notifier) Broadcast(ctx context.Context, to []Target, text string, p WebhookPayload) error {
 	n.load(ctx)
 	n.mu.Lock()
-	ready := n.readyLocked()
-	if len(to) > 0 {
-		ready = slices.DeleteFunc(ready, func(id string) bool { return !slices.Contains(to, id) })
+	hook := n.wh.Enabled && n.whURL != ""
+	whURL, whSecret := n.whURL, n.whSecret
+	chats := map[string][]string{}
+	for _, x := range to {
+		if x.Account != WebhookID {
+			chats[x.Account] = append(chats[x.Account], x.Chat)
+		}
 	}
 	var ids []*identity
-	for _, id := range ready {
+	for id := range chats {
 		if i := n.find(id); i != nil {
 			ids = append(ids, i)
 		}
 	}
-	whURL, whSecret := n.whURL, n.whSecret
 	n.mu.Unlock()
-	if len(ready) == 0 {
-		return ErrNobody
-	}
+	hook = hook && slices.Contains(to, Target{Account: WebhookID})
+
 	var mu sync.Mutex
-	var errs []error
+	errs := []error{ErrNobody}
 	sent := 0
 	result := func(err error) {
 		mu.Lock()
@@ -46,8 +52,14 @@ func (n *Notifier) Broadcast(ctx context.Context, to []string, text string, p We
 	}
 	var wg sync.WaitGroup
 	for _, i := range ids {
+		if i.secret == "" || i.Provider == ZaloChat && i.Lost {
+			continue
+		}
 		wg.Go(func() {
 			for _, c := range i.Chats {
+				if !slices.Contains(chats[i.ID], c.ID) {
+					continue
+				}
 				last := ctx.Err()
 				n.deliver(ctx, providerNames[i.Provider], func() error { last = n.sendAs(ctx, i, c.ID, text, nil); return last })
 				result(last)
@@ -57,7 +69,7 @@ func (n *Notifier) Broadcast(ctx context.Context, to []string, text string, p We
 			}
 		})
 	}
-	if slices.Contains(ready, WebhookID) {
+	if hook {
 		wg.Go(func() {
 			p.Version, p.Text = 1, text
 			last := ctx.Err()
