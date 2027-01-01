@@ -70,10 +70,10 @@ func learnNoCGI(t drivers.Target, loc *time.Location) {
 	noCGI[ownPortKeyOf(t)] = noCGIClock{loc, time.Now().Add(ownPortFor)}
 }
 
-// openOwnPort logs in on the device's own port and reads its clock.
-func openOwnPort(ctx context.Context, t drivers.Target) (*talk.DahuaRPC, *time.Location, error) {
+// dialOwnPort logs in on the device's own port.
+func dialOwnPort(ctx context.Context, t drivers.Target) (*talk.DahuaRPC, error) {
 	if t.DahuaPort == 0 && t.RTSPPort > 0 {
-		return nil, nil, drivers.ErrUnsupported // a tunnel that does not carry it
+		return nil, drivers.ErrUnsupported // a tunnel that does not carry it
 	}
 	k := ownPortKeyOf(t)
 	var r *talk.DahuaRPC
@@ -81,6 +81,15 @@ func openOwnPort(ctx context.Context, t drivers.Target) (*talk.DahuaRPC, *time.L
 		r, err = talk.DialDahuaRPC(ctx, talk.Dahua{Addr: net.JoinHostPort(t.Host, strconv.Itoa(k.port)), Creds: t.Creds, Timeout: t.Timeout})
 		return err
 	})
+	if err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+// openOwnPort is dialOwnPort, with the zone of the device's clock.
+func openOwnPort(ctx context.Context, t drivers.Target) (*talk.DahuaRPC, *time.Location, error) {
+	r, err := dialOwnPort(ctx, t)
 	if err != nil {
 		return nil, nil, err
 	}

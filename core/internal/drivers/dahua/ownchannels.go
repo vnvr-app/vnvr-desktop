@@ -47,7 +47,7 @@ func ownPortChannels(ctx context.Context, t drivers.Target) ([]model.Channel, er
 
 // ownPortInfo fills in what the device says about itself, as far as it does.
 func ownPortInfo(ctx context.Context, t drivers.Target, info *model.DeviceInfo) {
-	r, _, err := openOwnPort(ctx, t)
+	r, err := dialOwnPort(ctx, t)
 	if err != nil {
 		return
 	}
@@ -108,6 +108,14 @@ func rpcAsker(r *talk.DahuaRPC) asker {
 			}
 			p, err = call("LogicDeviceManager.getCameraState", obj, map[string]any{"uniqueChannels": []int{-1}})
 			return part(p, "states", "states", err)
+		case "getCurrentProtocolCaps":
+			n, _ := strconv.Atoi(q.Get("channel"))
+			_, caps, err := ownPortCaps(ctx, r, n)
+			if err != nil {
+				// The list is still good without it.
+				return nil, fmt.Errorf("%w: %w", drivers.ErrUnsupported, err)
+			}
+			return caps, nil
 		}
 		return nil, drivers.ErrUnsupported
 	}

@@ -129,7 +129,7 @@ Show one camera alone to see the tabs under it: **Camera**, **Playback**, **Even
 
 - **Snapshot:** saves a picture of the current frame.
 - **Record:** starts and stops an MP4 clip from the live picture. For a second copy with the AI boxes drawn on it, see [Clips with AI boxes](#clips-with-ai-boxes).
-- **Control (PTZ):** for cameras that can move. Hold a button to move; the camera stops when you let go. The house button is preset 1; buttons 1–8 are presets. The arrow keys and + / − also move the selected camera.
+- **Control (PTZ):** for cameras that can move. Hold a button to move; the camera stops when you let go. The house button is preset 1; buttons 1–8 are presets. The arrow keys and + / − also move the selected camera. An Imou camera added before 0.10.0 may not show these buttons yet: press **Settings › Devices › Refresh** once.
 - **Detect people and vehicles**, **Record this camera:** see [Events and AI](events-and-ai.md) and [Recording](recording.md).
 
 Clips and pictures go to:
