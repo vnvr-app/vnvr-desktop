@@ -7,6 +7,7 @@ import "time"
 const (
 	MethodHubStatus         = "hub.status"
 	MethodHubConfigSet      = "hub.config.set"
+	MethodHubTURNSet        = "hub.turn.set"
 	MethodHubPairStart      = "hub.pair.start"
 	MethodHubPairConfirm    = "hub.pair.confirm"
 	MethodHubPairCancel     = "hub.pair.cancel"
@@ -66,6 +67,30 @@ type HubStatus struct {
 	// Discoverable: other VNVR on the local network can find this Hub
 	// (setting hub.discoverable, on unless turned off).
 	Discoverable bool `json:"discoverable"`
+	// OwnTURN is set when the owner saved their own Cloudflare TURN key.
+	OwnTURN *OwnTURN `json:"ownTurn,omitempty"`
+}
+
+// OwnTURN is the owner's own Cloudflare TURN key; its token is never returned.
+type OwnTURN struct {
+	KeyID string `json:"keyId"`
+	// State is how the last request to Cloudflare went: OwnTURNOK, or
+	// OwnTURNRefused or OwnTURNUnreachable (the relay's TURN is used).
+	// "" until the first request after a start.
+	State string `json:"state,omitempty"`
+}
+
+// OwnTURN states.
+const (
+	OwnTURNOK          = "ok"
+	OwnTURNRefused     = "refused"
+	OwnTURNUnreachable = "unreachable"
+)
+
+// HubTURNSetParams saves the owner's own TURN key; both empty removes it.
+type HubTURNSetParams struct {
+	KeyID string `json:"keyId"`
+	Token string `json:"token"`
 }
 
 // RelayConfig is the chosen relay.

@@ -19,6 +19,7 @@ import (
 	"github.com/vnvr-app/vnvr-desktop/core/internal/fakes"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ipc"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/picdir"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/rpc"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/store"
 )
@@ -94,6 +95,7 @@ func newEnv(t *testing.T, opts ...func(*app.Deps)) *env {
 		CallDir:     dir + "/calls",
 		MediaDir:    dir + "/media",
 		EventDir:    dir + "/events",
+		Pictures:    picdir.New(context.Background(), picdir.Options{Store: st, Default: dir, Logger: log}),
 	}
 	e.store = st
 	e.audit = audit.New(audit.Options{Store: st, Vault: fakes.NewMemVault(), Logger: log})

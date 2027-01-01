@@ -285,7 +285,7 @@ func open(ctx context.Context, rc *relayclient.Conn, o Options) (*Session, error
 	_, _ = rand.Read(sid)
 	x := &exchange{c: rc, o: o, sess: proto.B64(sid)}
 
-	if err := x.send(ctx, proto.Signal{Type: proto.SigConnect, Client: o.Client}); err != nil {
+	if err := x.send(ctx, proto.Signal{Type: proto.SigConnect, Client: o.Client, OwnTURN: true}); err != nil {
 		return nil, ErrRelay
 	}
 	sig, am, err := x.recv(ctx)
@@ -293,6 +293,9 @@ func open(ctx context.Context, rc *relayclient.Conn, o Options) (*Session, error
 		return nil, err
 	}
 	ice := am.ICE
+	if len(sig.ICE) > 0 {
+		ice = sig.ICE // the Hub owner's own TURN
+	}
 	if sig.Type == proto.SigReject {
 		return nil, rejectErr(sig.Reason)
 	}

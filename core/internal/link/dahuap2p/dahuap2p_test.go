@@ -174,3 +174,53 @@ func TestWays(t *testing.T) {
 		t.Fatalf("damaged file: %q", got)
 	}
 }
+
+// A refused login is not sent again by itself: that would lock the account.
+func TestRefusedLoginRests(t *testing.T) {
+	const serial = "ABCD1234EFGH5678"
+	m := New(nil)
+	defer m.Close()
+	bad, good := model.Credentials{Username: "admin", Password: "old"}, model.Credentials{Username: "admin", Password: "new"}
+	if _, _, err := m.Endpoint(serial, bad); err != nil {
+		t.Fatal(err)
+	}
+	ep, now := m.eps[serial], time.Now()
+	ep.answered(bad, dh.ErrTimeout, now)
+	ep.answered(bad, &dh.RefusedError{Reason: "DevPwd_InvalidSalt", LoginSent: true}, now)
+	if err := m.Refused(serial, bad); err != nil {
+		t.Fatalf("not about the password: %v", err)
+	}
+	ep.answered(bad, &dh.RefusedError{Reason: "DevPwd_InvalidDigest", LoginSent: true}, now)
+	if err := m.Refused(strings.ToLower(serial), bad); !errors.Is(err, drivers.ErrAuth) {
+		t.Fatalf("wrong password: %v", err)
+	}
+	if err := m.Refused(serial, good); err != nil {
+		t.Fatalf("a new password goes at once: %v", err)
+	}
+	if ep.resting(bad, now.Add(loginRest)) != nil {
+		t.Fatal("rests for ever")
+	}
+	// A connection made meanwhile ends without asking the device.
+	hp, _, _ := m.Endpoint(serial, bad)
+	since := time.Now()
+	c, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", hp))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	_ = c.SetDeadline(time.Now().Add(5 * time.Second))
+	if _, err := c.Read(make([]byte, 1)); err == nil {
+		t.Fatal("connected")
+	}
+	if l := m.Steps(serial, since); len(l) != 1 || !strings.Contains(l[0], "refused this login") {
+		t.Fatalf("steps %q", l)
+	}
+	ep.answered(bad, &dh.RefusedError{Reason: "DevPwd_AccountLocked", LoginSent: true}, now)
+	if err := m.Refused(serial, bad); !errors.Is(err, drivers.ErrLocked) {
+		t.Fatalf("locked: %v", err)
+	}
+	ep.answered(bad, nil, now)
+	if m.Refused(serial, bad) != nil {
+		t.Fatal("it worked since")
+	}
+}

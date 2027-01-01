@@ -17,8 +17,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"slices"
 	"sort"
 	"sync"
@@ -27,6 +25,7 @@ import (
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/plate"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/proto"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/picdir"
 )
 
 // Kinds of appearance.
@@ -134,6 +133,8 @@ type Options struct {
 	Plate func(ctx context.Context, ch Channel, msg proto.Message) bool
 	// PictureDir keeps <appearance id>.jpg.
 	PictureDir string
+	// Folders says where else pictures are kept (nil: nowhere).
+	Folders *picdir.Folders
 	// Notify sends ai.result and ai.scan.progress.
 	Notify  func(method string, params any)
 	Logger  *slog.Logger
@@ -449,16 +450,14 @@ func (m *Manager) Picture(ctx context.Context, id int64) ([]byte, error) {
 	if !a.Picture || m.o.PictureDir == "" {
 		return nil, ErrNotFound
 	}
-	b, err := os.ReadFile(m.picturePath(id))
+	b, err := m.o.Folders.Read(m.o.PictureDir, pictureName(id))
 	if err != nil {
 		return nil, ErrNotFound
 	}
 	return b, nil
 }
 
-func (m *Manager) picturePath(id int64) string {
-	return filepath.Join(m.o.PictureDir, fmt.Sprintf("%d.jpg", id))
-}
+func pictureName(id int64) string { return fmt.Sprintf("%d.jpg", id) }
 
 func (m *Manager) progressLocked(j *job) Progress {
 	p := Progress{JobID: j.id, State: j.state, ChunksTotal: len(j.chunks), Query: j.query, Created: j.created, Error: j.err}
@@ -703,12 +702,7 @@ func (m *Manager) store(ctx context.Context, j *job, c *chunk, a Appearance, jpg
 	}
 	a.ID = id
 	if len(jpg) > 2 && jpg[0] == 0xFF && jpg[1] == 0xD8 && m.o.PictureDir != "" {
-		if err := os.MkdirAll(m.o.PictureDir, 0o700); err == nil {
-			path := m.picturePath(id)
-			if os.WriteFile(path+".tmp", jpg, 0o600) == nil && os.Rename(path+".tmp", path) == nil && m.db.setPicture(sctx, id) == nil {
-				a.Picture = true
-			}
-		}
+		a.Picture = m.o.Folders.Write(m.o.PictureDir, pictureName(id), jpg) == nil && m.db.setPicture(sctx, id) == nil
 	}
 	m.mu.Lock()
 	c.found++
@@ -759,7 +753,7 @@ func (m *Manager) pruneLoop() {
 			m.log.Warn("ai scan: prune failed", "err", err)
 		}
 		for _, id := range ids {
-			_ = os.Remove(m.picturePath(id))
+			m.o.Folders.Remove(m.o.PictureDir, pictureName(id))
 		}
 		m.mu.Lock()
 		for id, j := range m.jobs {

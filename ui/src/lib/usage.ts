@@ -78,6 +78,9 @@ export function shortMemory(bytes: number): string {
 
 export const formatPercent = (percent: number): string => `${percent < 10 ? percent.toFixed(1) : Math.round(percent)}%`;
 
+/** False in a browser on a VNVR Server, which cannot measure it. */
+export const canMeasure = (): boolean => isTauri() || useMock;
+
 /** Null where it cannot be measured: a browser on a VNVR Server. */
 export async function readUsage(): Promise<Usage | null> {
   if (isTauri()) return invoke<Usage>('app_usage');

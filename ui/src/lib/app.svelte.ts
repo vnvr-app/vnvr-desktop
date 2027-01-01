@@ -29,7 +29,7 @@ export interface GroupDialogTarget {
   /** Called with the new group's id (the edit form selects it). */
   oncreated?: (groupId: string) => void;
 }
-export type LiveStatus = 'connecting' | 'playing' | 'reconnecting' | 'offline' | 'login' | 'locked';
+export type LiveStatus = 'connecting' | 'playing' | 'reconnecting' | 'offline' | 'login' | 'locked' | 'sealed';
 export type SettingsTab = 'general' | 'devices' | 'recording' | 'storage' | 'notifications' | 'backup' | 'mcp' | 'installer' | 'audit' | 'about';
 
 export function settingsTabLabel(tab: SettingsTab): string {
@@ -60,7 +60,7 @@ export function settingsTabLabel(tab: SettingsTab): string {
 export type PlaybackSearch = 'objects' | 'color' | 'plate';
 export type HubTab = 'hub' | 'connect';
 /** AI page tabs. */
-export type AITab = 'overview' | 'cameras' | 'vehicles' | 'people';
+export type AITab = 'overview' | 'cameras' | 'plates' | 'vehicles' | 'people';
 /** Tabs of the AI page: models, the library, AI providers, what is encrypted. */
 export type ModelsTab = 'models' | 'library' | 'providers' | 'vault';
 export type AIPeopleTab = 'people' | 'review' | 'history' | 'cameras';
@@ -1018,7 +1018,12 @@ class AppState {
   /** Opens the edit form of a device (Live list, tile, Settings). */
   openEditDevice(deviceId: string): void {
     const d = this.device(deviceId);
-    if (d && (!d.remote || !hubManageBlock(this.hub))) this.editDeviceId = deviceId;
+    if (d && this.canEditDevice(d)) this.editDeviceId = deviceId;
+  }
+
+  /** A device of a Hub is edited there, by who may manage it. */
+  canEditDevice(d: Device): boolean {
+    return !d.remote || !hubManageBlock(this.hub);
   }
 
   /** Opens the camera group dialog: rename a group, or make one (moving these cameras in). */

@@ -53,6 +53,8 @@
       case 'hub.clients.update':
       case 'hub.cloud.login':
         return t('This changes who can reach this server and what they may do.');
+      case 'hub.turn.set':
+        return t('This changes which TURN server carries the video of devices that cannot connect directly, and whose account pays for it.');
       case 'handover.receive.apply':
         return t('This changes the cameras on this server as the handover package says.');
       default:

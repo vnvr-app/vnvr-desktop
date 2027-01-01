@@ -413,6 +413,43 @@ func TestRecordingAndDisk(t *testing.T) {
 	w.want("back diskFull", "lost rec cam:1")
 }
 
+// The end of its hours, or turning recording off, is not "recorded again".
+func TestRecordingStopsOnPurpose(t *testing.T) {
+	w := newWorld(t)
+	cam := []Ref{{"cam", 1}}
+	w.pass(time.Minute)
+	w.set(func() { w.rec = Recording{Stopped: cam} })
+	w.pass(5 * time.Minute)
+	w.want("lost rec cam:1")
+	w.set(func() { w.rec = Recording{Idle: cam} })
+	w.pass(time.Hour)
+	w.set(func() { w.rec = Recording{Unknown: true} })
+	w.pass(5 * time.Minute)
+	w.set(func() { w.rec = Recording{Stopped: cam} })
+	w.pass(5 * time.Minute)
+	w.want()
+	w.set(func() { w.rec = Recording{} })
+	w.pass(5 * time.Minute)
+	w.want("back rec cam:1")
+
+	w.set(func() { w.rec = Recording{Full: true, Stopped: cam} })
+	w.pass(5 * time.Minute)
+	w.want("lost diskFull")
+	w.set(func() { w.rec = Recording{Off: true} })
+	w.pass(5 * time.Minute)
+	w.want()
+
+	w.set(func() { w.rec = Recording{Stopped: cam} })
+	w.pass(5 * time.Minute)
+	w.want("lost rec cam:1")
+	w.set(func() { w.rec = Recording{NotWanted: cam} })
+	w.pass(5 * time.Minute)
+	w.want()
+	if h, _ := w.m.History(context.Background(), 0, 1); h[0].Reason != ReasonOff {
+		t.Fatalf("%+v", h[0])
+	}
+}
+
 func TestQuestionsAreFew(t *testing.T) {
 	w := newWorld(t)
 	w.pass(time.Hour)

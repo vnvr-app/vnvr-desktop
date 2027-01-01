@@ -30,6 +30,7 @@ import (
 	"github.com/vnvr-app/vnvr-desktop/core/internal/notify"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/outage"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/phonecam"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/picdir"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/pybox"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/rpc"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/rtspscale"
@@ -63,6 +64,8 @@ func GlobalRegistry() Registry { return globalRegistry{} }
 type SpeedProxy interface {
 	Register(name, upstream string, opt rtspscale.Options) (string, error)
 	Drop(name string)
+	// Look tells whether a stream is encrypted and whether key opens it.
+	Look(ctx context.Context, upstream, key string) (rtspscale.Seal, error)
 }
 
 // Deps are the parts App is built from. All but Logger are required.
@@ -120,6 +123,9 @@ type Deps struct {
 	EventBackoff time.Duration
 	// EventDir keeps one picture per event (<id>.jpg). Empty: no pictures.
 	EventDir string
+	// Pictures says where else pictures are kept, and where new ones go
+	// (nil: only in EventDir and the like).
+	Pictures *picdir.Folders
 	// MediaDir is where clips and pictures are saved; empty means the
 	// user's Movies/Videos and Pictures folders, each with a VNVR folder.
 	MediaDir string
@@ -166,6 +172,7 @@ type App struct {
 	log *slog.Logger
 	srv *rpc.Server
 
+	locks videoLocks // what is known of devices' stream encryption
 	addMu sync.Mutex // serialises devices.add so duplicates are caught
 	recv  receiver   // receiving an installer's handover
 	site  siteBook
@@ -256,6 +263,7 @@ type track struct {
 	channel  int
 	session  *rpc.Session
 	playback bool
+	open     stream.MSEOpener // plays this computer's files; nil: a go2rtc stream
 }
 
 // TrackInfo describes an open track (remote access serves its media).
@@ -266,6 +274,8 @@ type TrackInfo struct {
 	Channel  int
 	Session  uint64 // rpc session that opened it
 	Playback bool
+	// Open gives the media of a track that is not a go2rtc stream.
+	Open stream.MSEOpener
 }
 
 // Track returns an open track.
@@ -276,7 +286,7 @@ func (a *App) Track(id string) (TrackInfo, bool) {
 	if tr == nil {
 		return TrackInfo{}, false
 	}
-	return TrackInfo{ID: tr.id, Stream: tr.stream, DeviceID: tr.device, Channel: tr.channel, Session: tr.session.ID, Playback: tr.playback}, true
+	return TrackInfo{ID: tr.id, Stream: tr.stream, DeviceID: tr.device, Channel: tr.channel, Session: tr.session.ID, Playback: tr.playback, Open: tr.open}, true
 }
 
 // TracksOf lists the tracks a session has open.
@@ -286,7 +296,7 @@ func (a *App) TracksOf(session uint64) []TrackInfo {
 	var out []TrackInfo
 	for _, tr := range a.tracks {
 		if tr.session.ID == session {
-			out = append(out, TrackInfo{ID: tr.id, Stream: tr.stream, DeviceID: tr.device, Channel: tr.channel, Session: session, Playback: tr.playback})
+			out = append(out, TrackInfo{ID: tr.id, Stream: tr.stream, DeviceID: tr.device, Channel: tr.channel, Session: session, Playback: tr.playback, Open: tr.open})
 		}
 	}
 	return out
@@ -453,6 +463,10 @@ var (
 	errTalkFailed      = rpc.NewError(rpc.CodeUnsupported, "Could not open talk. Check the connection to the camera and try again.")
 	errTalkClosed      = rpc.NewError(rpc.CodeNotFound, "Talk has ended")
 	errUnsupported     = rpc.NewError(rpc.CodeUnsupported, "Not supported by this device")
+	errRefused         = rpc.NewError(rpc.CodeUnsupported, "The recorder refused the request for recordings. Check that this account may play back recordings, then try again.")
+	errVideoKeyNeeded  = rpc.NewError(rpc.CodeVideoKey, "This device encrypts its video. Enter the stream encryption password.")
+	errVideoKeyWrong   = rpc.NewError(rpc.CodeVideoKey, "The stream encryption password is wrong.")
+	errVideoForeign    = rpc.NewError(rpc.CodeUnsupported, "This device encrypts its video in a way VNVR cannot open. Turn that encryption off in the device's settings.")
 	errRTSPDigest      = rpc.NewError(rpc.CodeUnsupported, "The camera only accepts SHA-256 sign-in for video, which VNVR cannot play yet. In the camera's settings, set RTSP authentication to MD5 (digest), then try again.")
 	errDuplicate       = rpc.NewError(rpc.CodeInvalid, "Device already added")
 	errCloudNotFound   = rpc.NewError(rpc.CodeUnreachable, "The vendor cloud does not know this serial number, or the device is offline. Check the serial number and that P2P is on in the device.")
@@ -525,6 +539,7 @@ func vaultKey(id string) string { return "device/" + id }
 type secret struct {
 	Username string `json:"u"`
 	Password string `json:"p"`
+	VideoKey string `json:"k,omitempty"`
 }
 
 func (a *App) creds(id string) (model.Credentials, error) {
@@ -536,11 +551,11 @@ func (a *App) creds(id string) (model.Credentials, error) {
 	if err := json.Unmarshal(b, &s); err != nil {
 		return model.Credentials{}, fmt.Errorf("vault entry for device %s is corrupt", id)
 	}
-	return model.Credentials{Username: s.Username, Password: s.Password}, nil
+	return model.Credentials{Username: s.Username, Password: s.Password, VideoKey: s.VideoKey}, nil
 }
 
 func (a *App) putCreds(id string, c model.Credentials) error {
-	b, err := json.Marshal(secret{Username: c.Username, Password: c.Password})
+	b, err := json.Marshal(secret{Username: c.Username, Password: c.Password, VideoKey: c.VideoKey})
 	if err != nil {
 		return err
 	}

@@ -18,6 +18,11 @@ type Signal struct {
 	SDP     string `json:"sdp,omitempty"`
 	Reason  string `json:"reason,omitempty"`
 	Client  string `json:"client,omitempty"` // e.g. "vnvr-desktop/0.3.0"
+	// OwnTURN in a connect: this client takes ICE servers from the accept.
+	OwnTURN bool `json:"ownTurn,omitempty"`
+	// ICE in an accept: the Hub owner's own TURN, used by both ends instead
+	// of the relay's. Sealed, so the relay cannot read or change it.
+	ICE []ICEServer `json:"ice,omitempty"`
 }
 
 // Signal types.

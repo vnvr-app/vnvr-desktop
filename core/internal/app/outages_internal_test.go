@@ -72,11 +72,42 @@ func TestKnock(t *testing.T) {
 	}
 	port := l.Addr().(*net.TCPAddr).Port
 	d := &model.Device{Info: model.DeviceInfo{Vendor: model.VendorRTSP}, RTSPURL: "rtsp://" + l.Addr().String() + "/live"}
-	if !knock(context.Background(), d, drivers.Target{}) {
+	if up, first := knock(context.Background(), d, drivers.Target{}); !up || !first {
 		t.Fatal("an open port is an answer")
 	}
 	l.Close()
-	if knock(context.Background(), d, drivers.Target{}) {
+	if up, _ := knock(context.Background(), d, drivers.Target{}); up {
 		t.Fatalf("port %d is closed", port)
+	}
+}
+
+// A recorder whose web page is off still gives video: it is not lost, and is
+// not asked about its cameras.
+func TestLookWebOff(t *testing.T) {
+	st, err := store.OpenSQLite(context.Background(), filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	l, err := net.Listen("tcp", "127.0.0.1:554")
+	if err != nil {
+		if l, err = net.Listen("tcp", "127.0.0.1:8000"); err != nil {
+			t.Skip("no port of a recorder is free here")
+		}
+	}
+	defer l.Close()
+	hik := &fakes.Driver{VendorName: model.VendorHikvision, Username: "admin", Password: "right"}
+	a := New(Deps{Store: st, Vault: fakes.NewMemVault(), Drivers: fakes.NewRegistry(hik)})
+	defer a.Close()
+	_ = a.putCreds("d1", model.Credentials{Username: "admin", Password: "right"})
+	d := model.Device{ID: "d1", Name: "Shop", Host: "127.0.0.1", Port: 1, Info: model.DeviceInfo{Vendor: model.VendorHikvision}}
+	w := &watcher{a: a, refused: map[string]refusedLogin{}, deaf: map[string]int{}}
+	for range deafAfter + 2 {
+		if r := w.look(context.Background(), d, true); !r.Up || r.States != nil {
+			t.Fatalf("%+v", r)
+		}
+	}
+	if n := hik.StateReads(); n != 0 {
+		t.Fatalf("asked %d times at a closed port", n)
 	}
 }

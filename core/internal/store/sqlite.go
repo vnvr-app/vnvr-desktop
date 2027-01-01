@@ -432,7 +432,10 @@ var migrations = []string{
 		PRIMARY KEY (group_id, device_id, channel)
 	) WITHOUT ROWID;
 	CREATE INDEX device_group_channels_device ON device_group_channels (device_id);`,
-	// 26: when devices, cameras and recording were lost (package outage). No
+	// 26: the plate log lists and counts the plates of every camera by time
+	// (Log in ai/plate).
+	`CREATE INDEX IF NOT EXISTS ai_plates_first ON ai_plates (first, text)`,
+	// 27: when devices, cameras and recording were lost (package outage). No
 	// foreign key: the history outlives a removed device. Times are Unix
 	// milliseconds, end_ms 0 while it lasts.
 	`CREATE TABLE outages (

@@ -66,6 +66,14 @@ type Tracer interface {
 	Steps(serial string, since time.Time) []string
 }
 
+// Refuser is a Provider whose connection carries the login, so that a refused
+// one looks to the driver like a device that does not answer.
+type Refuser interface {
+	// Refused returns the refusal (drivers.ErrAuth or drivers.ErrLocked) while
+	// the device is left alone with this login, else nil.
+	Refused(serial string, c model.Credentials) error
+}
+
 // Registry holds the providers this core offers. The zero value is empty and
 // ready to use.
 type Registry struct {

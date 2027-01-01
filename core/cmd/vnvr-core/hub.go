@@ -62,6 +62,7 @@ func startHub(ctx context.Context, d hubDeps) (*hub.Service, error) {
 		Admin:            adminFn{func() *hub.Service { return svc }},
 		Audit:            d.audit.Record,
 		ViolationChannel: d.app.ViolationChannel,
+		OwnTURN:          func(ctx context.Context) []proto.ICEServer { return svc.OwnTURN(ctx) },
 		Direct:           dir.Send,
 		DirectAddrs:      dir.Addrs,
 	})

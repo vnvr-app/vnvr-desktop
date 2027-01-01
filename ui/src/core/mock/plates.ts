@@ -6,7 +6,7 @@
 // pictures are drawn, not photos: no real plate is in the mock.
 
 import { RpcError } from '../client.ts';
-import { ErrorCode, PLATE_COLORS, type AIPlateClassesResult, type AIPlatesRecentParams, type AIPlatesRecentResult, type AIPlatesSearchParams, type AIPlatesSearchResult, type PlateCamera, type PlateClass, type PlateClasses, type PlateColor, type PlateConfidence, type PlateHit, type PlateMode, type PlatePreset } from '../types.ts';
+import { ErrorCode, PLATE_COLORS, type AIPlateClassesResult, type AIPlatesRecentParams, type AIPlatesRecentResult, type AIPlatesSearchParams, type AIPlatesSearchResult, type PlateCamera, type PlateClass, type PlateClasses, type PlateColor, type PlateConfidence, type PlateHit, type PlateMode, type PlatePreset, type PlateLogHit, type PlateLogPage, type PlateLogParams } from '../types.ts';
 import { displayPlate, matchHit, normalizePattern, normalizePlate } from '../../lib/plates.ts';
 
 const HOUR = 3600e3;
@@ -193,7 +193,7 @@ export class MockPlates {
   now = () => Date.now();
   private pics = new Map<string, { plate?: string; vehicle?: string }>();
 
-  constructor(private o: { channelOk: (deviceId: string, channel: number) => boolean; emit?: () => void }) {}
+  constructor(private o: { channelOk: (deviceId: string, channel: number) => boolean; emit?: () => void; fleet?: () => { plate: string; name?: string; group?: string }[]; cameras?: () => { deviceId: string; channel: number }[] }) {}
 
   /** What passed the demo's gate camera, oldest first; tick() adds one. */
   readonly live: PlateHit[] = [];
@@ -226,12 +226,76 @@ export class MockPlates {
     return { plates: all.slice(0, limit), more: all.length > limit };
   }
 
+  /** Older vehicles of the log: the same made-up plates over the last days, on every camera of the demo. */
+  private older: PlateHit[] | null = null;
+  private history(): PlateHit[] {
+    if (this.older) return this.older;
+    const cams = this.o.cameras?.() ?? [];
+    const out: PlateHit[] = [];
+    for (let i = 0; i < 260 && cams.length; i++) {
+      const s = SEEDS[(i * 7) % SEEDS.length];
+      const cam = cams[(i * 3) % cams.length];
+      const at = this.now() - 20 * 60e3 - i * 37 * 60e3;
+      const moto = s.class === 'motorcycle';
+      const cls = classify(this.effective(), seedColor(s), s.plate);
+      out.push({
+        id: -1 - i, ...cam, class: s.class, first: new Date(at).toISOString(), last: new Date(at + 3000).toISOString(),
+        plate: s.plate, display: displayPlate(s.plate, moto), score: s.score, confidence: s.confidence, match: { mode: 'all', distance: 0 }, color: seedColor(s),
+        ...(cls ? { classId: cls.id, className: cls.name } : {}),
+      });
+    }
+    return (this.older = out);
+  }
+
+  log(p: PlateLogParams): PlateLogPage {
+    const limit = p?.limit || 50;
+    const offset = p?.offset ?? 0;
+    const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (limit < 1 || limit > 200 || offset < 0 || (p.channel && !p.deviceId) || [p.fromTime, p.toTime].some((x) => x && !HHMM.test(x))) throw new RpcError(ErrorCode.Invalid, 'Invalid parameters');
+    const fleet = new Map((this.o.fleet?.() ?? []).map((v) => [v.plate, v]));
+    const all: PlateLogHit[] = [...this.live].reverse().concat(this.history()).map((h) => {
+      const v = h.plate ? fleet.get(h.plate) : undefined;
+      return v ? { ...h, listed: true, vehicleName: v.name, group: v.group } : h;
+    });
+    const pattern = /[?*]/.test(p.text ?? '');
+    const text = pattern ? normalizePattern(p.text!) : normalizePlate(p.text ?? '');
+    const clock = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
+    const [a, b] = [p.fromTime || '00:00', p.toTime || '23:59'];
+    const found = all.filter((h) => {
+      const c = clock(h.first);
+      return (
+        (!p.status || (p.status === 'read') === !!h.plate) &&
+        (!p.deviceId || (h.deviceId === p.deviceId && (!p.channel || h.channel === p.channel))) &&
+        (!p.class || h.class === p.class) &&
+        (!p.list || (p.list === 'yes' ? !!h.listed : !!h.plate && !h.listed)) &&
+        (!p.group || h.group === p.group) &&
+        (!p.from || Date.parse(h.first) >= Date.parse(p.from)) &&
+        (!p.to || Date.parse(h.first) < Date.parse(p.to)) &&
+        (a <= b ? c >= a && c <= b : c >= a || c <= b) &&
+        (!text || (!!h.plate && (pattern ? glob(text, h.plate) : h.plate.includes(text) || (!!p.near && !!matchHit({ plate: h.plate }, text, 'fuzzy')))))
+      );
+    });
+    const midnight = new Date(this.now()).setHours(0, 0, 0, 0);
+    const read = all.filter((h) => h.plate).length;
+    return {
+      plates: found.slice(offset, offset + limit).map((h) => {
+        if (h.vehicleJpeg) return h;
+        const s: Seed = { plate: h.plate, class: h.class as Seed['class'], confidence: h.confidence, score: h.score, ago: h.id };
+        const [plateJpeg, vehicleJpeg] = [h.plate ? drawPlate(h.plate, h.class === 'motorcycle', h.color as PlateColor) : undefined, drawVehicle(s)];
+        return { ...h, ...(plateJpeg ? { plateJpeg } : {}), ...(vehicleJpeg ? { vehicleJpeg } : {}) };
+      }),
+      total: found.length,
+      counts: { total: all.length, today: all.filter((h) => Date.parse(h.first) >= midnight).length, read, unread: all.length - read, listed: all.filter((h) => h.listed).length },
+    };
+  }
+
   /** The plate classes; the demo starts with Vietnam's preset. */
   classes: PlateClasses = { scheme: 'vn' };
 
   readonly handlers: Record<string, (p: any) => unknown> = {
     'ai.plates.search': (p: AIPlatesSearchParams) => this.search(p),
     'ai.plates.recent': (p: AIPlatesRecentParams) => this.recent(p),
+    'ai.plates.log': (p: PlateLogParams) => this.log(p),
     'ai.plates.classes.get': () => this.classesResult(),
     'ai.plates.classes.set': (p: PlateClasses) => this.setClasses(p),
   };

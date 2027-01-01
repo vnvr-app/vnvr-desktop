@@ -42,7 +42,7 @@ func init() {
 		live.open live.close snapshot.get ptz.move ptz.stop ptz.preset.goto talk.open talk.data talk.close
 		recordings.search playback.open clip.start clip.stop clip.boxes.cancel image.save events.list events.snapshot
 		recording.config.get recording.config.set recording.folder.check recording.settings.get recording.settings.set
-		recording.list recording.open storage.get
+		recording.list recording.open storage.get storage.folder.get storage.folder.set storage.folder.check
 		settings.get settings.set system.info stats.get stats.set
 		groups.add groups.update groups.remove
 		diag.report diag.debug.get diag.debug.set
@@ -90,7 +90,7 @@ func init() {
 		ai.lab.close ai.lab.result ai.lab.frames ai.lab.picture ai.lab.save
 		ai.stats ai.objects.list ai.seen.recent ai.seen.scene ai.counts.adjust
 		ai.rules.types ai.violations.list ai.violations.review ai.violations.picture
-		ai.plates.search ai.plates.recent ai.plates.classes.get ai.plates.classes.set
+		ai.plates.search ai.plates.recent ai.plates.log ai.plates.classes.get ai.plates.classes.set
 		ai.gates.list ai.gates.set ai.gates.delete ai.gates.rollcall ai.gates.webhook.test
 		ai.visits.list ai.visits.update ai.visits.export ai.visits.alerts.get ai.visits.alerts.set
 		ai.vehicles.list ai.vehicles.set ai.vehicles.delete ai.vehicles.export ai.vehicles.parse
@@ -109,7 +109,7 @@ func init() {
 		devices.password.change notify.link.start notify.signin.start ai.detectors.addHttp
 		speech.key.set mcp.set mcp.key.add python.agree python.install python.try python.repo
 		ai.cloud.service.set ai.cloud.checks.set ai.cloud.checks.test
-		hub.clients.update hub.cloud.login handover.receive.apply
+		hub.clients.update hub.cloud.login hub.turn.set handover.receive.apply
 		site.store.backup site.store.restore
 	`)
 	// ai.lab.open takes a stream address or a file under the server's folders
@@ -197,7 +197,11 @@ func checkPaths(roots []string, method string, params json.RawMessage) error {
 		if err = json.Unmarshal(params, &p); err == nil && p.Dir != nil {
 			named = *p.Dir
 		}
-	case "recording.folder.check":
+	case "storage.folder.set":
+		var p rpc.StorageFolderSetParams
+		err = json.Unmarshal(params, &p)
+		named = p.Dir
+	case "recording.folder.check", "storage.folder.check":
 		var p rpc.RecordingFolderCheckParams
 		err = json.Unmarshal(params, &p)
 		named = p.Dir

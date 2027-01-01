@@ -32,7 +32,7 @@ func Client(t drivers.Target) *http.Client {
 			c.Timeout = t.Timeout
 		}
 	}
-	c.Transport = New(traceTransport{c.Transport}, t.Creds.Username, t.Creds.Password)
+	c.Transport = New(toHTTPS{c.Transport, t}, t.Creds.Username, t.Creds.Password)
 	// Never follow a redirect to another host with our credentials.
 	if c.CheckRedirect == nil {
 		c.CheckRedirect = func(req *http.Request, via []*http.Request) error {

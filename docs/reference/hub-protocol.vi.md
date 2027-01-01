@@ -81,12 +81,12 @@ Mọi gói signaling giữa Client và Hub là một `Packet`:
 - `ct = XChaCha20-Poly1305(key, nonce, payload, aad = H)`, với `H = "vnvr-seal-v1\n" ‖ to ‖ "\n" ‖ from ‖ "\n" ‖ eph ‖ nonce`.
 - `sig = Ed25519(sender_key, H ‖ ct)`. Bên nhận kiểm `from == ID(pk)`, chữ ký, `to == ID(khóa mình)`, rồi giải mã.
 - Hub chỉ nhận gói có `pk` là Client đã ghép. Client chỉ nhận gói có `pk` đúng bằng `hub_pub` đã pin.
-- `payload` là JSON `Signal`: `{type, session, ts, sdp?, reason?, client?}`. Bên nhận từ chối khi `|ts − giờ máy| > 60 s` hoặc `nonce` đã gặp trong 2 phút.
+- `payload` là JSON `Signal`: `{type, session, ts, sdp?, reason?, client?, ownTurn?, ice?}`. Bên nhận từ chối khi `|ts − giờ máy| > 60 s` hoặc `nonce` đã gặp trong 2 phút.
 
 | `type` | Chiều | Nội dung |
 |---|---|---|
-| `connect` | Client → Hub | `session` (16 byte ngẫu nhiên, B64), `client` (phiên bản) |
-| `accept` | Hub → Client | Hub nhận phiên |
+| `connect` | Client → Hub | `session` (16 byte ngẫu nhiên, B64), `client` (phiên bản), `ownTurn: true` (nhận `ice` trong `accept`) |
+| `accept` | Hub → Client | Hub nhận phiên; `ice?` ([TURN riêng của chủ Hub](#turn-riêng-của-chủ-hub)) |
 | `reject` | Hub → Client | `reason`: `not_paired`, `clock`, `busy`, `disabled`, `bad_request` |
 | `offer` | Client → Hub | `sdp` đã thu thập đủ ICE (không trickle) |
 | `answer` | Hub → Client | `sdp` đã thu thập đủ ICE |
@@ -131,6 +131,14 @@ credential = base64(HMAC-SHA1(static_auth_secret, username))
 `ice` gồm STUN và TURN (`turn:…:3478?transport=udp`, `…?transport=tcp`, `turns:…:443?transport=tcp` nếu có). Relay không cấp TURN khi Hub chưa chấp nhận. `hub_id` trong username để đếm lưu lượng TURN theo Hub (coturn chỉ đọc phần trước dấu `:` đầu tiên).
 
 `ice` kèm `limit: "turn_quota"` hoặc `"turn_sessions"` khi Hub vượt hạn mức; xem [relay-licence.vi.md](relay-licence.vi.md).
+
+### TURN riêng của chủ Hub
+
+Chủ Hub có thể lưu khóa Cloudflare Realtime TURN của riêng mình (`hub.turn.set`). Khi `connect` có `ownTurn: true`, Hub xin mã tạm từ Cloudflare (`POST https://rtc.live.cloudflare.com/v1/turn/keys/<key ID>/credentials/generate-ice-servers`, tối đa 3 s) rồi đặt danh sách ICE vào gói `accept` đã niêm phong, nên Relay không đọc và không sửa được. Cả hai bên dùng danh sách này, bỏ qua `ice` và `limit` của Relay: video không tốn gì của Relay nên giữ nguyên chất lượng.
+
+- API token nằm trong vault của Hub và chỉ gửi tới Cloudflare. Client nhận mã tạm có hạn 24 giờ; thu hồi Client không làm mã hết hạn sớm hơn. Cloudflare ngắt phiên khi mã hết hạn và Client tự nối lại.
+- Khi Cloudflare từ chối hoặc không trả lời, `accept` không có `ice`, hai bên dùng máy chủ của Relay, và Hub không hỏi lại trong 30 s.
+- Client không gửi `ownTurn` vẫn nhận máy chủ của Relay như trước. Phiên qua cổng trực tiếp của Hub không cần TURN.
 
 ## 7. Mở phiên
 
@@ -188,7 +196,7 @@ Khi chủ Hub đổi vai trò hoặc danh sách kênh của một client đang k
 | `snapshot.get` | view | |
 | `events.list` / `events.snapshot` | view | Chỉ sự kiện của kênh trong ACL |
 | `events.subscribe` / `events.unsubscribe` | view | Bật/tắt `events.new` cho phiên |
-| `recordings.search` / `playback.open` | playback | |
+| `recordings.search` / `playback.open` | playback | Thêm `source: "computer"` thì lấy bản ghi trên chính máy tính của Hub (thư mục ghi hình, ổ đĩa hoặc NAS) thay cho đầu ghi. Hub có thì `caps` có `computer-recordings`; Hub cũ bỏ qua `source` và trả bản ghi của đầu ghi, nên chỉ gửi khi có mục này. Track kết thúc ở chỗ ngắt quãng đầu tiên của file (`x`); mở lại tại bản ghi kế tiếp |
 | `ptz.move` / `ptz.stop` / `ptz.preset.goto` | ptz | |
 | `talk.open` / `talk.data` / `talk.close` | talk | Nói qua loa camera, như RPC cục bộ: PCM 16 bit mono, mỗi lần một lời gọi `talk.data`. Mỗi thiết bị một phiên; chỉ phiên đã mở mới gửi và đóng được; tự đóng sau 5 giây không có tiếng, hoặc khi mất kết nối. Nghe camera chỉ cần `view`: tiếng nằm trong luồng trực tiếp. Hub cũ không có quyền `talk`: client không hiện nút |
 | `phonecam.open` / `phonecam.data` / `phonecam.close` | devices | Điện thoại gọi trở thành một camera của Hub (hãng `phone`, mỗi client một camera; lần `open` đầu tiên thêm vào danh sách). `open {name}` → `{camId, deviceId, name}`; `data {camId, frames?: [{t, d}]}` → `{wanted, key}`: `t` là ms theo đồng hồ đều, `d` là một hình H.264 (Annex B, base64, tối đa 2 MiB; hình tự đứng được kèm SPS, PPS). Mỗi lần một lời gọi, ít nhất 5 giây một lần; chỉ gửi hình khi `wanted: true`; `key: true` là cần một hình tự đứng được. Tự đóng sau 12 giây không có lời gọi, khi mất phiên hoặc khi bị xoá khỏi Hub. Hub có thì `caps` có `phone-camera` |
@@ -220,6 +228,7 @@ ACL có thể giới hạn theo danh sách kênh `[{deviceId, channel}]` (rỗng
 |---|---|---|
 | `hub.status` | — | `HubStatus` |
 | `hub.config.set` | `{role?, relayMode?, relayUrl?, name?, discoverable?}` | `HubStatus`. `discoverable`: cho VNVR khác trong LAN tìm thấy Hub ([hub-discovery.vi.md](hub-discovery.vi.md)). `role`: `standalone`/`hub`/`client`; `relayMode`: `cloud`/`self`/`lan`. URL tự host phải là `wss://`, hoặc `ws://` tới `localhost`/`127.0.0.1` (dev) |
+| `hub.turn.set` | `{keyId, token}` | `HubStatus` có `ownTurn {keyId, state?}`. Thử khóa với Cloudflare rồi mới lưu; cả hai rỗng là gỡ. Không bao giờ trả lại token. `state`: `ok`, `refused`, `unreachable` (lần hỏi gần nhất) |
 | `hub.pair.start` | `{role, channels?}` | `PairingState` (liên kết, QR, hạn). Chỉ ở vai trò Hub. Mở cổng ghép 5 phút |
 | `hub.pair.confirm` | `{accept}` | `{}`: chấp nhận/từ chối thiết bị đang chờ (sau khi so SAS) |
 | `hub.pair.cancel` | — | `{}`: đóng cổng ghép |

@@ -40,6 +40,10 @@ func (t traceTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			try.Offered = diag.Offered(resp.Header.Values("WWW-Authenticate"))
 			try.Server = diag.Server(resp.Header.Get("Server"))
 			try.Codes = diag.Codes(peek(resp))
+			if to, err := resp.Location(); err == nil && resp.StatusCode/100 == 3 && (to.Scheme == "http" || to.Scheme == "https") {
+				// Where to, without the address.
+				try.Codes = append(try.Codes, "redirect to "+to.Scheme)
+			}
 		}
 		trace.Add(req.Context(), try)
 	}

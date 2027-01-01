@@ -66,6 +66,11 @@ type Recording struct {
 	Folder     string
 	// Stopped are the cameras that should be recorded now and are not.
 	Stopped []Ref
+	// Idle are those not to be recorded at this hour: whether recording works
+	// again is not known. NotWanted are no longer recorded at all.
+	Idle, NotWanted []Ref
+	// Off: recording is turned off. Unknown: nothing could be read.
+	Off, Unknown bool
 }
 
 // Store is what the monitor keeps its things in.
@@ -518,7 +523,13 @@ func (m *Monitor) judge(ctx context.Context, now time.Time, rec *Recording) bool
 			_ = m.o.Store.SetSetting(ctx, seenKey, string(b))
 		}
 	}
-	if rec != nil {
+	if rec != nil && rec.Off {
+		for _, it := range m.items {
+			if it.kind == KindDiskFull || it.kind == KindDiskAway || it.kind == KindRecording {
+				changed = m.notWanted(ctx, it, now) || changed
+			}
+		}
+	} else if rec != nil && !rec.Unknown {
 		changed = m.observe(ctx, m.item(KindDiskFull, "", 0), rec.Full, now, store.Outage{Device: rec.Folder}) || changed
 		changed = m.observe(ctx, m.item(KindDiskAway, "", 0), rec.Away, now, store.Outage{Device: rec.Folder}) || changed
 		for _, d := range m.list {
@@ -526,6 +537,10 @@ func (m *Monitor) judge(ctx context.Context, now time.Time, rec *Recording) bool
 				it := m.item(KindRecording, d.ID, c.Index)
 				switch {
 				case m.cfg.offDevice(d.ID) || m.cfg.offCamera(d.ID, c.Index):
+				case slices.Contains(rec.NotWanted, Ref{d.ID, c.Index}):
+					changed = m.notWanted(ctx, it, now) || changed
+				case slices.Contains(rec.Idle, Ref{d.ID, c.Index}):
+					m.unknown(it)
 				case rec.Full || bad[d.ID] || bad[key("", d.ID, c.Index)]:
 					m.unknown(it) // told already, as the cause
 				default:
@@ -541,6 +556,16 @@ func (m *Monitor) judge(ctx context.Context, now time.Time, rec *Recording) bool
 		}
 	}
 	return changed
+}
+
+// notWanted ends, without a message, a recording outage the user ended by
+// turning that recording off.
+func (m *Monitor) notWanted(ctx context.Context, it *item, now time.Time) bool {
+	if it.open == nil {
+		return m.unknown(it)
+	}
+	m.end(ctx, it, now, ReasonOff)
+	return true
 }
 
 // unknown forgets a loss that was not certain yet.

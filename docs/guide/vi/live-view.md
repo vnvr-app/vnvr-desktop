@@ -101,9 +101,22 @@ Trạng thái ô: **Đang kết nối…**, **Đang kết nối lại…** (VNVR
 
 ## CPU, RAM và GPU đang dùng
 
-Cuối thanh bên trái có các vạch nhỏ như vạch âm lượng, cho biết VNVR đang dùng bao nhiêu **CPU**, **RAM** và **GPU** của máy. Vạch càng cao là dùng càng nhiều: màu vàng từ 70%, màu đỏ từ 90%. Số ở trên mỗi vạch là mức đang dùng. Bấm vào để xem từng phần: **Cửa sổ ứng dụng**, **Dịch vụ VNVR**, **Xử lý video và AI** và **Tổng**. CPU tính theo phần trăm của cả máy; không tính các ứng dụng khác.
+Cuối thanh bên trái cho biết VNVR đang dùng bao nhiêu **CPU**, **RAM** và **GPU** của máy, mỗi dòng một số kèm một thanh ngang. Thanh càng dài là dùng càng nhiều: màu vàng từ 70%, màu đỏ từ 90%. Bấm vào để xem từng phần: **Cửa sổ ứng dụng**, **Dịch vụ VNVR**, **Xử lý video và AI** và **Tổng**. CPU tính theo phần trăm của cả máy; không tính các ứng dụng khác.
 
-Vạch **GPU** chỉ hiện khi máy có card hoặc chip đồ họa. Trên Windows, đây là phần trăm của bộ phận bận nhất trong card đồ họa, ví dụ 3D hoặc giải mã video. Trên máy Mac, đây là phần trăm của chip đồ họa, không gồm AI chạy trên Apple Neural Engine và phần giải mã video. Không thấy GPU nghĩa là máy không cho biết số này.
+Dòng **GPU** chỉ hiện khi máy có card hoặc chip đồ họa. Trên Windows, đây là phần trăm của bộ phận bận nhất trong card đồ họa, ví dụ 3D hoặc giải mã video. Trên máy Mac, đây là phần trăm của chip đồ họa, không gồm AI chạy trên Apple Neural Engine và phần giải mã video. Không thấy GPU nghĩa là máy không cho biết số này.
+
+### Đổi kiểu hiển thị hoặc tắt
+
+Mở **Cài đặt › Chung › Giao diện**, mục **CPU, RAM, GPU mà VNVR đang dùng**, rồi bấm một kiểu. Kiểu mới có ngay. Bạn cũng mở được mục này bằng nút **Đổi kiểu hiển thị hoặc tắt** trong bảng chi tiết.
+
+- **Chữ và thanh** (mặc định): mỗi dòng một số, ví dụ CPU 5%, RAM 0.8GB, GPU 3%, kèm một thanh ngang.
+- **Chỉ chữ**: như trên, không có thanh.
+- **Cột**: ba cột đứng như vạch âm lượng, có số và biểu tượng.
+- **Chỉ thanh**: ba thanh nhỏ, không có số, gọn nhất.
+- **Trên thanh trên cùng**: một dòng ngang cạnh các biểu tượng phía trên. Cửa sổ hẹp thì chuyển về dạng chữ ở thanh bên trái.
+- **Tắt**: không hiện và không đo.
+
+Kiểu nào cũng bấm vào được để xem từng phần, và đổi sang vàng, đỏ khi dùng nhiều. Lựa chọn được nhớ riêng trên từng máy.
 
 ## Âm thanh và đàm thoại hai chiều
 

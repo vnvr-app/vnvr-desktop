@@ -66,6 +66,20 @@ func limited(d time.Duration, fn func() error) error {
 	}
 }
 
+// Limited is limited for other packages with files on a network drive.
+func Limited(d time.Duration, fn func() error) error { return limited(d, fn) }
+
+// Connect opens the share dir is on with login, where that is needed.
+func Connect(dir string, login *Login) error {
+	if login == nil || !isShare(dir) {
+		return nil
+	}
+	return connectShare(dir, *login)
+}
+
+// Network reports whether dir is on another machine.
+func Network(dir string) bool { return isNetwork(existing(dir)) }
+
 // look is what one look at a folder found.
 type look struct {
 	free, total uint64
@@ -128,14 +142,17 @@ func (m *Manager) examine(dir, id string, login *Login) look {
 }
 
 // marked reports whether dir carries id.
-func marked(dir, id string) bool {
-	b, err := os.ReadFile(filepath.Join(dir, markerName))
+func marked(dir, id string) bool { return Marked(dir, markerName, id) }
+
+// Marked reports whether the file name in dir holds id.
+func Marked(dir, name, id string) bool {
+	b, err := os.ReadFile(filepath.Join(dir, name))
 	return err == nil && strings.TrimSpace(string(b)) == id
 }
 
 // mark gives dir an id, or returns the one it has.
-func mark(dir string) (string, error) {
-	p := filepath.Join(dir, markerName)
+func mark(dir, name string) (string, error) {
+	p := filepath.Join(dir, name)
 	if b, err := os.ReadFile(p); err == nil {
 		if id := strings.TrimSpace(string(b)); id != "" {
 			return id, nil
@@ -215,7 +232,7 @@ func (m *Manager) adopt(ctx context.Context) {
 		return
 	}
 	var id string
-	err = limited(probeWait, func() (err error) { id, err = mark(c.Dir); return err })
+	err = limited(probeWait, func() (err error) { id, err = mark(c.Dir, markerName); return err })
 	if err == nil {
 		err = m.saveID(ctx, c.Dir, id)
 	}
@@ -256,7 +273,10 @@ func open(dir string, login *Login) error {
 
 // use prepares dir for recordings: created, writable, marked. It returns the
 // folder's id.
-func use(dir string, login *Login) (string, error) {
+func use(dir string, login *Login) (string, error) { return UseFolder(dir, markerName, login) }
+
+// UseFolder is use for a folder of something else, marked by the file name.
+func UseFolder(dir, name string, login *Login) (string, error) {
 	if err := open(dir, login); err != nil {
 		return "", err
 	}
@@ -269,7 +289,7 @@ func use(dir string, login *Login) (string, error) {
 	}
 	probe.Close()
 	os.Remove(probe.Name())
-	id, err := mark(dir)
+	id, err := mark(dir, name)
 	if err != nil {
 		return "", fmt.Errorf("%w: it is not writable", ErrBadDir)
 	}
@@ -289,13 +309,22 @@ type FolderCheck struct {
 
 // CheckFolder tries a folder before the user decides: it writes a test file
 // and deletes it, and changes nothing else.
-func (m *Manager) CheckFolder(ctx context.Context, dir string, login *Login) (FolderCheck, error) {
+func (m *Manager) CheckFolder(_ context.Context, dir string, login *Login) (FolderCheck, error) {
+	if login == nil {
+		login = m.login()
+	}
+	return checkFolder(dir, login, m.o.DiskFree)
+}
+
+// TryFolder is CheckFolder for a folder of something else.
+func TryFolder(dir string, login *Login) (FolderCheck, error) {
+	return checkFolder(dir, login, existingDiskFree)
+}
+
+func checkFolder(dir string, login *Login, diskFree func(string) (uint64, uint64, error)) (FolderCheck, error) {
 	dir, err := cleanDir(dir)
 	if err != nil {
 		return FolderCheck{}, err
-	}
-	if login == nil {
-		login = m.login()
 	}
 	var out FolderCheck
 	err = limited(ioWait, func() error {
@@ -310,7 +339,7 @@ func (m *Manager) CheckFolder(ctx context.Context, dir string, login *Login) (Fo
 		}
 		c := FolderCheck{Dir: dir, Network: isNetwork(at)}
 		var err error
-		if c.Free, c.Total, err = m.o.DiskFree(dir); err != nil {
+		if c.Free, c.Total, err = diskFree(dir); err != nil {
 			return fmt.Errorf("%w: %v", ErrBadDir, err)
 		}
 		f, err := os.CreateTemp(at, ".vnvr-probe-*")

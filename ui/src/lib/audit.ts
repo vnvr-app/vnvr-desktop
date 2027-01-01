@@ -43,10 +43,14 @@ export function auditKindLabel(kind: string): string {
       return t('Camera group changed');
     case 'device.credentials':
       return t('Device login changed');
+    case 'device.videokey':
+      return t('Stream encryption password changed');
     case 'device.timeSync':
       return t('Device time synced');
     case 'recording.config':
       return t('Recording on this computer changed');
+    case 'pictures.folder':
+      return t('Picture folder changed');
     case 'pictures.clear':
       return t('Pictures deleted');
     case 'recording.settings':

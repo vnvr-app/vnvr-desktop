@@ -11,6 +11,7 @@ import (
 
 	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers/rtsp"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/link"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/notices"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/notify"
@@ -82,17 +83,30 @@ func (w *watcher) look(ctx context.Context, d model.Device, states bool) outage.
 	}
 	t := a.target(&d, creds)
 	linked := d.Link != model.LinkDirect
-	open := knock
-	if a.d.Knock != nil {
-		open = a.d.Knock
-	}
-	if !linked && !open(ctx, &d, t) {
-		return outage.Result{}
+	web := true
+	if !linked {
+		var up bool
+		if a.d.Knock != nil {
+			up = a.d.Knock(ctx, &d, t)
+		} else {
+			up, web = knock(ctx, &d, t)
+		}
+		if !up {
+			return outage.Result{}
+		}
 	}
 	drv, _ := a.d.Drivers.Get(d.Info.Vendor)
 	sr, ok := drv.(drivers.StateReader)
 	if !ok || !states || d.Info.NoAPI || a.awaitsPassword(ctx, d.ID, creds) {
 		return outage.Result{Up: true, Skip: linked}
+	}
+	if !web {
+		// Its web page is off, so its cameras cannot be asked about; it still
+		// gives video.
+		w.mu.Lock()
+		delete(w.deaf, d.ID)
+		w.mu.Unlock()
+		return outage.Result{Up: true}
 	}
 	w.mu.Lock()
 	r, bad := w.refused[d.ID]
@@ -104,6 +118,15 @@ func (w *watcher) look(ctx context.Context, d model.Device, states bool) outage.
 	qctx, cancel := context.WithTimeout(ctx, a.probeTimeout(&d))
 	defer cancel()
 	got, err := sr.ChannelStates(qctx, t)
+	if linked && errors.Is(err, drivers.ErrUnreachable) {
+		if p, ok := a.d.Links.Get(d.Link); ok {
+			if r, ok := p.(link.Refuser); ok {
+				if refused := r.Refused(d.CloudSerial, creds); refused != nil {
+					err = refused
+				}
+			}
+		}
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	delete(w.refused, d.ID)
@@ -124,9 +147,10 @@ func (w *watcher) look(ctx context.Context, d model.Device, states bool) outage.
 	return outage.Result{Up: true}
 }
 
-// knock reports whether one of d's ports opens. The others are tried only
-// when the first does not: a device whose web page is off still gives video.
-func knock(ctx context.Context, d *model.Device, t drivers.Target) bool {
+// knock reports whether one of d's ports opens, and whether it is the first,
+// where the driver asks. The others are tried only when that one does not: a
+// device whose web page is off still gives video.
+func knock(ctx context.Context, d *model.Device, t drivers.Target) (up, first bool) {
 	host, ports := t.Host, []int{t.Port}
 	if t.Port == 0 {
 		ports[0] = 80
@@ -135,7 +159,7 @@ func knock(ctx context.Context, d *model.Device, t drivers.Target) bool {
 	case model.VendorRTSP:
 		u, err := rtsp.Parse(d.RTSPURL)
 		if err != nil {
-			return false
+			return false, false
 		}
 		port, _ := strconv.Atoi(u.Port())
 		if port == 0 {
@@ -149,36 +173,48 @@ func knock(ctx context.Context, d *model.Device, t drivers.Target) bool {
 	default:
 		ports = append(ports, 554)
 	}
-	for _, p := range ports {
+	for i, p := range ports {
 		nd := net.Dialer{Timeout: knockTimeout}
 		c, err := nd.DialContext(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(p)))
 		if err == nil {
 			_ = c.Close()
-			return true
+			return true, i == 0
 		}
 	}
-	return false
+	return false, false
 }
 
 // recordingTrouble reports what keeps this computer from recording.
 func (a *App) recordingTrouble(ctx context.Context) outage.Recording {
 	c, err := a.rec.GetConfig(ctx)
-	if err != nil || !c.Enabled {
-		return outage.Recording{}
-	}
-	out := outage.Recording{Folder: c.Dir}
-	if d, err := a.rec.Disk(ctx); err == nil {
-		out.Full, out.Away = d.Paused, d.Offline
-	}
-	devs, err := a.d.Store.ListDevices(ctx)
 	if err != nil {
-		return out
+		return outage.Recording{Unknown: true}
 	}
+	if !c.Enabled {
+		return outage.Recording{Off: true}
+	}
+	disk, err := a.rec.Disk(ctx)
+	devs, derr := a.d.Store.ListDevices(ctx)
+	if err != nil || derr != nil {
+		return outage.Recording{Unknown: true}
+	}
+	out := outage.Recording{Folder: c.Dir, Full: disk.Paused, Away: disk.Offline}
 	for _, d := range devs {
 		for _, ch := range d.Channels {
+			ref := outage.Ref{DeviceID: d.ID, Channel: ch.Index}
 			switch a.rec.Status(d.ID, ch.Index).State {
+			case "recording", "waiting":
 			case "retrying", "starting":
-				out.Stopped = append(out.Stopped, outage.Ref{DeviceID: d.ID, Channel: ch.Index})
+				out.Stopped = append(out.Stopped, ref)
+			case "off":
+				// Also until the recorder has read its settings.
+				if cs, err := a.rec.GetChannel(ctx, d.ID, ch.Index); err == nil && !cs.Enabled {
+					out.NotWanted = append(out.NotWanted, ref)
+					continue
+				}
+				fallthrough
+			default: // outside its hours, or the disk is full
+				out.Idle = append(out.Idle, ref)
 			}
 		}
 	}

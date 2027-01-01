@@ -67,6 +67,11 @@ func (a *App) liveOpen(ctx context.Context, s *rpc.Session, raw json.RawMessage)
 	sctx, scancel := context.WithTimeout(ctx, a.probeTimeout(d))
 	src, srcErr := drivers.LiveAddress(sctx, drv, t, p.Channel, p.Stream)
 	scancel()
+	if srcErr == nil && (p.Check || d.Info.VideoLock.Shut()) {
+		if l := a.checkLock(ctx, d, t, src); l.Shut() {
+			return nil, lockErr(l)
+		}
+	}
 
 	a.streamMu.Lock()
 	if a.closed {
@@ -80,7 +85,7 @@ func (a *App) liveOpen(ctx context.Context, s *rpc.Session, raw json.RawMessage)
 			a.streamMu.Unlock()
 			return nil, mapErr(srcErr)
 		}
-		if err := a.d.Streams.Ensure(ctx, name, src); err != nil {
+		if err := a.ensure(ctx, name, d, t, src); err != nil {
 			a.streamMu.Unlock()
 			return nil, err
 		}

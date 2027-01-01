@@ -72,6 +72,7 @@ func plateRecord(objectID int64, deviceID string, channel int, msg proto.Message
 func (a *App) registerPlates(s *rpc.Server) {
 	s.Handle(rpc.MethodAIPlatesSearch, a.aiPlatesSearch)
 	s.Handle(rpc.MethodAIPlatesRecent, a.aiPlatesRecent)
+	s.Handle(rpc.MethodAIPlatesLog, a.aiPlatesLog)
 	s.Handle(rpc.MethodAIPlateClassesGet, a.aiPlateClassesGet)
 	s.Handle(rpc.MethodAIPlateClassesSet, a.aiPlateClassesSet)
 }
@@ -201,6 +202,26 @@ func (a *App) aiPlatesRecent(ctx context.Context, _ *rpc.Session, raw json.RawMe
 		return nil, mapErr(err)
 	}
 	return rpc.AIPlatesRecentResult{Plates: hits, More: more}, nil
+}
+
+func (a *App) aiPlatesLog(ctx context.Context, _ *rpc.Session, raw json.RawMessage) (any, error) {
+	ps := a.plates.Load()
+	if ps == nil {
+		return nil, errNoPlates
+	}
+	var p rpc.AIPlatesLogParams
+	if err := rpc.DecodeParams(raw, &p); err != nil {
+		return nil, err
+	}
+	page, err := ps.Log(ctx, plate.LogQuery{Text: p.Text, Near: p.Near, Status: p.Status, DeviceID: p.DeviceID, Channel: p.Channel, Class: p.Class,
+		From: p.From, To: p.To, FromTime: p.FromTime, ToTime: p.ToTime, List: p.List, Group: p.Group, Offset: p.Offset, Limit: p.Limit, Classes: a.plateClasses(ctx)})
+	if errors.Is(err, plate.ErrInvalid) {
+		return nil, invalid("Invalid parameters")
+	}
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	return page, nil
 }
 
 // RecordScanPlate stores a plate read from a recording, unless it is known

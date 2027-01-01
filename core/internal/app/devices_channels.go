@@ -25,7 +25,7 @@ func takeChannels(d *model.Device, info model.DeviceInfo, channels []model.Chann
 	if info.NoAPI {
 		info.ChannelCount = len(channels) // the probe counts none
 	}
-	info.Removed = d.Info.Removed
+	info.Removed, info.VideoLock = d.Info.Removed, d.Info.VideoLock
 	kept := without(channels, info.Removed)
 	if len(kept) < min(minChannels, len(channels)) {
 		// The device lists so few now that the removals no longer make sense.

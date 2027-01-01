@@ -40,8 +40,25 @@ const (
 	RepairPictures = 2
 )
 
-// startTimeout is how long ffmpeg has to give its first picture.
-const startTimeout = 12 * time.Second
+var (
+	// sourceTimeout is how long the source has to give its first picture: some
+	// cameras send one that can be decoded on its own only every 10 to 25 seconds.
+	sourceTimeout = 30 * time.Second
+	// startTimeout is how long ffmpeg has, from then on, to give its own.
+	startTimeout = 12 * time.Second
+)
+
+// errNoPicture: the source sent nothing to convert, or stopped before there was
+// a picture. Another decoder would have nothing either, and it says nothing
+// about this computer: never an ErrConvert or ErrCompat.
+var errNoPicture = errors.New("stream: the source gave no picture")
+
+// errStalled: ffmpeg had pictures and gave none back.
+var errStalled = errors.New("stream: ffmpeg gave no video in time")
+
+// maxStalls is how often the graphics hardware may keep a video waiting in
+// vain before it is left out: each time costs the user startTimeout.
+const maxStalls = 2
 
 // ErrConvert marks a failure of the conversion itself, not of the source. The
 // UI knows these words (VideoSurface.svelte) and then shows the SD stream.
@@ -60,6 +77,9 @@ type Transcoder struct {
 	slots   chan struct{}
 	// pictureSlots are those of compatibility mode (compat.go).
 	pictureSlots chan struct{}
+	// stalls counts the videos the graphics hardware gave nothing for and the
+	// processor did.
+	stalls atomic.Int32
 }
 
 // NewTranscoder uses the ffmpeg at path ("" turns converting off).
@@ -98,7 +118,7 @@ func (t *Transcoder) Open(ctx context.Context, repair int, open MSEOpener) (MSES
 			return nil, err
 		}
 		m := mend(src)
-		pctx, cancel := context.WithTimeout(ctx, startTimeout)
+		pctx, cancel := context.WithTimeout(ctx, sourceTimeout)
 		found, err := m.peek(pctx)
 		cancel()
 		if err != nil {
@@ -123,7 +143,10 @@ func (t *Transcoder) Open(ctx context.Context, repair int, open MSEOpener) (MSES
 	offer, decoders := transcodeOffer, [][]string{t.hwaccel, nil}
 	if repair > 0 {
 		offer, decoders = repairOffer, [][]string{nil}
+	} else if t.stalls.Load() >= maxStalls {
+		decoders = [][]string{nil}
 	}
+	stalled := false
 	for _, hw := range decoders {
 		var src MSEStream
 		if src, err = open(ctx, offer); err != nil {
@@ -135,9 +158,16 @@ func (t *Transcoder) Open(ctx context.Context, repair int, open MSEOpener) (MSES
 		}
 		var out *converted
 		if out, err = t.start(ctx, src, hw, release); err == nil {
+			if stalled && t.stalls.Add(1) == maxStalls {
+				t.log.Warn("video conversion: the graphics hardware keeps stalling, the processor decodes from now on")
+			}
 			return out, nil
 		}
+		stalled = hw != nil && errors.Is(err, errStalled)
 		src.Close()
+		if errors.Is(err, errNoPicture) {
+			break
+		}
 		err = fmt.Errorf("%w: %w", ErrConvert, err)
 		if ctx.Err() != nil {
 			break
@@ -148,11 +178,16 @@ func (t *Transcoder) Open(ctx context.Context, repair int, open MSEOpener) (MSES
 	return nil, err
 }
 
+// noRateGuess: ffmpeg otherwise reads some 20 pictures to work out the frame
+// rate, which nobody asks for, before it decodes the first: 4 seconds of an SD
+// stream with 5 pictures a second.
+var noRateGuess = [2]string{"-fpsprobesize", "0"}
+
 // args is the whole ffmpeg command: live, no B-frames, a keyframe every 30
 // pictures, at most 1920 wide, no sound (it is joined back, mp4join.go). The source's timestamps
 // are kept: MSE ignores edit lists, so shifted tracks would not overlap.
 func (t *Transcoder) args(hw []string) []string {
-	a := []string{"-hide_banner", "-loglevel", "error", "-flags", "low_delay", "-probesize", "1000000", "-analyzeduration", "0", "-copyts"}
+	a := []string{"-hide_banner", "-loglevel", "error", "-flags", "low_delay", "-probesize", "1000000", "-analyzeduration", "0", noRateGuess[0], noRateGuess[1], "-copyts"}
 	a = append(a, hw...)
 	a = append(a, "-f", "mov", "-i", "pipe:0", "-map", "0:v:0", "-an",
 		"-vf", "scale=w='min(1920,iw)':h=-2,format=nv12")
@@ -179,7 +214,7 @@ func (t *Transcoder) start(ctx context.Context, src MSEStream, hw []string, rele
 	// The source's first message is its init segment.
 	init, err := src.Next(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("stream: no video from the source: %w", err)
+		return nil, fmt.Errorf("%w: %w", errNoPicture, err)
 	}
 	audio := soundOf(init)
 	// The process outlives the opening call: only Close ends it.
@@ -208,11 +243,14 @@ func (t *Transcoder) start(ctx context.Context, src MSEStream, hw []string, rele
 	// comes before it is dropped.
 	started := make(chan struct{})
 	fed := make(chan struct{})
+	// pictured is closed once ffmpeg was given a picture.
+	pictured := make(chan struct{})
 	// lost says why the source stopped giving, when that came first.
 	var lost atomic.Pointer[error]
 	go func() {
 		defer close(fed)
 		defer in.Close()
+		waiting := true
 		for b := init; ; {
 			c.in.See(b, time.Now())
 			if audio != nil {
@@ -231,6 +269,12 @@ func (t *Transcoder) start(ctx context.Context, src MSEStream, hw []string, rele
 			}
 			if _, err := in.Write(b); err != nil {
 				return
+			}
+			if waiting {
+				if _, ok := child(b, "moof"); ok {
+					waiting = false
+					close(pictured)
+				}
 			}
 			if b, err = src.Next(run); err != nil {
 				if run.Err() == nil {
@@ -292,20 +336,34 @@ func (t *Transcoder) start(ctx context.Context, src MSEStream, hw []string, rele
 		cancel()
 		// The source is closed by the caller; its Next has ended with run.
 		<-c.done
+		if errors.Is(err, errNoPicture) {
+			return nil, err
+		}
+		if gone := lost.Load(); gone != nil {
+			return nil, fmt.Errorf("%w: %w", errNoPicture, *gone)
+		}
 		if line := stderr.last(); line != "" {
-			err = fmt.Errorf("stream: ffmpeg: %s", line)
+			err = fmt.Errorf("%w: %s", err, line)
 		}
 		return nil, err
 	}
-	select {
-	case err := <-ready:
-		if err != nil {
-			return stop(fmt.Errorf("stream: ffmpeg gave no video: %w", err))
+	late, why := time.After(sourceTimeout), errNoPicture
+	given := (<-chan struct{})(pictured)
+	for waiting := true; waiting; {
+		select {
+		case err := <-ready:
+			if err != nil {
+				return stop(fmt.Errorf("stream: ffmpeg gave no video: %w", err))
+			}
+			waiting = false
+		case <-given:
+			given = nil
+			late, why = time.After(startTimeout), errStalled
+		case <-ctx.Done():
+			return stop(ctx.Err())
+		case <-late:
+			return stop(why)
 		}
-	case <-ctx.Done():
-		return stop(ctx.Err())
-	case <-time.After(startTimeout):
-		return stop(errors.New("stream: ffmpeg gave no video in time"))
 	}
 	// Close releases the source and the slot.
 	go func() {

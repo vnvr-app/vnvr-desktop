@@ -1,13 +1,20 @@
 <script lang="ts">
-  // CPU, RAM and GPU of the running app, at the foot of the left rail, as three small
-  // level meters set into the rail. Press them for what is counted.
+  // CPU, RAM and GPU of the running app, at the foot of the left rail or in the top bar,
+  // in the look picked in Settings. Press them for what is counted.
   import { isMac } from '../lib/zoom.svelte.ts';
+  import { tick } from 'svelte';
+  import { app } from '../lib/app.svelte.ts';
   import { t } from '../lib/i18n.svelte.ts';
-  import { formatPercent, formatMemory, meters, readUsage, steps, usageTotal, type Usage } from '../lib/usage.ts';
+  import { formatPercent, formatMemory, meters, readUsage, usageTotal, type Usage } from '../lib/usage.ts';
+  import type { UsageStyle } from '../lib/usage-style.svelte.ts';
+  import UsageMeters from './UsageMeters.svelte';
 
   import Cpu from '@lucide/svelte/icons/cpu';
   import Gpu from '@lucide/svelte/icons/gpu';
+  import Settings from '@lucide/svelte/icons/settings';
   import MemoryStick from '@lucide/svelte/icons/memory-stick';
+
+  let { look }: { look: Exclude<UsageStyle, 'off'> } = $props();
 
   const ICON = { CPU: Cpu, RAM: MemoryStick, GPU: Gpu };
   const EVERY_MS = 3000;
@@ -38,6 +45,15 @@
     };
   });
 
+  /** Straight to the choice of looks, wherever it is on the Settings page. */
+  async function change() {
+    open = false;
+    app.openSettings('general');
+    await tick();
+    document.getElementById('usage-label')?.scrollIntoView({ block: 'center' });
+    document.querySelector<HTMLElement>('input[name="usage-style"]:checked')?.focus({ preventScroll: true });
+  }
+
   const total = $derived(usage ? usageTotal(usage) : null);
   const gpu = $derived(total?.gpu ?? null);
   const title = $derived(gpu === null ? t('Processor and memory used by VNVR') : t('Processor, memory and graphics used by VNVR'));
@@ -64,12 +80,9 @@
 />
 
 {#if total}
-  <div class="app-usage" bind:this={root}>
+  <div class="app-usage" class:app-usage--top={look === 'top'} bind:this={root}>
     <button class="app-usage__btn" aria-expanded={open} aria-label="{title}: {numbers}" title={numbers} onclick={() => (open = !open)}>
-      {#each bars as m (m.name)}
-        {@const Icon = ICON[m.name]}
-        <span class="app-usage__stat app-usage__stat--{m.tone || 'ok'}"><b>{m.short}</b><small>{m.unit}</small><span class="app-usage__meter"><i style:height="{steps(m.level) * 3}px"></i></span><Icon /></span>
-      {/each}
+      <UsageMeters {look} {bars} />
     </button>
     {#if open}
       <div class="app-usage__panel" role="dialog" aria-label={title}>
@@ -85,6 +98,7 @@
         </table>
         <small>{t('CPU is the share of this whole computer. Other apps are not counted.')}</small>
         {#if gpu !== null}<small>{isMac ? t('GPU is the share of the graphics chip. AI on the Apple Neural Engine and video decoding are not in it.') : t('GPU is the share of the busiest part of the graphics card, such as 3D or video decoding.')}</small>{/if}
+        <button class="vn-btn vn-btn--sm app-usage__change" onclick={() => void change()}><Settings />{t('Change the look or turn it off')}</button>
       </div>
     {/if}
   </div>

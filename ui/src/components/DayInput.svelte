@@ -10,8 +10,13 @@
   interface Props {
     value: string;
     onchange: (day: string) => void;
+    /** What it is the day of; "Day" when left out. */
+    label?: string;
+    /** Shown while no day is picked; the day can then be cleared too. */
+    none?: string;
+    id?: string;
   }
-  let { value, onchange }: Props = $props();
+  let { value, onchange, label, none, id }: Props = $props();
 
   function open(e: Event) {
     const el = e.currentTarget as HTMLInputElement;
@@ -24,13 +29,14 @@
 </script>
 
 <span class="app-pb__date">
-  <span aria-hidden="true">{dayLabel(dayStart(value), currentLanguage())}</span>
+  <span aria-hidden="true">{value ? dayLabel(dayStart(value), currentLanguage()) : none}</span>
   <input
     type="date"
     {value}
     max={dateOf(Date.now())}
-    aria-label={t('Day')}
+    {id}
+    aria-label={label ?? t('Day')}
     onclick={open}
-    onchange={(e) => (e.currentTarget.value ? onchange(e.currentTarget.value) : (e.currentTarget.value = value))}
+    onchange={(e) => (e.currentTarget.value || none ? onchange(e.currentTarget.value) : (e.currentTarget.value = value))}
   />
 </span>

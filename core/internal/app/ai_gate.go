@@ -186,7 +186,7 @@ func (a *App) saveEventPicture(ctx context.Context, id int64, jpg []byte) bool {
 	if a.d.EventDir == "" || id <= 0 || len(jpg) < 3 || jpg[0] != 0xFF || jpg[1] != 0xD8 {
 		return false
 	}
-	if err := writeFileAtomic(a.d.EventDir, fmt.Sprintf("%d.jpg", id), jpg); err != nil {
+	if err := a.writeEventPicture(id, jpg); err != nil {
 		return false
 	}
 	return a.d.Store.SetEventSnapshot(ctx, id) == nil

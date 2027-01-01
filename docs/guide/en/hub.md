@@ -47,6 +47,22 @@ For the first pairing, **both computers must be on the same network**. After tha
 - Tiles watched remotely show a **Viewed remotely** badge.
 - **Turn off Hub**: everyone watching is disconnected and paired devices cannot connect until you turn it on again; they stay paired.
 
+## Using your own TURN server
+
+Optional. When two devices cannot connect directly, their video goes through a TURN server, normally the relay's. With your own **Cloudflare TURN** key it goes through your Cloudflare account and uses none of the monthly HD remote viewing. You need no domain and no server. Devices still find the Hub through the relay, so this does nothing with **LAN only**.
+
+1. In the Cloudflare dashboard, open **Realtime › TURN Server** and create a key. Copy the **Key ID** and the **API token**; the token is shown only once.
+2. On the Hub computer: **Hub › Your own TURN server › Add a Cloudflare TURN key**, paste both and click **Check and save**. VNVR tries the key with Cloudflare before saving it.
+
+Good to know first:
+
+- **Cost**: Cloudflare gives 1,000 GB a month free, then charges your account about $0.05 per GB. An hour of HD video is about 2 GB. VNVR cannot see or cap this usage.
+- **Privacy**: video stays encrypted end to end. Cloudflare sees the IP addresses of the devices, when they connect and how much they send.
+- **The key**: the API token stays on the Hub computer. Paired devices get only temporary credentials that last 24 hours; revoking a device does not end them sooner.
+- **Version**: the viewing device also needs a VNVR version with this feature. Older ones keep using the relay's TURN server.
+
+If Cloudflare refuses the key or does not answer, VNVR goes back to the relay's TURN server and says so in this section. **Remove** deletes the key from the Hub computer; delete it in Cloudflare too if you no longer need it.
+
 ## Managing the Hub's cameras from a phone
 
 A phone with the **Owner** role that may see all cameras can add, change and remove the Hub's devices from anywhere, on any network. The Hub does the scanning and signs in; passwords are saved on the Hub, not on the phone.

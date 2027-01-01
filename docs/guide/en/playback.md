@@ -14,6 +14,17 @@ Playback of the recorder's recordings works with Hikvision and Dahua devices. Ot
 
 If this computer records too (see [Recording](recording.md)), the toolbar has a **Recordings from** choice: **Recorder** (kept by the recorder) or **This computer** (kept on this computer). From the recorder, pick **HD** (main stream) or **SD** (sub stream, lighter).
 
+### Recordings of another computer, through its Hub
+
+When this computer watches cameras through a [Hub](hub.md), the **Recorder / This computer** switch is there too. Here **This computer** means the one that runs the Hub: its recordings are read from its own disk or NAS.
+
+- No server to set up, no port to open and no tunnel: recordings travel over the Hub's own connection.
+- When you switch, the video stays at the moment you were watching, if the other source has a recording of it.
+- When a recording ends, VNVR goes on with the next one of the day.
+- A camera that is offline can still be played back from the computer.
+
+The switch appears only when the computer that runs the Hub has a VNVR version with this feature, and your access includes **playback**. On the phone it is called **Recorder / Computer**; update the phone app too.
+
 ## The timeline
 
 - Coloured spans are the times with recordings; event recordings and event markers are shown differently.

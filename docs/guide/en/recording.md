@@ -77,6 +77,20 @@ For **People and vehicles going past**, **Licence plates and their vehicles** an
 
 Pictures older than 30 days are deleted automatically, except those of confirmed violations. Clean up by hand only when you want the room sooner.
 
+### Where pictures go
+
+Pictures of events, people, vehicles, plates and violations have a folder of their own, apart from the recordings. By default it is inside VNVR's data. To use another disk or a NAS, open **Settings › Disk space › Where pictures go**:
+
+1. Type the **Folder**, or click **Choose folder**.
+2. Click **Use this folder**. VNVR writes a test file, then asks again; nothing has changed yet.
+
+Remember:
+
+- Pictures taken so far stay in the old folder and are still shown. **Do not delete the old folder.**
+- Pictures are not encrypted: anyone who can open the folder can see faces and plates.
+- While the NAS is not connected, new pictures go to the default folder. VNVR uses the NAS again by itself when it is back, but does not move the pictures kept meanwhile.
+- The folder of video recordings is set separately, see [Another folder, a NAS](#another-folder-a-nas-or-a-network-drive).
+
 ### Clean up pictures
 
 1. Choose **All pictures**, or only those older than 1, 3, 7 or 14 days.
@@ -99,4 +113,4 @@ To use less space for **recordings**, change **Keep recordings** or **Keep free 
 
 ## Playing back recordings from this computer
 
-On the **Playback** page, choose **This computer** as the source (see [Playback](playback.md)).
+From a phone or another computer, these recordings play through the Hub. On the **Playback** page, choose **This computer** as the source (see [Playback](playback.md)).

@@ -71,10 +71,11 @@ export function unreachableHint(f: Pick<DeviceForm, 'brand' | 'vendor'>): string
  * Said after adding or refreshing a device that shows one camera only because
  * its HTTP port did not answer: a recorder has more. An English key.
  */
-export function oneCameraHint(d: Pick<Device, 'channels' | 'info'>): string | undefined {
-  return d.info.noApi && d.channels.length === 1
-    ? t('Only 1 camera of {name} was found, because its HTTP port did not answer. If it is a recorder, open Edit camera and enter the HTTP port from its network settings.')
-    : undefined;
+export function oneCameraHint(d: Pick<Device, 'channels' | 'info' | 'link'>): string | undefined {
+  if (!d.info.noApi || d.channels.length !== 1) return undefined;
+  // Through a vendor cloud there is no HTTP port to enter.
+  if (d.link) return t('Only 1 camera of {name} was found, because its HTTP port does not give the list of cameras. If it is a recorder, turn off the redirect from HTTP to HTTPS in its network settings, then remove it here and add it again.');
+  return t('Only 1 camera of {name} was found, because its HTTP port did not answer. If it is a recorder, open Edit camera and enter the HTTP port from its network settings.');
 }
 
 /**
@@ -276,6 +277,8 @@ export interface EditForm {
   username: string;
   /** Empty keeps the stored password. */
   password: string;
+  /** Password of the device's stream encryption; empty keeps the stored one. */
+  videoKey: string;
   groupId: string;
 }
 
@@ -288,6 +291,7 @@ export function editFormOf(d: Device): EditForm {
     serial: d.cloudSerial ?? '',
     username: '',
     password: '',
+    videoKey: '',
     groupId: d.groupId ?? '',
   };
 }
@@ -317,6 +321,19 @@ export function validateEdit(d: Device, f: EditForm): EditErrors {
     }
   }
   return e;
+}
+
+/** Longest stream encryption password the core takes. */
+export const MAX_VIDEO_KEY = 64;
+
+/**
+ * Whether the edit form asks for the stream encryption password. Dahua's own
+ * encryption does not reach the video VNVR plays. A Hub that never told about
+ * encryption is an older one and would ignore the password.
+ */
+export function hasVideoKey(d: Device): boolean {
+  if (d.info.videoLock) return d.info.videoLock !== 'foreign';
+  return !d.remote && ['hikvision', 'onvif', 'rtsp'].includes(d.info.vendor);
 }
 
 /**
@@ -352,6 +369,8 @@ export interface EditPlan {
   changes: EditChange[];
   /** The address or login changes: live view reconnects, and a mistake stops it (the core checks first). */
   reconnects: boolean;
+  /** A new stream encryption password, tried on the video before it is kept. */
+  videoKey: boolean;
 }
 
 /**
@@ -421,10 +440,15 @@ export function editPlan(d: Device, f: EditForm, groups: DeviceGroup[], noGroup:
     changes.push({ label: t('Password'), from: '', to: '', secret: true });
     reconnects = true;
   }
+  const videoKey = !!f.videoKey;
+  if (videoKey) {
+    update.videoKey = f.videoKey;
+    changes.push({ label: t('Stream encryption password'), from: '', to: '', secret: true });
+  }
   if (f.groupId !== (d.groupId ?? '')) {
     update.groupId = f.groupId;
     const gname = (id: string) => (id ? (groups.find((g) => g.id === id)?.name ?? id) : noGroup);
     changes.push({ label: t('Camera group'), from: gname(d.groupId ?? ''), to: gname(f.groupId) });
   }
-  return { update, changes, reconnects };
+  return { update, changes, reconnects, videoKey };
 }

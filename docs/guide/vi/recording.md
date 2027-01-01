@@ -77,6 +77,20 @@ Với **Người và xe đi qua**, **Biển số và xe** và **Kết quả tìm
 
 Ảnh cũ hơn 30 ngày tự động bị xóa, trừ ảnh của vi phạm đã xác nhận. Bạn chỉ cần dọn tay khi muốn có thêm chỗ sớm hơn.
 
+### Nơi lưu ảnh
+
+Ảnh sự kiện, người, xe, biển số và vi phạm có thư mục riêng, tách khỏi bản ghi. Mặc định, thư mục này nằm trong dữ liệu của VNVR. Muốn chuyển sang ổ khác hoặc NAS, mở **Cài đặt › Dung lượng › Nơi lưu ảnh**:
+
+1. Nhập **Thư mục**, hoặc bấm **Chọn thư mục**.
+2. Bấm **Dùng thư mục này**. VNVR ghi thử một file, rồi hiện hộp hỏi lại; lúc này chưa có gì thay đổi.
+
+Cần nhớ:
+
+- Ảnh đã chụp vẫn nằm ở thư mục cũ và vẫn xem được. **Đừng xóa thư mục cũ.**
+- Ảnh không được mã hóa: ai mở được thư mục đều xem được khuôn mặt và biển số.
+- Khi NAS mất kết nối, ảnh mới tạm lưu vào thư mục mặc định. Có lại NAS thì VNVR tự dùng lại, nhưng không chuyển các ảnh đã lưu tạm.
+- Bản ghi video đổi ở mục riêng, xem [Đổi thư mục, ghi vào NAS](#đổi-thư-mục-ghi-vào-nas-hoặc-ổ-mạng).
+
 ### Dọn ảnh
 
 1. Chọn **Tất cả ảnh**, hoặc chỉ ảnh cũ hơn 1, 3, 7 hay 14 ngày.
@@ -99,4 +113,4 @@ Muốn giảm chỗ của **bản ghi**, đổi **Giữ bản ghi** hoặc **Gi�
 
 ## Xem lại bản ghi trên máy
 
-Ở trang **Xem lại**, chọn nguồn **Máy này** (xem [Xem lại](playback.md)).
+Từ điện thoại hoặc máy tính khác, bạn xem được các bản ghi này qua Hub. Ở trang **Xem lại**, chọn nguồn **Máy này** (xem [Xem lại](playback.md)).

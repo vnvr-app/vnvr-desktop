@@ -37,6 +37,9 @@ export interface DeviceInfo {
   noApi?: boolean;
   /** Channels the user removed; the channel list leaves them out. */
   removed?: number[];
+  /** Whether the device encrypts its video: its password fits ('open'), is not
+   *  known, is wrong, or the kind of encryption cannot be opened ('foreign'). */
+  videoLock?: '' | 'open' | 'needed' | 'wrong' | 'foreign';
 }
 
 export interface Device {
@@ -237,6 +240,11 @@ export interface AddDeviceParams {
   groupId?: string;
   /** How the form was filled, for the camera report. */
   source?: 'scan' | 'manual' | 'qr';
+  /** Password of the device's stream encryption. */
+  videoKey?: string;
+  /** Fail with VideoKey when the video is encrypted and videoKey is missing;
+   *  otherwise the device is added and its video stays shut. */
+  askVideoKey?: boolean;
 }
 
 /** webcams.list: the cameras of this computer. */
@@ -361,8 +369,12 @@ export interface RecordingsSearchParams {
   channel: number;
   from: string;
   to: string;
+  /** 'computer': recorded by VNVR on the computer the device is on, not by the recorder. */
+  source?: 'recorder' | 'computer';
 }
 export interface PlaybackOpenParams extends LiveOpenParams {
+  /** As in RecordingsSearchParams. */
+  source?: 'recorder' | 'computer';
   /** RFC 3339 instant to start from. */
   start: string;
   /** 1 (default), 2, 4 or 8; only for devices with the 'speed' capability. */
@@ -901,6 +913,21 @@ export interface StorageClear extends StorageTotal {
   error?: string;
 }
 /** What pictures and recordings take on this computer: the last measurement. */
+/** Where the pictures VNVR takes by itself go. */
+export interface PictureFolder {
+  /** Chosen; empty: defaultDir. */
+  dir: string;
+  defaultDir: string;
+  /** Where new ones go now: defaultDir while `dir` is offline. */
+  inUse: string;
+  offline?: boolean;
+  network?: boolean;
+  free: number;
+  total: number;
+  /** Folders used before that do not answer: their pictures cannot be shown. */
+  away?: string[];
+}
+
 export interface StorageInfo {
   /** Measuring runs on its own: ask again until it is done. */
   measuring: boolean;
@@ -1208,6 +1235,7 @@ export interface Methods {
   'ai.seen.recent': [SeenRecentParams, { seen: SeenObject[]; more?: boolean }];
   'ai.plates.search': [AIPlatesSearchParams, AIPlatesSearchResult];
   'ai.plates.recent': [AIPlatesRecentParams, AIPlatesRecentResult];
+  'ai.plates.log': [PlateLogParams, PlateLogPage];
   'ai.plates.classes.get': [Record<string, never>, AIPlateClassesResult];
   'ai.plates.classes.set': [PlateClasses, AIPlateClassesResult];
   'ai.people.list': [Record<string, never>, PeopleList];
@@ -1313,6 +1341,9 @@ export interface Methods {
   'recording.config.set': [RecordingConfigPatch, RecordingConfig];
   'recording.folder.check': [{ dir: string; login?: RecordingLogin }, RecordingFolderCheck];
   'storage.get': [{ refresh?: boolean }, StorageInfo];
+  'storage.folder.get': [Record<string, never>, PictureFolder];
+  'storage.folder.set': [{ dir: string; login?: RecordingLogin }, PictureFolder];
+  'storage.folder.check': [{ dir: string; login?: RecordingLogin }, RecordingFolderCheck];
   'storage.pictures.clear': [{ kinds: PictureKind[]; before: string }, StorageInfo];
   'recording.settings.get': [{ deviceId: string; channel: number }, LocalRecordingSettings];
   'recording.settings.set': [{ deviceId: string; channel: number; enabled: boolean } & LocalRecordingPatch, LocalRecordingSettings];
@@ -1339,6 +1370,7 @@ export interface Methods {
   'outages.config.set': [OutageConfig, Outages];
   'hub.status': [Record<string, never>, HubStatus];
   'hub.config.set': [HubConfigSet, HubStatus];
+  'hub.turn.set': [{ keyId: string; token: string }, HubStatus];
   'hub.pair.start': [{ role: HubRole; channels?: HubChan[] }, PairingState];
   'hub.pair.confirm': [{ accept: boolean }, Record<string, never>];
   'hub.pair.cancel': [Record<string, never>, Record<string, never>];
@@ -1677,6 +1709,8 @@ export const ErrorCode = {
   DeviceLocked: 1102,
   Unreachable: 1103,
   Unsupported: 1104,
+  /** The device encrypts its video; the password for it is missing or wrong. */
+  VideoKey: 1105,
   Invalid: 1200,
   /** Not from the core: the UI could not reach it (shell or transport error). */
   CoreUnavailable: -1,
@@ -1720,6 +1754,8 @@ export interface HubStatus {
   remote?: RemoteHub;
   /** Other VNVR on the local network can find this Hub (on unless turned off). */
   discoverable: boolean;
+  /** The owner's own Cloudflare TURN key; its token never comes back from the core. */
+  ownTurn?: OwnTurn;
 }
 
 /** Plan as the relay reports it ('' = unknown: relay offline or older). */
@@ -1769,6 +1805,12 @@ export interface CloudLicence {
   turnSessions: number;
   expires: string;
   status: LicenceStatus;
+}
+
+export interface OwnTurn {
+  keyId: string;
+  /** How the last request to Cloudflare went; absent before the first. */
+  state?: 'ok' | 'refused' | 'unreachable';
 }
 
 export interface HubConfigSet {
@@ -1889,6 +1931,8 @@ export interface DeviceUpdate {
   serial?: string;
   /** Moves a camera into a group; '' takes it out. */
   groupId?: string;
+  /** Password of the device's stream encryption, tried on the video first. */
+  videoKey?: string;
 }
 
 export interface DeviceTime {
@@ -2400,6 +2444,52 @@ export interface AIPlatesRecentParams {
   before?: number;
   readOnly?: boolean;
   limit?: number;
+}
+/** ai.plates.log: every vehicle kept (30 days) of all cameras; each field narrows it. */
+export interface PlateLogFilter {
+  /** Any part of the plate, or a pattern with ? and *. */
+  text?: string;
+  /** Also plates that are nearly the text (look-alike or one wrong character). */
+  near?: boolean;
+  status?: 'read' | 'unread';
+  deviceId?: string;
+  channel?: number;
+  class?: string;
+  from?: string;
+  to?: string;
+  /** "HH:MM", the same part of every day; over midnight when fromTime is later. */
+  fromTime?: string;
+  toTime?: string;
+  /** In the vehicle list, or not. */
+  list?: 'yes' | 'no';
+  /** A group of the vehicle list. */
+  group?: string;
+}
+export interface PlateLogParams extends PlateLogFilter {
+  offset?: number;
+  /** 1–200, default 50. */
+  limit?: number;
+}
+export interface PlateLogHit extends PlateHit {
+  /** Its plate is in the vehicle list, under this name and group. */
+  listed?: boolean;
+  vehicleName?: string;
+  group?: string;
+}
+/** Everything kept, whatever the filters. */
+export interface PlateLogCounts {
+  total: number;
+  today: number;
+  read: number;
+  unread: number;
+  listed: number;
+}
+export interface PlateLogPage {
+  /** Newest first. */
+  plates: PlateLogHit[];
+  /** How many match the filters. */
+  total: number;
+  counts: PlateLogCounts;
 }
 export interface AIPlatesRecentResult {
   plates: PlateHit[];

@@ -1,8 +1,8 @@
 // Package dahuap2p reaches Dahua/KBVision devices through Dahua's Easy4IP P2P
 // service by serial number.
 //
-// For each device it keeps two loopback listeners for the life of the core:
-// one in front of the device's HTTP port and one in front of its RTSP port.
+// For each device it keeps loopback listeners for the life of the core, in front
+// of the device's HTTP, HTTPS and RTSP ports and its own protocol's.
 // The existing dahua driver talks to them as if the device were on the LAN
 // (drivers.Target Host 127.0.0.1, Port, RTSPPort). Every accepted connection
 // becomes a realm on a P2P tunnel; tunnels are opened on demand, shared by all
@@ -67,7 +67,7 @@ func (m *Manager) Target(serial string, c model.Credentials) (drivers.Target, er
 	if err != nil {
 		return drivers.Target{Creds: c}, err
 	}
-	return drivers.Target{Host: "127.0.0.1", Port: hp, RTSPPort: rp, DahuaPort: m.ownPort(serial), Creds: c}, nil
+	return drivers.Target{Host: "127.0.0.1", Port: hp, RTSPPort: rp, DahuaPort: m.ownPort(serial), HTTPSPort: m.tlsPort(serial), Creds: c}, nil
 }
 
 // handshakeAttempts: the cloud steps are single UDP request/response pairs
@@ -109,7 +109,10 @@ type step struct {
 // maxSteps bounds the handshake steps kept for one device.
 const maxSteps = 40
 
-var _ link.Tracer = (*Manager)(nil)
+var (
+	_ link.Tracer  = (*Manager)(nil)
+	_ link.Refuser = (*Manager)(nil)
+)
 
 func (m *Manager) remember(serial, text string) {
 	m.stepMu.Lock()
@@ -153,11 +156,17 @@ type endpoint struct {
 	httpLn   net.Listener
 	rtspLn   net.Listener
 	ownLn    net.Listener // Dahua's own protocol, for talk
+	tlsLn    net.Listener // HTTPS, for a device that sends HTTP there
 	httpPort int
 	rtspPort int
 
 	mu    sync.Mutex
 	creds model.Credentials
+	// The login the device refused last, and until when it is not sent again
+	// by itself. Guarded by mu.
+	refused      error
+	refusedCreds model.Credentials
+	refusedUntil time.Time
 
 	hsStart sync.Map // handshake start per attempt, for the step trace: key 0
 
@@ -165,6 +174,47 @@ type endpoint struct {
 	// handshakes skip it until relayUntil. Guarded by mu.
 	relayRoute string
 	relayUntil time.Time
+}
+
+// loginRest is how long a login the device refused is not sent again by itself:
+// live view, events and the watch ask all the time, and a few wrong ones in a
+// row lock the account. A new password, and the user's own check, go at once.
+const loginRest = 30 * time.Minute
+
+// Refused implements link.Refuser.
+func (m *Manager) Refused(serial string, c model.Credentials) error {
+	m.mu.Lock()
+	ep := m.eps[strings.ToUpper(serial)]
+	m.mu.Unlock()
+	if ep == nil {
+		return nil
+	}
+	if err := ep.resting(c, time.Now()); err != nil {
+		return checkErr(err)
+	}
+	return nil
+}
+
+// resting returns the refusal of c while it is not to be sent again.
+func (ep *endpoint) resting(c model.Credentials, now time.Time) error {
+	ep.mu.Lock()
+	defer ep.mu.Unlock()
+	if ep.refused != nil && ep.refusedCreds == c && now.Before(ep.refusedUntil) {
+		return ep.refused
+	}
+	return nil
+}
+
+// answered notes how the device took c.
+func (ep *endpoint) answered(c model.Credentials, err error, now time.Time) {
+	ep.mu.Lock()
+	defer ep.mu.Unlock()
+	switch {
+	case err == nil:
+		ep.refused = nil
+	case locked(err), errors.Is(err, dh.ErrAuthenticationFailed) && !notPassword(err):
+		ep.refused, ep.refusedCreds, ep.refusedUntil = err, c, now.Add(loginRest)
+	}
 }
 
 // relayMemory is how long a failed direct path is remembered for a route.
@@ -238,12 +288,19 @@ func (m *Manager) Endpoint(serial string, c model.Credentials) (httpPort, rtspPo
 		ep.rtspLn.Close()
 		return 0, 0, err
 	}
+	if ep.tlsLn, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
+		ep.httpLn.Close()
+		ep.rtspLn.Close()
+		ep.ownLn.Close()
+		return 0, 0, err
+	}
 	ep.httpPort = ep.httpLn.Addr().(*net.TCPAddr).Port
 	ep.rtspPort = ep.rtspLn.Addr().(*net.TCPAddr).Port
 	m.eps[key] = ep
 	go ep.serve(ep.httpLn, 80)
 	go ep.serve(ep.rtspLn, 0)
 	go ep.serve(ep.ownLn, ownPort)
+	go ep.serve(ep.tlsLn, 443)
 	m.log.Info("dahua p2p: endpoint ready", "serial", Mask(serial))
 	return ep.httpPort, ep.rtspPort, nil
 }
@@ -257,6 +314,16 @@ func (m *Manager) ownPort(serial string) int {
 	defer m.mu.Unlock()
 	if ep := m.eps[strings.ToUpper(serial)]; ep != nil {
 		return ep.ownLn.Addr().(*net.TCPAddr).Port
+	}
+	return 0
+}
+
+// tlsPort returns the loopback port in front of the device's HTTPS port.
+func (m *Manager) tlsPort(serial string) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if ep := m.eps[strings.ToUpper(serial)]; ep != nil {
+		return ep.tlsLn.Addr().(*net.TCPAddr).Port
 	}
 	return 0
 }
@@ -343,6 +410,7 @@ func (m *Manager) Forget(serial string) {
 		ep.httpLn.Close()
 		ep.rtspLn.Close()
 		ep.ownLn.Close()
+		ep.tlsLn.Close()
 	}
 }
 
@@ -363,6 +431,7 @@ func (m *Manager) Close() {
 		ep.httpLn.Close()
 		ep.rtspLn.Close()
 		ep.ownLn.Close()
+		ep.tlsLn.Close()
 	}
 	m.sm.CloseAll()
 }
@@ -398,6 +467,7 @@ func (ep *endpoint) config() dahua.Config {
 // device is being added, or checked, and is not one that already worked.
 func (ep *endpoint) acquire(adding bool) (*dahua.Client, error) {
 	cfg := ep.config()
+	login := model.Credentials{Username: cfg.Username, Password: cfg.Password}
 	route := LocalRoute()
 	ep.mu.Lock()
 	cfg.SkipDirect = route != "" && route == ep.relayRoute && time.Now().Before(ep.relayUntil)
@@ -421,6 +491,7 @@ func (ep *endpoint) acquire(adding bool) (*dahua.Client, error) {
 		opened = time.Since(start)
 		return c, err
 	})
+	ep.answered(login, err, time.Now())
 	if err != nil {
 		ep.m.ways.failed(ep.serial, err)
 		ep.m.remember(ep.serial, "no tunnel: "+failure(err))
@@ -537,6 +608,13 @@ func (ep *endpoint) handle(conn net.Conn, port uint32) {
 	rtsp := port == 0
 	defer conn.Close()
 	start := time.Now()
+	ep.mu.Lock()
+	login := ep.creds
+	ep.mu.Unlock()
+	if ep.resting(login, start) != nil {
+		ep.m.remember(ep.serial, "not asked: the device refused this login")
+		return
+	}
 	client, err := ep.acquire(false)
 	if err != nil {
 		return
