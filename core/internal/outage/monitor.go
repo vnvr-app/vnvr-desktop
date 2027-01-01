@@ -39,6 +39,7 @@ const (
 	// resend spaces tries after a message could not be sent at all.
 	resend    = time.Minute
 	resendMax = 10 * time.Minute
+	stopGrace = 5 * time.Second // for a message on its way when VNVR stops
 	roundWait = 12 * time.Second
 	// atOnce bounds the devices asked at the same time.
 	atOnce = 16

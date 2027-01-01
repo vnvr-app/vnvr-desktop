@@ -7,6 +7,8 @@
 
 Events are kept for 30 days.
 
+A camera or recorder that lost its connection is on the **Lost connections** tab of the same page. See [Alerts for lost connections](lost-connections.md).
+
 ## The Events page
 
 - Filter by **Device**, **Channel**, **Event type** and **Day** (previous / next day arrows, or pick a date).

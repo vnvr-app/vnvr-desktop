@@ -156,7 +156,7 @@ func (m *Monitor) send(ctx context.Context, now time.Time) {
 		outs = append(outs, out{m.batch(x.tell, values(x.rows)), func() {
 			for _, r := range x.rows {
 				r.Sent |= bitFor(x.tell)
-				m.put(ctx, r)
+				m.put(context.WithoutCancel(ctx), r) // it was sent: remember it even while stopping
 			}
 		}})
 	}
@@ -176,8 +176,16 @@ func (m *Monitor) send(ctx context.Context, now time.Time) {
 	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
+		// A message on its way when VNVR stops may have arrived already: cut
+		// off, it would be sent again after the restart. It gets a moment.
+		sctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+		defer cancel()
+		defer context.AfterFunc(ctx, func() { time.AfterFunc(stopGrace, cancel) })()
 		for _, x := range outs {
-			err := m.o.Send(ctx, to, x.b)
+			if ctx.Err() != nil {
+				break
+			}
+			err := m.o.Send(sctx, to, x.b)
 			m.mu.Lock()
 			if err != nil {
 				if m.failed == 0 {

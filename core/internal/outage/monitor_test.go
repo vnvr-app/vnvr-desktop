@@ -434,7 +434,7 @@ func TestText(t *testing.T) {
 	nvr := store.Outage{Kind: KindDevice, Device: "Kho", Cameras: 16, Start: at}
 	cam := store.Outage{Kind: KindCamera, Device: "Nhà", Camera: "Cổng sau", Start: at.Add(time.Minute)}
 	got := Text("vi", Batch{Tell: TellLost, Items: []store.Outage{nvr, cam}, Machine: "PC"})
-	want := "🔴 Mất kết nối: 2 mục cùng lúc\n• Kho (16 camera)\n• Cổng sau, thuộc Nhà\nTừ lúc: 14:03:00 01/01/2027\nMất cùng lúc: hãy kiểm tra nguồn điện, switch hoặc dây mạng dùng chung.\nVNVR trên máy: PC"
+	want := "🔴 2 thiết bị, camera mất kết nối cùng lúc\n• Kho (16 camera)\n• Cổng sau (Nhà)\nTừ lúc: 14:03:00 01/01/2027\nHãy kiểm tra nguồn điện, switch hoặc dây mạng mà các thiết bị này dùng chung.\nVNVR trên máy: PC"
 	if got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
@@ -454,5 +454,37 @@ func TestText(t *testing.T) {
 		if words["vi"][k] == "" {
 			t.Errorf("no Vietnamese for %q", k)
 		}
+	}
+}
+
+// VNVR stops while a message is on its way: it is finished and remembered, so
+// the restart does not send it again.
+func TestStopWhileSending(t *testing.T) {
+	w := newWorld(t)
+	w.pass(time.Minute)
+	ctx, stop := context.WithCancel(context.Background())
+	sent := 0
+	w.m.o.Send = func(sctx context.Context, _ []string, _ Batch) error {
+		stop()
+		sent++
+		return sctx.Err()
+	}
+	w.set(func() { w.down["nvr"] = true })
+	for range 10 {
+		w.set(func() { w.now = w.now.Add(every) })
+		w.m.Round(ctx)
+		w.m.wg.Wait()
+		if sent > 0 {
+			break
+		}
+	}
+	if sent != 1 {
+		t.Fatalf("sent %d", sent)
+	}
+	w.m.Stop()
+	w.start()
+	w.pass(5 * time.Minute)
+	if len(w.sent) != 0 {
+		t.Fatalf("sent again: %+v", w.sent)
 	}
 }
