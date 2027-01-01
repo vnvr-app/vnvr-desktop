@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -30,6 +31,9 @@ type ownPortDevice struct {
 	nvr    bool // it has tables of 4 channels, the last without a camera
 	logins atomic.Int32
 	find   atomic.Value // condition of the last findFile
+	ptz    bool         // it can move, but not diagonally
+	drop   atomic.Bool  // close the connection at the next PTZ command
+	moves  chan string
 }
 
 func (d *ownPortDevice) start(t *testing.T) {
@@ -92,6 +96,9 @@ func (d *ownPortDevice) serve(c net.Conn) {
 			Params              struct {
 				Condition map[string]any
 				Name      string
+				Code      string
+				Channel   int
+				Arg2      int
 			}
 		}
 		if json.Unmarshal(body, &req) != nil || req.Session != 77 || binary.LittleEndian.Uint32(h[24:]) != 77 {
@@ -114,6 +121,19 @@ func (d *ownPortDevice) serve(c net.Conn) {
 			res["result"] = 99
 		case "LogicDeviceManager.getCameraState":
 			res["params"] = map[string]any{"states": []any{map[string]any{"channel": 1, "connectionState": "Unconnect"}}}
+		case "ptz.factory.instance":
+			res["result"] = 7 + req.Params.Channel
+		case "ptz.getCurrentProtocolCaps":
+			if !d.ptz || req.Object != int64(7+req.Params.Channel) {
+				res["result"] = false
+				break
+			}
+			res["params"] = map[string]any{"caps": map[string]any{"Pan": true, "Tile": true, "UnSupportDirections": []string{"LEFTUP", "RIGHTUP"}}}
+		case "ptz.start", "ptz.stop":
+			if d.drop.CompareAndSwap(true, false) {
+				return
+			}
+			d.moves <- fmt.Sprintf("%s %d %s %d", req.Method, req.Object, req.Params.Code, req.Params.Arg2)
 		case "mediaFileFind.factory.create":
 			res["result"] = 4242
 		case "mediaFileFind.findFile":

@@ -129,7 +129,7 @@ Xem riêng một camera để thấy các tab bên dưới: **Camera**, **Xem l�
 
 - **Chụp ảnh:** lưu ảnh của khung hình hiện tại.
 - **Ghi clip:** bắt đầu/dừng ghi một clip MP4 từ hình trực tiếp. Muốn có thêm bản vẽ sẵn khung AI: xem [Clip kèm khung AI](#clip-kèm-khung-ai).
-- **Điều khiển (PTZ):** với camera quay quét được. Giữ nút để xoay, thả ra là dừng; nút nhà là preset 1; các nút 1–8 là preset. Phím mũi tên và + / − cũng điều khiển camera đang chọn.
+- **Điều khiển (PTZ):** với camera quay quét được. Giữ nút để xoay, thả ra là dừng; nút nhà là preset 1; các nút 1–8 là preset. Phím mũi tên và + / − cũng điều khiển camera đang chọn. Camera Imou đã thêm từ trước bản 0.10.0 có thể chưa hiện các nút này: bấm **Cài đặt › Thiết bị › Làm mới** một lần.
 - **Nhận diện người và xe**, **Ghi camera này:** xem [Sự kiện và AI](events-and-ai.md) và [Ghi hình](recording.md).
 
 Clip và ảnh được lưu vào:

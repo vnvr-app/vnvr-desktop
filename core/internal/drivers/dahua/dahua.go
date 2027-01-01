@@ -38,9 +38,9 @@ func (Driver) Probe(ctx context.Context, t drivers.Target) (*model.DeviceInfo, e
 			return nil, rerr
 		}
 		info := &model.DeviceInfo{Vendor: model.VendorDahua, ChannelCount: 1, NoAPI: true}
-		if hasOwnPort(t) {
-			ownPortInfo(ctx, t, info)
-		}
+		octx, cancel := context.WithTimeout(ctx, ownPortWait)
+		defer cancel()
+		ownPortInfo(octx, t, info)
 		return info, nil
 	}
 	if err != nil {
@@ -77,6 +77,9 @@ func (Driver) Channels(ctx context.Context, t drivers.Target) ([]model.Channel, 
 		list, rerr := rtspChannels(ctx, t)
 		if rerr != nil && errors.Is(err, drivers.ErrUnsupported) && !errors.Is(rerr, drivers.ErrAuth) {
 			return nil, err // it answers HTTP: the caller goes by the count
+		}
+		if rerr == nil {
+			ownPortPTZ(ctx, t, list)
 		}
 		return list, rerr
 	}

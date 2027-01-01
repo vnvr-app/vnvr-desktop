@@ -17,6 +17,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -29,6 +30,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -42,6 +44,7 @@ import (
 	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers/dahua"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers/httpauth"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers/onvif"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/talk"
 )
@@ -54,6 +57,9 @@ func main() {
 	forceHTTP := flag.Bool("http", false, "run the CGI checks even if the raw HTTP request fails")
 	realmTest := flag.Duration("realm-test", 0, "only open HTTP realms one after another at this interval and count how many the device accepts (e.g. 1s)")
 	redirect := flag.Bool("redirect", false, "act as if the device sent HTTP on to HTTPS: the driver then has to use the device's port 443 (nothing is changed on the device)")
+	ptz := flag.Bool("ptz", false, "only ask whether the channel can move, over port 37777, CGI and ONVIF (nothing moves)")
+	ptzMove := flag.Bool("ptz-move", false, "with -ptz: also turn the camera right for a second, in several ways until its position changes, then back")
+	ptzWatch := flag.Duration("ptz-watch", 0, "after this long (e.g. 30s, to walk to the camera) turn it right and back four times over port 37777, and save pictures of before and after")
 	flag.Parse()
 
 	in := bufio.NewReader(os.Stdin)
@@ -141,6 +147,15 @@ func main() {
 	tgt := drivers.Target{Host: "127.0.0.1", Port: httpPort, RTSPPort: rtspLoop, HTTPSPort: httpsLn.Addr().(*net.TCPAddr).Port, DahuaPort: ownLoop, Creds: creds}
 	d := dahua.Driver{}
 	ctx := context.Background()
+
+	if *ptzWatch > 0 {
+		watchPTZ(ctx, tgt, *channel, *ptzWatch)
+		return
+	}
+	if *ptz || *ptzMove {
+		checkPTZ(ctx, tgt, *channel, *ptzMove)
+		return
+	}
 
 	// 3. RTSP first: it is the one path the library documents, and a device
 	// that refuses another port may close the whole tunnel afterwards.
@@ -340,6 +355,215 @@ func checkOwnPort(ctx context.Context, httpPort, port int, creds model.Credentia
 			call("LogicDeviceManager.getCameraState", obj, map[string]any{"uniqueChannels": []int{-1}})
 		}
 	}
+}
+
+// checkPTZ asks each way to the device whether the channel can pan and tilt.
+// Port 37777 comes first: it is the only one many Imou cameras have.
+func checkPTZ(ctx context.Context, t drivers.Target, channel int, move bool) {
+	step(fmt.Sprintf("PTZ over the own port 37777, channel %d", channel))
+	ownPortPTZ(ctx, t, channel, move)
+
+	step("PTZ over CGI, port 80")
+	c := httpauth.Client(drivers.Target{Creds: t.Creds, Timeout: 15 * time.Second})
+	r, err := httpauth.Get(ctx, c, fmt.Sprintf("http://127.0.0.1:%d/cgi-bin/ptz.cgi?action=getCurrentProtocolCaps&channel=%d", t.Port, channel))
+	switch {
+	case err != nil:
+		bad("no answer: %v", err)
+	case r.Status != http.StatusOK:
+		bad("HTTP %d", r.Status)
+	default:
+		for _, l := range strings.Split(string(r.Body), "\n") {
+			k, v, _ := strings.Cut(strings.TrimSpace(l), "=")
+			switch k {
+			case "caps.Pan", "caps.Tile", "caps.Tilt", "caps.Zoom", "caps.Preset":
+				ok("%s = %s", k, v)
+			}
+		}
+	}
+
+	step("PTZ over ONVIF, port 80")
+	if chans, err := (onvif.Driver{}).Channels(timeout(ctx, 20), t); err != nil {
+		bad("no answer: %v", err)
+	} else {
+		for _, ch := range chans {
+			ok("channel %d: ptz=%v", ch.Index, ch.HasPTZ)
+		}
+	}
+}
+
+func ownPortPTZ(ctx context.Context, t drivers.Target, channel int, move bool) {
+	rpc, err := talk.DialDahuaRPC(ctx, talk.Dahua{Addr: net.JoinHostPort(t.Host, strconv.Itoa(t.DahuaPort)), Creds: t.Creds, Timeout: 15 * time.Second})
+	if err != nil {
+		bad("no login: %v", err)
+		return
+	}
+	defer rpc.Close()
+	ok("logged in")
+	if res, err := rpc.Call(ctx, "magicBox.getDeviceType", 0, nil); err != nil {
+		bad("model: %v", err)
+	} else {
+		ok("model: %s", truncate(string(res.Params), 120))
+	}
+	ch := channel - 1 // from 0 here, unlike CGI
+	var obj int64
+	if res, err := rpc.Call(ctx, "ptz.factory.instance", 0, map[string]any{"channel": ch}); err != nil {
+		warn("no PTZ object, asking without one: %v", err)
+	} else {
+		obj, _ = strconv.ParseInt(string(res.Result), 10, 64)
+		ok("PTZ object: %v", obj > 0)
+	}
+	for _, m := range []string{"ptz.getCurrentProtocolCaps", "ptz.getStatus"} {
+		if res, err := rpc.Call(ctx, m, obj, map[string]any{"channel": ch}); err != nil {
+			bad("%s: %v", m, err)
+		} else {
+			ok("%s: %s", m, truncate(string(res.Params), 900))
+		}
+	}
+	if res, err := rpc.Call(ctx, "ptz.getPresets", obj, map[string]any{"channel": ch}); err != nil {
+		bad("ptz.getPresets: %v", err)
+	} else {
+		var p struct {
+			Presets []json.RawMessage `json:"presets"`
+		}
+		_ = json.Unmarshal(res.Params, &p)
+		ok("ptz.getPresets: %d presets", len(p.Presets)) // names stay out
+	}
+	if !move {
+		return
+	}
+	// "Position" counts motor steps: it tells a real move from a command that
+	// was only accepted. The first way that moves the camera is undone and ends it.
+	position := func() string {
+		res, err := rpc.Call(ctx, "ptz.getStatus", obj, map[string]any{"channel": ch})
+		if err != nil {
+			return "unknown"
+		}
+		var p struct {
+			Status struct{ Position any }
+		}
+		_ = json.Unmarshal(res.Params, &p)
+		return fmt.Sprint(p.Status.Position)
+	}
+	turn := func(code string, obj int64, arg1, arg2 int) bool {
+		from := position()
+		args := map[string]any{"channel": ch, "code": code, "arg1": arg1, "arg2": arg2, "arg3": 0}
+		_, startErr := rpc.Call(ctx, "ptz.start", obj, args)
+		if startErr == nil {
+			time.Sleep(time.Second)
+		}
+		// Stop also when start failed: the answer may be what was lost.
+		_, stopErr := rpc.Call(ctx, "ptz.stop", obj, args)
+		time.Sleep(500 * time.Millisecond)
+		to := position()
+		moved := from != to
+		f := warn
+		if moved {
+			f = ok
+		}
+		f("%s arg1=%d arg2=%d object=%v: start %v, stop %v, position %s -> %s, moved=%v", code, arg1, arg2, obj != 0, startErr, stopErr, from, to, moved)
+		return moved
+	}
+	fmt.Println("  Watch the camera: it turns right in 5 seconds.")
+	time.Sleep(5 * time.Second)
+	for _, v := range []struct {
+		obj        int64
+		arg1, arg2 int
+	}{{obj, 0, 4}, {obj, 0, 8}, {obj, 4, 4}, {obj, 0, 64}, {obj, 0, 128}, {0, 0, 4}, {0, 0, 128}} {
+		if turn("Right", v.obj, v.arg1, v.arg2) {
+			fmt.Println("  Turned right. Look at the picture now: it turns back in 5 seconds.")
+			time.Sleep(5 * time.Second)
+			turn("Left", v.obj, v.arg1, v.arg2)
+			return
+		}
+	}
+	step("Move over ONVIF, port 80")
+	from := position()
+	m := drivers.Move{Pan: 0.5}
+	moveErr := (onvif.Driver{}).PTZMove(timeout(ctx, 10), t, channel, m)
+	time.Sleep(time.Second)
+	stopErr := (onvif.Driver{}).PTZStop(timeout(ctx, 10), t, channel, m)
+	time.Sleep(500 * time.Millisecond)
+	to := position()
+	ok("start %v, stop %v, position %s -> %s, moved=%v", moveErr, stopErr, from, to, from != to)
+}
+
+// watchPTZ turns the camera far and often enough to be seen by somebody who
+// stands next to it.
+func watchPTZ(ctx context.Context, t drivers.Target, channel int, wait time.Duration) {
+	step("Turning the camera for somebody to watch")
+	rpc, err := talk.DialDahuaRPC(ctx, talk.Dahua{Addr: net.JoinHostPort(t.Host, strconv.Itoa(t.DahuaPort)), Creds: t.Creds, Timeout: 10 * time.Second})
+	if err != nil {
+		bad("no login: %v", err)
+		return
+	}
+	defer rpc.Close()
+	ch := map[string]any{"channel": channel - 1}
+	res, err := rpc.Call(ctx, "ptz.factory.instance", 0, ch)
+	if err != nil {
+		bad("no PTZ object: %v", err)
+		return
+	}
+	obj, _ := strconv.ParseInt(string(res.Result), 10, 64)
+	position := func() string {
+		res, err := rpc.Call(ctx, "ptz.getStatus", obj, ch)
+		if err != nil {
+			return "unknown"
+		}
+		var p struct {
+			Status struct{ Position any }
+		}
+		_ = json.Unmarshal(res.Params, &p)
+		return fmt.Sprint(p.Status.Position)
+	}
+	picture(t, channel, "ptz-1-before.jpg")
+	fmt.Printf("  Go to the camera now: it starts in %s.\n", wait)
+	for end := time.Now().Add(wait); time.Now().Before(end); {
+		position() // keeps the connection open
+		time.Sleep(min(5*time.Second, max(0, time.Until(end))))
+	}
+	for i := range 4 {
+		for _, code := range []string{"Right", "Left"} {
+			from := position()
+			args := map[string]any{"channel": channel - 1, "code": code, "arg1": 0, "arg2": 4, "arg3": 0}
+			_, startErr := rpc.Call(ctx, "ptz.start", obj, args)
+			if startErr == nil {
+				time.Sleep(2 * time.Second)
+			}
+			_, stopErr := rpc.Call(ctx, "ptz.stop", obj, args)
+			if startErr != nil || stopErr != nil {
+				bad("%s: start %v, stop %v", code, startErr, stopErr)
+				return
+			}
+			time.Sleep(500 * time.Millisecond)
+			ok("round %d %s: position %s -> %s", i+1, code, from, position())
+			if i == 0 && code == "Right" {
+				picture(t, channel, "ptz-2-right.jpg")
+			}
+			time.Sleep(4 * time.Second)
+		}
+	}
+	picture(t, channel, "ptz-3-back.jpg")
+}
+
+// picture saves one frame next to this program.
+func picture(t drivers.Target, channel int, name string) {
+	src, err := (dahua.Driver{}).LiveSource(t, channel, model.StreamSub)
+	exe, xerr := os.Executable()
+	if err != nil || xerr != nil {
+		bad("no picture: %v %v", err, xerr)
+		return
+	}
+	file := filepath.Join(filepath.Dir(exe), name)
+	_ = os.Remove(file) // never an old one
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "ffmpeg", "-hide_banner", "-nostdin", "-y", "-rtsp_transport", "tcp",
+		"-timeout", "15000000", "-i", src, "-frames:v", "1", "-q:v", "3", file).CombinedOutput()
+	if err != nil {
+		bad("no picture (%s)", lastLine(string(out)))
+		return
+	}
+	ok("picture saved: %s", file)
 }
 
 func serveOrExit(serve bool, rtspLoop, httpPort, channel int) {
