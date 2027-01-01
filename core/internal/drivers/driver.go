@@ -34,6 +34,9 @@ type Target struct {
 	// DahuaPort is where Dahua's own protocol (37777) is served behind a
 	// tunnel; 0 means the device's own port.
 	DahuaPort int
+	// HTTPSPort is where the device's port 443 is served behind a tunnel; 0
+	// means the tunnel does not carry it.
+	HTTPSPort int
 	// Timeout, when set, replaces the driver's own bound on one request (HTTP,
 	// RTSP DESCRIBE, the wait for an event stream's headers). Set for a slow
 	// path such as vendor P2P through the vendor's relay; the caller's context

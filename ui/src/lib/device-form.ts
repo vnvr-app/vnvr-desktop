@@ -71,10 +71,11 @@ export function unreachableHint(f: Pick<DeviceForm, 'brand' | 'vendor'>): string
  * Said after adding or refreshing a device that shows one camera only because
  * its HTTP port did not answer: a recorder has more. An English key.
  */
-export function oneCameraHint(d: Pick<Device, 'channels' | 'info'>): string | undefined {
-  return d.info.noApi && d.channels.length === 1
-    ? t('Only 1 camera of {name} was found, because its HTTP port did not answer. If it is a recorder, open Edit camera and enter the HTTP port from its network settings.')
-    : undefined;
+export function oneCameraHint(d: Pick<Device, 'channels' | 'info' | 'link'>): string | undefined {
+  if (!d.info.noApi || d.channels.length !== 1) return undefined;
+  // Through a vendor cloud there is no HTTP port to enter.
+  if (d.link) return t('Only 1 camera of {name} was found, because its HTTP port does not give the list of cameras. If it is a recorder, turn off the redirect from HTTP to HTTPS in its network settings, then remove it here and add it again.');
+  return t('Only 1 camera of {name} was found, because its HTTP port did not answer. If it is a recorder, open Edit camera and enter the HTTP port from its network settings.');
 }
 
 /**

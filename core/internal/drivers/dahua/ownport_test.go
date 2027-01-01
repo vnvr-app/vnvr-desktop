@@ -27,6 +27,7 @@ type ownPortDevice struct {
 	refuse bool // the login
 	web    int  // the HTTP port it tells
 	empty  bool // nothing recorded
+	nvr    bool // it has tables of 4 channels, the last without a camera
 	logins atomic.Int32
 	find   atomic.Value // condition of the last findFile
 }
@@ -88,7 +89,10 @@ func (d *ownPortDevice) serve(c net.Conn) {
 		var req struct {
 			ID, Session, Object int64
 			Method              string
-			Params              struct{ Condition map[string]any }
+			Params              struct {
+				Condition map[string]any
+				Name      string
+			}
 		}
 		if json.Unmarshal(body, &req) != nil || req.Session != 77 || binary.LittleEndian.Uint32(h[24:]) != 77 {
 			return
@@ -99,6 +103,17 @@ func (d *ownPortDevice) serve(c net.Conn) {
 			res["params"] = map[string]any{"time": time.Now().UTC().Add(7 * time.Hour).Format(wallLayout)}
 		case "configManager.getConfig":
 			res["params"] = map[string]any{"table": map[string]any{"Enable": true, "Port": d.web}}
+			if d.nvr {
+				res["params"] = map[string]any{"table": nvrTable(req.Params.Name)}
+			}
+		case "magicBox.getProductDefinition":
+			res["params"] = map[string]any{"definition": 4}
+		case "magicBox.getDeviceType":
+			res["params"] = map[string]any{"type": "NVR4104"}
+		case "LogicDeviceManager.factory.instance":
+			res["result"] = 99
+		case "LogicDeviceManager.getCameraState":
+			res["params"] = map[string]any{"states": []any{map[string]any{"channel": 1, "connectionState": "Unconnect"}}}
 		case "mediaFileFind.factory.create":
 			res["result"] = 4242
 		case "mediaFileFind.findFile":
@@ -252,5 +267,51 @@ func TestFromStreamURL(t *testing.T) {
 		if ok != (want[1] != 0) || ok && (tg.RTSPPort != want[0] || ch != want[1] || tg.Port != 80 || !strings.Contains(raw, "//"+tg.Host)) {
 			t.Errorf("%s: %v %d %+v", raw, ok, ch, tg)
 		}
+	}
+}
+
+func nvrTable(name string) any {
+	video := func(c string) any {
+		return []any{map[string]any{"Video": map[string]any{"Compression": c, "Width": 1920, "Height": 1080}}}
+	}
+	ch := func(c string) any { return map[string]any{"MainFormat": video(c), "ExtraFormat": video(c)} }
+	switch name {
+	case "ChannelTitle":
+		return []any{map[string]any{"Name": "Cổng"}, map[string]any{"Name": "Kho"}}
+	case "Encode":
+		return []any{ch("H.265"), ch("H.264"), ch("H.264"), map[string]any{}}
+	}
+	return nil
+}
+
+// Through a tunnel whose HTTP is sent on to an HTTPS that is not there, the
+// channels come over the device's own port.
+func TestChannelsOverOwnPort(t *testing.T) {
+	fakeRTSP(t, "admin", "s3cret")
+	d := &ownPortDevice{nvr: true}
+	d.start(t)
+	asked := 0
+	srv := redirecting(t, "https://192.168.1.108", &asked)
+	tg := drivers.Target{Host: "127.0.0.1", Port: portOf(srv), RTSPPort: rtspPort, DahuaPort: d.port, Creds: model.Credentials{Username: "admin", Password: "s3cret"}}
+	info, err := Driver{}.Probe(context.Background(), tg)
+	if err != nil || !info.NoAPI || info.Model != "NVR4104" {
+		t.Fatalf("%+v, %v", info, err)
+	}
+	ch, err := Driver{}.Channels(context.Background(), tg)
+	if err != nil || len(ch) != 4 {
+		t.Fatalf("%+v, %v", ch, err)
+	}
+	if ch[0].Name != "Cổng" || ch[0].Main.Codec != "h265" || ch[0].Main.Width != 1920 || !ch[0].Online {
+		t.Errorf("first: %+v", ch[0])
+	}
+	if ch[1].Online || !ch[2].Online || ch[3].Online {
+		t.Errorf("online: %v %v %v", ch[1].Online, ch[2].Online, ch[3].Online)
+	}
+	// Without tables it is the one channel RTSP tells about.
+	d2 := &ownPortDevice{}
+	d2.start(t)
+	tg.DahuaPort = d2.port
+	if ch, err := (Driver{}).Channels(context.Background(), tg); err != nil || len(ch) != 1 {
+		t.Fatalf("%+v, %v", ch, err)
 	}
 }
