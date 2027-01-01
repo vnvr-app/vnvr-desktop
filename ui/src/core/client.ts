@@ -119,6 +119,9 @@ import {
   type BackupInfo,
   type BackupDriveKind,
   type BackupDriveParams,
+  type OffsiteConfig,
+  type OffsiteQuery,
+  type OffsiteStatus,
   type ExportFormat,
   type FleetVehicle,
   type PlateClasses,
@@ -962,6 +965,41 @@ export class CoreClient {
   }
   fetchBackup(kind: BackupDriveKind, id: string) {
     return this.call('backup.fetch', { kind, id });
+  }
+  offsite() {
+    return this.call('offsite.get', {});
+  }
+  setOffsite(config: OffsiteConfig, password?: string) {
+    return this.call('offsite.set', password === undefined ? { config } : { config, password });
+  }
+  estimateOffsite(config: OffsiteConfig) {
+    return this.call('offsite.estimate', { config });
+  }
+  retryOffsite() {
+    return this.call('offsite.retry', {});
+  }
+  async offsiteFiles(q: OffsiteQuery) {
+    return (await this.call('offsite.files', q)).files;
+  }
+  scanOffsite() {
+    return this.call('offsite.scan', {});
+  }
+  unlockOffsite(password: string) {
+    return this.call('offsite.unlock', { password });
+  }
+  openOffsite(id: number) {
+    return this.call('offsite.open', { id });
+  }
+  saveOffsite(id: number) {
+    return this.call('offsite.save', { id });
+  }
+  deleteOffsite(ids: number[]) {
+    return this.call('offsite.delete', { ids });
+  }
+  onOffsite(fn: (s: OffsiteStatus) => void): () => void {
+    return this.transport.subscribe((n) => {
+      if (n.method === 'offsite.status' && n.params) fn(n.params as OffsiteStatus);
+    });
   }
   onBackupSignInFail(fn: (p: { kind: BackupDriveKind; error: string }) => void): () => void {
     return this.transport.subscribe((n) => {

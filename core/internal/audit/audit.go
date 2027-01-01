@@ -84,6 +84,9 @@ const (
 	KindBackupRun      = "backup.run"
 	KindBackupRestore  = "backup.restore"
 	KindBackupRestored = "backup.restored"
+	// KindOffsite: sending recordings to a storage changed (action set), or
+	// files were deleted there by hand (action delete).
+	KindOffsite = "offsite.config"
 	// KindPicturesClear: pictures deleted from Settings, with how many.
 	KindPicturesClear = "pictures.clear"
 )

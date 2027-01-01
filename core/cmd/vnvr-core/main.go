@@ -50,6 +50,7 @@ import (
 	_ "github.com/vnvr-app/vnvr-desktop/core/internal/drivers/onvif"
 	_ "github.com/vnvr-app/vnvr-desktop/core/internal/drivers/rtsp"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/fakes"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/hub"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ipc"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/link"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/link/dahuap2p"
@@ -57,6 +58,7 @@ import (
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/notices"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/notify"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/offsite"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/phonecam"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/picdir"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/pictures"
@@ -94,6 +96,8 @@ type config struct {
 	// fileVault is for tests of real mode: they must never touch the user's
 	// Keychain, which would stop the run on a password dialog.
 	fileVault bool
+	// diskFree replaces the measured free space (tests).
+	diskFree func(dir string) (free, total uint64, err error)
 }
 
 func parseFlags(args []string) (config, error) {
@@ -185,6 +189,10 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var restart atomic.Bool
+	diskFree := recorder.DiskFree
+	if c.diskFree != nil {
+		diskFree = c.diskFree
+	}
 	// --fake (tests, UI development) keeps secrets in a file vault under the
 	// data folder: the macOS Keychain would ask for the login password for
 	// every new test binary.
@@ -322,6 +330,8 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 	replaced := a.StreamReplaced
 	streamReplaced.Store(&replaced)
 	var conds []*notices.Condition
+	var off *offsite.Service
+	var viewers atomic.Pointer[hub.Service]
 	{
 		bk := &backup.Service{Store: st, Vault: v, DataDir: c.DataDir, Logger: log,
 			Source: backup.Source{DB: st.DB(), Schema: store.LatestSchema(), Version: version, Machine: machineName(),
@@ -343,6 +353,19 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 		}
 		a.SetBackup(&app.BackupHost{Service: bk, Restored: restored, Restart: func() { restart.Store(true); cancel() }})
 		go bk.Loop(ctx)
+		off = offsite.New(offsite.Options{Store: st, DB: st.DB(), Vault: v, Machine: machineName(), DataDir: c.DataDir, Logger: log,
+			Open: bk.Objects, Install: bk.InstallID, Cameras: a.OffsiteCameras, DiskFree: diskFree, OnChange: a.NotifyOffsite,
+			Watched: watched(&viewers)})
+		a.SetOffsite(off)
+		signedIn := bk.OnSignedIn
+		bk.OnSignedIn = func(k remote.Kind, account string) { signedIn(k, account); off.Reconnected() }
+		conds = append(conds, &notices.Condition{
+			Key: notices.KindOffsiteFailed, Kind: notices.KindOffsiteFailed, Level: rpc.LevelWarn, Link: "settings/backup",
+			Check: func(ctx context.Context) (bool, map[string]string) {
+				state, msg := off.Trouble(ctx)
+				return state != "", map[string]string{"state": state, "error": msg}
+			},
+		})
 		// Three failed backups in a row: the user should know.
 		conds = append(conds, &notices.Condition{
 			Key: notices.KindBackupFailed, Kind: notices.KindBackupFailed, Level: rpc.LevelWarn, Link: "settings/backup",
@@ -375,6 +398,7 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 		return fmt.Errorf("start remote access: %w", err)
 	}
 	defer remote.Close()
+	viewers.Store(remote)
 	a.SetFFmpeg(labFFmpeg(""))
 	// The folders below are written by the event and AI code; what they take
 	// is shown, and cleared, in Settings.
@@ -480,7 +504,7 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 
 	if sq, ok := any(st).(recorder.Store); ok {
 		awake := keepawake.New(log)
-		rec := recorder.New(recorder.Options{Store: sq, Streams: a.RecorderStreams(), DefaultDir: defaultRecordingDir(c.MediaDir), Logger: log, Awake: awake.Set, Login: app.RecordingLogin(v)})
+		rec := recorder.New(recorder.Options{Store: sq, Streams: a.RecorderStreams(), DefaultDir: defaultRecordingDir(c.MediaDir), Logger: log, DiskFree: diskFree, Awake: awake.Set, Login: app.RecordingLogin(v)})
 		if err := rec.Start(ctx); err != nil {
 			return fmt.Errorf("start recorder: %w", err)
 		}
@@ -527,6 +551,11 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 		a.SyncBackground(ctx)
 	}
 
+	offDone := make(chan struct{})
+	offCtx, stopOff := context.WithCancel(ctx)
+	go func() { defer close(offDone); off.Run(offCtx) }()
+	defer func() { stopOff(); <-offDone }()
+
 	conds = append(conds, &notices.Condition{
 		Key: notices.KindRelayLost, Kind: notices.KindRelayLost, Level: rpc.LevelWarn, Link: "hub", For: 2 * time.Minute,
 		Check: hubWatch.RelayLost,
@@ -571,6 +600,21 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 	return err
 }
 
+// watched reports whether somebody is viewing from outside. The uploader
+// asks for every few kilobytes, so the answer is kept for two seconds.
+func watched(svc *atomic.Pointer[hub.Service]) func() bool {
+	var at atomic.Int64
+	var is atomic.Bool
+	return func() bool {
+		now := time.Now().UnixMilli()
+		if last := at.Load(); now-last > 2000 && at.CompareAndSwap(last, now) {
+			h := svc.Load()
+			is.Store(h != nil && h.Viewers())
+		}
+		return is.Load()
+	}
+}
+
 // machineName names this computer in backup file names and manifests.
 func machineName() string {
 	h, err := os.Hostname()
@@ -590,7 +634,7 @@ func backupSecrets(st *store.SQLite, v vault.Vault) func(context.Context) (map[s
 		if err != nil {
 			return nil, err
 		}
-		keys := append(notify.SecretKeys(ctx, st), notify.WebhookURLKey, notify.WebhookSecretKey, people.VaultKey, store.SealKey, backup.SiteVaultKey)
+		keys := append(notify.SecretKeys(ctx, st), notify.WebhookURLKey, notify.WebhookSecretKey, people.VaultKey, store.SealKey, backup.SiteVaultKey, offsite.VaultKeys)
 		for _, d := range ds {
 			keys = append(keys, "device/"+d.ID)
 		}

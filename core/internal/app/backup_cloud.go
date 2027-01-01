@@ -67,6 +67,9 @@ func (a *App) backupConnect(ctx context.Context, _ *rpc.Session, raw json.RawMes
 	if err != nil {
 		return nil, driveErr(err)
 	}
+	if o := a.offsite.Load(); o != nil && url == "" {
+		o.Reconnected()
+	}
 	info, err := a.backupInfo(ctx, h)
 	if err != nil {
 		return nil, err
@@ -81,6 +84,9 @@ func (a *App) backupDisconnect(ctx context.Context, _ *rpc.Session, raw json.Raw
 	}
 	if err := h.Service.Disconnect(ctx, p.Kind); err != nil {
 		return nil, driveErr(err)
+	}
+	if o := a.offsite.Load(); o != nil {
+		o.Reconnected()
 	}
 	return a.backupInfo(ctx, h)
 }

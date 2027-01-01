@@ -25,6 +25,28 @@ VNVR sends each encrypted `.vnvrbak` file ([format](webhooks-and-files.md)) stra
 - An S3 upload is a single request: at most 5 GB.
 - Tokens and keys are in the vault (Keychain, DPAPI) and are not part of a backup.
 
+## Clips and recordings
+
+Settings › Backup › Recording backup sends clips of events and, if chosen, every recorded file to one of the connected storages. Code: `core/internal/offsite` (what to send, queue, cleaning), `core/internal/backup/remote` (`Objects`: resumable uploads per service), `core/internal/clipfile` (cuts clips from the recordings without re-encoding). Off by default.
+
+- **Where:** `VNVR Recordings/<computer>-<installation id>/<camera>/<date>/<time> <events> <seconds>s.mp4`, ordinary MP4 files. S3 uses the same path in the bucket.
+- **What:** `alerts` (violation, intrusion, line), `incidents` (tamper, video loss), `events` (person, vehicle, other), `motion`, and `everyday` (every file). A clip has the seconds before and after that event recording uses; a long event is sent in parts of a minute while it goes on. Only channels recorded on this computer have something to send.
+- **Queue:** in the database, so it survives a restart. Clips and recordings have a lane each. Uploads go on where they stopped where the service allows it; WebDAV starts the file again. Without a connection VNVR waits from 10 seconds up to 15 minutes between tries.
+- **Speed:** a limit in Mbps (10 unless changed), reduced while somebody is watching through the Hub. Recording never waits for an upload.
+- **Cleaning:** by age, size or both. Only files of this installation known to have arrived are deleted, after a new file was checked on the storage with the right size. On Google Drive they skip the bin, which would still use the space.
+- **Encryption:** off unless chosen, so that the storage's own app plays the files. When on, files are age-encrypted (`.mp4.age` under `encrypted/`) to a key of the installation, and the camera names are encrypted in the file names. The key lies next to the files as `vnvr-key-<mark of the key>.age`, locked with the user's password, and is part of a configuration backup. Restoring one keeps the keys this computer had: a folder may then hold two key files, each with its own password.
+- **Another computer:** connect the storage, then *Read the storage again*. Encrypted files of a computer that was not restored need its password. Files of another installation can be watched but not deleted.
+
+| Service | Upload | Interrupted |
+|---|---|---|
+| `s3` | Multipart | Goes on |
+| `webdav` | One request | Starts again |
+| `google-drive` | Resumable session, one week | Goes on |
+| `onedrive` | Upload session | Goes on |
+| `dropbox` | Upload session, 7 days | Goes on |
+
+To try S3 and WebDAV end to end, see `TestOffsiteReal` in `core/cmd/vnvr-core` and `TestObjectsReal` in `core/internal/backup/remote`.
+
 ## App registrations (build time)
 
 A build offers Google Drive, OneDrive and Dropbox only when these are set for `scripts/build-sidecars` (repository variables in the release workflow). WebDAV and S3 need nothing. A fork registers its own applications.

@@ -253,6 +253,13 @@ Checks run 2 minutes after start (or a day after the last run), then every 24 ho
 | `backup.connect` | `{kind, url?, user?, password?, region?, bucket?, vietnamese?}` → `{url?, info}`; `url` is the sign-in page to open. Local only, as all `backup.*`. See [cloud-backup.md](cloud-backup.md) |
 | `backup.disconnect` | `{kind}` → backup info |
 | `backup.remoteFiles` / `fetch` | `{kind}` → `{files}` / `{kind, id}` → `{path}` of the downloaded file, ready for `backup.restore` |
+| `offsite.get` | → `{config, hasPassword, status, cameras}`. Clips and recordings on the user's storage; local only, as all `offsite.*`. See [cloud-backup.md](cloud-backup.md) |
+| `offsite.set` | `{config, password?}` → as `offsite.get`; the storage is connected with `backup.connect` |
+| `offsite.estimate` | `{config}` → space and bandwidth it would use, and what it would delete at once |
+| `offsite.retry` / `scan` | try failed files now / read the storage for files not known here → `{added}` |
+| `offsite.files` | `{from?, to?, deviceId?, channel?, kind?, limit?}` → `{files}`, newest first |
+| `offsite.unlock` | `{password}` → `{opened}`; files another computer encrypted |
+| `offsite.open` / `save` / `delete` | `{id}` → `{url, mime}` / `{id}` → `{path}` / `{ids}` → `{deleted}` (only this installation's) |
 | `stats.get` / `set` | — / `{enabled}` → `{available, asked, enabled}` (anonymous install statistics) |
 
 Entries are hash-chained (SHA-256) and never contain secrets. Retention: `audit.retentionDays` 30–3650, default 365.
@@ -286,7 +293,7 @@ HubCloud = {
 
 ## Notifications from the core
 
-`devices.changed`, `devices.follow`, `stream.state {trackId, state: "playing"|"reconnecting"|"offline"|"closed", reason?}`, `events.new {event}` (again with the same id when it ends), `ai.status`, `ai.download`, `ai.result`, `ai.scan.progress` (≤ 1/s per job), `ai.tracks`, `ai.gates.changed`, `ai.lab.progress`, `tools.speed`, `security.changed`, `security.alert`, `installer.changed`, `installer.bulk`, `audit.new`, `backup.status`, `backup.signInFailed {kind, error}`, `notification`, `notifications.changed`, `handover.receive.changed`, `hub.changed`, `hub.clients.changed`, `hub.sessions.changed`, `hub.cloud.changed`.
+`devices.changed`, `devices.follow`, `stream.state {trackId, state: "playing"|"reconnecting"|"offline"|"closed", reason?}`, `events.new {event}` (again with the same id when it ends), `ai.status`, `ai.download`, `ai.result`, `ai.scan.progress` (≤ 1/s per job), `ai.tracks`, `ai.gates.changed`, `ai.lab.progress`, `tools.speed`, `security.changed`, `security.alert`, `installer.changed`, `installer.bulk`, `audit.new`, `backup.status`, `backup.signInFailed {kind, error}`, `offsite.status`, `notification`, `notifications.changed`, `handover.receive.changed`, `hub.changed`, `hub.clients.changed`, `hub.sessions.changed`, `hub.cloud.changed`.
 
 Accounts messages are sent from: any number of `telegram` (bot), `zalo` (Zalo Bot) and `zalochat` (a personal Zalo account, through the unofficial library zca-js), and one webhook. Alerts go to every account that is on; scenarios name theirs. Settings key `notify.identities`; the token or sign-in is only in the vault (`notify/<id>/token`). The single bots of older versions (`notify.telegram`, `notify.zalo`) are taken over and keep the ids `telegram` and `zalo`. Zalo Chat runs zca-js inside the core (goja), may reach only https hosts of `zalo.me`, `zaloapp.com`, `zadn.vn`, `zdn.vn`, and only sends. When a token or sign-in is no longer accepted, `state` becomes `lost` and one notification (`identity.lost`) says so.
 

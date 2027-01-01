@@ -129,6 +129,8 @@ export function auditKindLabel(kind: string): string {
       return t('AI violation reviewed');
     case 'backup.config':
       return t('Backup settings changed');
+    case 'offsite.config':
+      return t('Recording backup changed');
     case 'backup.run':
       return t('Backup made');
     case 'backup.restore':

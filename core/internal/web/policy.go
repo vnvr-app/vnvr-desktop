@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/vnvr-app/vnvr-desktop/core/internal/backup/remote"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/rpc"
 )
 
@@ -55,6 +56,7 @@ func init() {
 		outages.get outages.history outages.config.set
 		audit.list audit.verify audit.export
 		backup.get backup.run backup.inspect
+		offsite.get offsite.estimate offsite.retry offsite.files offsite.scan offsite.unlock offsite.open offsite.save
 		hub.status hub.config.set hub.pair.cancel hub.pair.confirm hub.clients.list hub.clients.revoke
 		hub.sessions.list hub.sessions.close hub.cloud hub.cloud.licence
 		hub.cloud.login.cancel hub.cloud.signout hub.connect.preview hub.connect.pair hub.connect.forget
@@ -106,6 +108,7 @@ func init() {
 		devices.exportQr
 		hub.pair.start hub.handover.start
 		backup.set backup.restore storage.pictures.clear
+		backup.connect backup.disconnect offsite.set offsite.delete
 		devices.password.change notify.link.start notify.signin.start ai.detectors.addHttp
 		speech.key.set mcp.set mcp.key.add python.agree python.install python.try python.repo
 		ai.cloud.service.set ai.cloud.checks.set ai.cloud.checks.test
@@ -114,12 +117,10 @@ func init() {
 	`)
 	// ai.lab.open takes a stream address or a file under the server's folders
 	// (checkPaths).
-	// Cloud accounts are signed in to with a browser on the computer VNVR runs
-	// on (a loopback redirect), and their pages are not in the web interface
-	// yet, so a browser elsewhere may not use them.
+	// Restoring from a storage is not in the web interface yet.
 	// The computer VNVR runs on asks its own user about its cameras.
 	classify(deny, `webcams.list phonecam.open phonecam.data phonecam.close`)
-	classify(deny, `backup.connect backup.disconnect backup.remoteFiles backup.fetch`)
+	classify(deny, `backup.remoteFiles backup.fetch`)
 	classify(allow, `ai.lab.open`)
 }
 
@@ -181,6 +182,8 @@ func webSetting(params json.RawMessage) bool {
 
 var errFolder = rpc.NewError(rpc.CodeInvalid, "This folder is outside the folders of this server")
 
+var errSignInHere = rpc.NewError(rpc.CodeUnsupported, "Sign in to this drive in VNVR on the computer itself")
+
 // checkPaths keeps the folders and files a browser names inside roots: the
 // server's own file system is not the browser's to choose from.
 func checkPaths(roots []string, method string, params json.RawMessage) error {
@@ -192,6 +195,13 @@ func checkPaths(roots []string, method string, params json.RawMessage) error {
 	var named string
 	var err error
 	switch method {
+	case "backup.connect":
+		// Google, Microsoft and Dropbox are signed in to with a browser on the
+		// computer VNVR runs on (a loopback redirect), never from elsewhere.
+		var p rpc.BackupConnectParams
+		if err = json.Unmarshal(params, &p); err == nil && remote.SignsIn(p.Kind) {
+			return errSignInHere
+		}
 	case "recording.config.set":
 		var p rpc.RecordingConfigSetParams
 		if err = json.Unmarshal(params, &p); err == nil && p.Dir != nil {

@@ -19,8 +19,9 @@ VNVR là ứng dụng mã nguồn mở (AGPL-3.0) để xem trực tiếp, xem l
 13. [Cảnh báo mất kết nối](lost-connections.md)
 14. [Kết nối AI Agent (MCP) và nhà thông minh](agents.md)
 15. [Sao lưu và khôi phục](backup.md)
-16. [Cài VNVR Server trên Linux](server.md) (beta): Proxmox, Debian, Ubuntu, Docker
-17. [Khắc phục sự cố](troubleshooting.md)
+16. [Sao lưu bản ghi lên kho lưu trữ của bạn](recording-backup.md)
+17. [Cài VNVR Server trên Linux](server.md) (beta): Proxmox, Debian, Ubuntu, Docker
+18. [Khắc phục sự cố](troubleshooting.md)
 
 ## Quy ước
 

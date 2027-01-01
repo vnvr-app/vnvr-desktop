@@ -27,6 +27,9 @@ func (a *App) publishEvent(e model.Event) {
 	if a.rec != nil {
 		a.rec.Observe(e)
 	}
+	if o := a.offsite.Load(); o != nil {
+		o.Observe(e)
+	}
 }
 
 func (a *App) registerNotify(s *rpc.Server) {

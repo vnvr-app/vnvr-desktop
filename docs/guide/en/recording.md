@@ -2,6 +2,8 @@
 
 Your recorders keep recording as before. Recording on this computer is a **second copy** of the cameras you choose: useful to keep a copy somewhere else, or for cameras without a recorder.
 
+To keep another copy elsewhere, in case the computer breaks or is stolen, see [Back up recordings to your own storage](recording-backup.md).
+
 ## The master switch (off by default)
 
 Nothing is recorded on this computer until you turn on **Settings › Recording settings › Record on this computer**. VNVR then asks again and spells out that, while recording:

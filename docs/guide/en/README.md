@@ -19,8 +19,9 @@ VNVR is an open-source (AGPL-3.0) app for viewing, playing back, controlling and
 13. [Alerts for lost connections](lost-connections.md)
 14. [Connect AI agents (MCP) and smart homes](agents.md)
 15. [Backup and restore](backup.md)
-16. [Installing VNVR Server on Linux](server.md) (beta): Proxmox, Debian, Ubuntu, Docker
-17. [Troubleshooting](troubleshooting.md)
+16. [Back up recordings to your own storage](recording-backup.md)
+17. [Installing VNVR Server on Linux](server.md) (beta): Proxmox, Debian, Ubuntu, Docker
+18. [Troubleshooting](troubleshooting.md)
 
 ## Conventions
 

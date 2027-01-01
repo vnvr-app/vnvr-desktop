@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Settings > Backup: scheduled, encrypted backups to
-  // a folder the user picks, usually the folder of a drive app (Google Drive,
+  // Settings > Backup, in three parts: the configuration (this file), the
+  // recordings (RecordingBackup.svelte) and getting either back. The
+  // configuration goes as scheduled, encrypted backups to a folder the user picks, usually the folder of a drive app (Google Drive,
   // OneDrive, Dropbox, iCloud). VNVR keeps nothing in a cloud of its own: the
   // drive app uploads the file. Restore replaces this computer's data after a
   // restart, with a safety backup of the current data first.
@@ -14,9 +15,12 @@
   import { isWeb } from '../core/platform.ts';
   import { webDownload, webStatus, webUpload } from '../core/web.ts';
   import { webError } from '../lib/web-error.ts';
-  import type { BackupConfig, BackupInfo, BackupManifest } from '../core/index.ts';
+  import type { BackupConfig, BackupInfo, BackupManifest, OffsiteInfo } from '../core/index.ts';
   import Dialog from './Dialog.svelte';
   import BackupDrives from './BackupDrives.svelte';
+  import BackupSwitch from './BackupSwitch.svelte';
+  import RecordingBackup from './RecordingBackup.svelte';
+  import StoredRecordings from './StoredRecordings.svelte';
   import DatabaseBackup from '@lucide/svelte/icons/database-backup';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import History from '@lucide/svelte/icons/history';
@@ -59,7 +63,7 @@
     }
     info = i;
     if (!keepDraft || !draft) {
-      draft = structuredClone(i.config);
+      draft = { ...$state.snapshot(i.config) };
       const known = isWeb ? roots : i.locations.map((l) => l.path);
       other = !!i.config.folder && !known.includes(i.config.folder);
     }
@@ -77,6 +81,33 @@
     const off = app.core.onBackup((i) => { if (!gone) take(i, true); });
     return () => { gone = true; off(); };
   });
+
+  // Recordings on a storage: not every service has it.
+  let offsite = $state<OffsiteInfo | null>(null);
+  let viewing = $state(false);
+  let fromDrive = $state(false);
+  function loadOffsite() {
+    app.core?.offsite().then((i) => (offsite = i), () => undefined);
+  }
+  $effect(() => {
+    if (!app.core) return;
+    loadOffsite();
+    return app.core.onOffsite((st) => { if (offsite) offsite.status = st; });
+  });
+
+  // Configuration backup: the steps show once its switch is on.
+  let setup = $state(false);
+  function switched(want: boolean) {
+    saved = error = '';
+    if (want) setup = true;
+    else if (enabled) confirmOff = true;
+    else { setup = false; discard(); }
+  }
+  function discard() {
+    if (info) take(info);
+    pass1 = pass2 = '';
+    changingPass = false;
+  }
 
   const weekdays = $derived([t('Sunday'), t('Monday'), t('Tuesday'), t('Wednesday'), t('Thursday'), t('Friday'), t('Saturday')]);
   const needPass = $derived(!info?.hasPassphrase || changingPass);
@@ -130,7 +161,7 @@
     saved = '';
     try {
       take(await app.core!.setBackup({ ...$state.snapshot(info.config), enabled: false }), true);
-      saved = t('Automatic backup is off.');
+      setup = false;
     } catch (e) {
       error = errText(e);
     } finally {
@@ -150,7 +181,8 @@
       pass1 = pass2 = '';
       changingPass = false;
       confirmSave = false;
-      saved = enabled ? t('Saved. The next backup runs {when}.', { when: when(info?.status.nextAt) }) : t('Saved. Automatic backup is still off.');
+      setup = false;
+      saved = t('Saved. The next backup runs {when}.', { when: when(info?.status.nextAt) });
     } catch (e) {
       error = errText(e);
       confirmSave = false;
@@ -258,134 +290,15 @@
     <div class="vn-banner vn-banner--warn" role="status"><History /><div>{t('A restore waits for VNVR to restart. It replaces this computer’s data with the backup from {machine}.', { machine: info.pending.manifest.machine })}</div></div>
   {/if}
 
-  <section class="vn-section">
-    <div class="vn-section__head"><DatabaseBackup class="vn-ico--lg" /><h2>{t('Automatic backup')}</h2></div>
-    <div class="vn-card">
-      <div class="bk-state">
-        <div class="vn-col" style:gap="2px">
-          <b><span class="bk-dot" class:bk-dot--ok={enabled}></span>{enabled ? t('Automatic backup is on') : t('Automatic backup is off')}</b>
-          <span class="app-settings__note">
-            {enabled && info.status.nextAt ? t('Next backup {when}', { when: when(info.status.nextAt) }) : t('Choose a place and a passphrase below, then turn it on.')}
-          </span>
-        </div>
-        {#if enabled}<button class="vn-btn vn-btn--secondary" disabled={busy} onclick={() => (confirmOff = true)}>{t('Turn off')}</button>{/if}
-      </div>
-      <p class="app-settings__note bk-intro">
-        {isWeb
-          ? t('The server saves an encrypted copy of its settings, cameras, logins, alerts, vehicle log and audit log to a folder you choose. A folder on another disk is best; download a copy now and then to keep it elsewhere. Recordings are not included.')
-          : t('Each backup is an encrypted copy of settings, cameras, logins, alerts, vehicle log and audit log. It runs while the VNVR service is on, even with the app closed. Recordings are not included.')}
-      </p>
-
-    </div>
-  </section>
-
-  <section class="vn-section">
-    <div class="vn-section__head"><span class="bk-step" aria-hidden="true">1</span><h2>{t('Where backups go')}</h2></div>
-    {#if !isWeb}<p class="app-settings__note">{t('A folder, an account of your own, or both.')}</p>{/if}
-    <div class="vn-card vn-col" style:gap="var(--space-2)">
-        <h3 class="bk-sub">{isWeb ? t('A folder of this server') : t('A folder on this computer')}</h3>
-        <p class="app-settings__note">{isWeb ? t('Folders outside these are added with --web-root when the server starts.') : t('The folder of a drive app is uploaded by that app. VNVR makes a “VNVR Backups” folder inside it.')}</p>
-        <div class="bk-places" role="radiogroup" aria-label={t('Where backups go')}>
-          {#each places as l (l.path)}
-            <label class="bk-place" class:bk-place--on={!other && draft.folder === l.path}>
-              <input type="radio" name="bk-place" checked={!other && draft.folder === l.path} onchange={() => { other = false; draft!.folder = l.path; }} />
-              <span><b>{l.name}</b><small>{l.path}</small></span>
-            </label>
-          {/each}
-          {#if connected.length}
-            <label class="bk-place" class:bk-place--on={!other && !draft.folder}>
-              <input type="radio" name="bk-place" checked={!other && !draft.folder} onchange={() => { other = false; draft!.folder = ''; }} />
-              <span><b>{t('No folder')}</b><small>{t('Only the connected storage: {names}', { names: connectedNames })}</small></span>
-            </label>
-          {/if}
-          <label class="bk-place" class:bk-place--on={other}>
-            <input type="radio" name="bk-place" checked={other} onchange={() => { other = true; if (places.some((l) => l.path === draft!.folder)) draft!.folder = ''; }} />
-            <span><b>{t('Another folder')}</b><small>{isWeb ? t('A folder inside one of the folders of this server.') : t('A NAS share, a USB drive, or the folder of another drive app.')}</small></span>
-          </label>
-        </div>
-        {#if !isWeb && info.locations.length === 0}
-          <p class="app-settings__note">{t('No drive app was found on this computer. Install Google Drive, OneDrive, Dropbox or iCloud Drive, or choose another folder.')}</p>
-        {/if}
-        {#if other}
-          <div class="bk-folder">
-            <input class="vn-input" aria-label={t('Backup folder')} placeholder={t('Full path of the folder')} bind:value={draft.folder} readonly={desktop} />
-            {#if desktop}<button class="vn-btn vn-btn--secondary" onclick={pickFolder}><FolderOpen />{t('Choose folder')}</button>{/if}
-          </div>
-        {/if}
-    </div>
-    {#if !isWeb}<BackupDrives {info} onchange={(i) => take(i, true)} onrestore={(p) => startRestore(p)} />{/if}
-  </section>
-
-  <section class="vn-section">
-    <div class="vn-section__head"><span class="bk-step" aria-hidden="true">2</span><h2>{t('Backup passphrase')}</h2></div>
-    <div class="vn-card vn-col" style:gap="var(--space-3)">
-      <p class="app-settings__note">{t('Backups are encrypted on this computer with this passphrase. The drive only sees encrypted files.')}</p>
-        {#if info.hasPassphrase && !changingPass}
-          <div class="bk-passline"><KeyRound /><span>{t('A passphrase is set.')}</span><button class="vn-btn vn-btn--ghost" onclick={() => (changingPass = true)}>{t('Change passphrase')}</button></div>
-        {:else}
-          <div class="bk-pass">
-            <input class="vn-input" type="password" autocomplete="new-password" aria-label={t('Passphrase')} placeholder={t('Passphrase')} bind:value={pass1} />
-            <input class="vn-input" type="password" autocomplete="new-password" aria-label={t('Passphrase again')} placeholder={t('Passphrase again')} bind:value={pass2} />
-          </div>
-          {#if pass1 && passProblem}<p class="bk-problem">{passProblem}</p>{/if}
-          <div class="vn-banner vn-banner--warn"><TriangleAlert /><div>{t('Write the passphrase down and keep it safe. Without it no one, VNVR included, can open the backups.')}</div></div>
-          {#if changingPass}<button class="vn-btn vn-btn--ghost bk-cancel" onclick={() => { changingPass = false; pass1 = pass2 = ''; }}>{t('Keep the current passphrase')}</button>{/if}
-        {/if}
-    </div>
-  </section>
-
-  <section class="vn-section">
-    <div class="vn-section__head"><span class="bk-step" aria-hidden="true">3</span><h2>{t('Backup schedule')}</h2></div>
-    <div class="vn-card">
-      <div class="app-setting">
-        <label class="app-setting__label" for="bk-sched"><b>{t('How often')}</b><span>{t('If the computer is off then, the backup runs when it is on again.')}</span></label>
-        <div class="bk-when">
-          <select id="bk-sched" class="vn-input" bind:value={draft.schedule}>
-            <option value="daily">{t('Every day')}</option>
-            <option value="weekly">{t('Every week')}</option>
-          </select>
-          {#if draft.schedule === 'weekly'}
-            <select class="vn-input" aria-label={t('Day')} bind:value={draft.weekday}>
-              {#each weekdays as w, i (i)}<option value={i}>{w}</option>{/each}
-            </select>
-          {/if}
-          <input class="vn-input bk-time" type="time" aria-label={t('Time')} bind:value={draft.time} />
-        </div>
-      </div>
-
-      <div class="app-setting">
-        <label class="app-setting__label" for="bk-keep"><b>{t('Backups to keep')}</b><span>{t('Older backups in the folder are deleted.')}</span></label>
-        <select id="bk-keep" class="vn-input" bind:value={draft.keep}>
-          {#each KEEP as k (k)}<option value={k}>{t('{count, plural, one {# backup} other {# backups}}', { count: k })}</option>{/each}
-        </select>
-      </div>
-
-      <div class="app-setting">
-        <label class="app-setting__label" for="bk-pics"><b>{t('Include event pictures')}</b><span>{t('Pictures of alerts and AI events. Backups get much larger.')}</span></label>
-        <input id="bk-pics" type="checkbox" bind:checked={draft.pictures} />
-      </div>
-
-    </div>
-  </section>
-
-  <div class="vn-col bk-footer">
-      {#if error}<div class="vn-banner vn-banner--danger" role="alert"><TriangleAlert /><div>{error}</div></div>{/if}
-      {#if saved}<p class="app-settings__note" role="status">{saved}</p>{/if}
-      {#if !enabled && missing}<p class="app-settings__note">{t('To turn it on, set {missing}.', { missing })}</p>{/if}
-      <div class="bk-actions">
-        {#if enabled}
-          <button class="vn-btn vn-btn--primary vn-btn--lg" disabled={!dirty || !canSave} onclick={() => ask(false)}>{t('Save changes')}</button>
-        {:else}
-          <button class="vn-btn vn-btn--primary vn-btn--lg" disabled={busy || !hasTarget || !passReady} onclick={() => ask(true)}>{t('Turn on automatic backup')}</button>
-          {#if dirty}<button class="vn-btn vn-btn--secondary vn-btn--lg" disabled={!canSave} onclick={() => ask(false)}>{t('Save without turning on')}</button>{/if}
-        {/if}
-        {#if dirty}<button class="vn-btn vn-btn--ghost vn-btn--lg" disabled={busy} onclick={() => { take(info!); pass1 = pass2 = ''; changingPass = false; }}>{t('Discard changes')}</button>{/if}
-      </div>
-  </div>
-
-  <section class="vn-section">
-    <div class="vn-section__head"><History class="vn-ico--lg" /><h2>{t('Backups')}</h2></div>
-    <div class="vn-card vn-col" style:gap="var(--space-3)">
+  {#if viewing && offsite}
+    <StoredRecordings backup={info} onbackup={(i) => take(i, true)} info={offsite} onchange={(i) => (offsite = i)} onback={() => (viewing = false)} />
+  {:else}
+  <BackupSwitch id="bk" icon={DatabaseBackup} title={t('Configuration backup')}
+    what={t('Cameras, logins, alerts, settings, vehicle log and audit log. No video.')}
+    note={isWeb ? t('A small encrypted file made on a schedule. With it you set VNVR up again on another server in minutes. Use a folder on another disk, or a storage of yours.') : t('A small encrypted file made on a schedule, also with the app closed. With it you set VNVR up again on another computer in minutes.')}
+    on={enabled} {setup} disabled={busy} onswitch={switched}>
+    {#if enabled}
+      <div class="vn-card vn-col" style:gap="var(--space-3)">
       <div class="bk-status">
         <div class="vn-col" style:gap="2px">
           {#if info.status.running}
@@ -420,16 +333,141 @@
       {:else if info.config.folder}
         <p class="app-settings__note">{t('No backups in this folder yet.')}</p>
       {/if}
-      <div class="bk-restore-line">
-        <span class="app-settings__note">{t('Moving to a new computer, or something went wrong? Restore a backup file.')}</span>
-        <button class="vn-btn vn-btn--secondary" onclick={() => startRestore()}><History />{t('Restore from a file…')}</button>
       </div>
+    {/if}
+
+    <div class="vn-card vn-col" style:gap="var(--space-3)">
+      <h3 class="bk-head"><span class="bk-step" aria-hidden="true">1</span>{t('Where backups go')}</h3>
+      <p class="app-settings__note">{t('A folder, an account of your own, or both.')}</p>
+      <h4 class="bk-sub">{isWeb ? t('A folder of this server') : t('A folder on this computer')}</h4>
+      <p class="app-settings__note">{isWeb ? t('Folders outside these are added with --web-root when the server starts.') : t('The folder of a drive app is uploaded by that app. VNVR makes a “VNVR Backups” folder inside it.')}</p>
+        <div class="bk-places" role="radiogroup" aria-label={t('Where backups go')}>
+          {#each places as l (l.path)}
+            <label class="bk-place" class:bk-place--on={!other && draft.folder === l.path}>
+              <input type="radio" name="bk-place" checked={!other && draft.folder === l.path} onchange={() => { other = false; draft!.folder = l.path; }} />
+              <span><b>{l.name}</b><small>{l.path}</small></span>
+            </label>
+          {/each}
+          {#if connected.length}
+            <label class="bk-place" class:bk-place--on={!other && !draft.folder}>
+              <input type="radio" name="bk-place" checked={!other && !draft.folder} onchange={() => { other = false; draft!.folder = ''; }} />
+              <span><b>{t('No folder')}</b><small>{t('Only the connected storage: {names}', { names: connectedNames })}</small></span>
+            </label>
+          {/if}
+          <label class="bk-place" class:bk-place--on={other}>
+            <input type="radio" name="bk-place" checked={other} onchange={() => { other = true; if (places.some((l) => l.path === draft!.folder)) draft!.folder = ''; }} />
+            <span><b>{t('Another folder')}</b><small>{isWeb ? t('A folder inside one of the folders of this server.') : t('A NAS share, a USB drive, or the folder of another drive app.')}</small></span>
+          </label>
+        </div>
+        {#if !isWeb && info.locations.length === 0}
+          <p class="app-settings__note">{t('No drive app was found on this computer. Install Google Drive, OneDrive, Dropbox or iCloud Drive, or choose another folder.')}</p>
+        {/if}
+        {#if other}
+          <div class="bk-folder">
+            <input class="vn-input" aria-label={t('Backup folder')} placeholder={t('Full path of the folder')} bind:value={draft.folder} readonly={desktop} />
+            {#if desktop}<button class="vn-btn vn-btn--secondary" onclick={pickFolder}><FolderOpen />{t('Choose folder')}</button>{/if}
+          </div>
+        {/if}
+      <BackupDrives {info} videoDrive={offsite?.config.enabled ? offsite.config.drive : ''} onchange={(i) => take(i, true)} onrestore={(p) => startRestore(p)} />
+    </div>
+
+    <div class="vn-card vn-col" style:gap="var(--space-3)">
+      <h3 class="bk-head"><span class="bk-step" aria-hidden="true">2</span>{t('Backup passphrase')}</h3>
+      <p class="app-settings__note">{t('Backups are encrypted on this computer with this passphrase. The drive only sees encrypted files.')}</p>
+        {#if info.hasPassphrase && !changingPass}
+          <div class="bk-passline"><KeyRound /><span>{t('A passphrase is set.')}</span><button class="vn-btn vn-btn--ghost" onclick={() => (changingPass = true)}>{t('Change passphrase')}</button></div>
+        {:else}
+          <div class="bk-pass">
+            <input class="vn-input" type="password" autocomplete="new-password" aria-label={t('Passphrase')} placeholder={t('Passphrase')} bind:value={pass1} />
+            <input class="vn-input" type="password" autocomplete="new-password" aria-label={t('Passphrase again')} placeholder={t('Passphrase again')} bind:value={pass2} />
+          </div>
+          {#if pass1 && passProblem}<p class="bk-problem">{passProblem}</p>{/if}
+          <div class="vn-banner vn-banner--warn"><TriangleAlert /><div>{t('Write the passphrase down and keep it safe. Without it no one, VNVR included, can open the backups.')}</div></div>
+          {#if changingPass}<button class="vn-btn vn-btn--ghost bk-cancel" onclick={() => { changingPass = false; pass1 = pass2 = ''; }}>{t('Keep the current passphrase')}</button>{/if}
+        {/if}
+    </div>
+
+    <div class="vn-card">
+      <h3 class="bk-head bk-head--row"><span class="bk-step" aria-hidden="true">3</span>{t('Backup schedule')}</h3>
+      <div class="app-setting app-setting--first">
+        <label class="app-setting__label" for="bk-sched"><b>{t('How often')}</b><span>{t('If the computer is off then, the backup runs when it is on again.')}</span></label>
+        <div class="bk-when">
+          <select id="bk-sched" class="vn-input" bind:value={draft.schedule}>
+            <option value="daily">{t('Every day')}</option>
+            <option value="weekly">{t('Every week')}</option>
+          </select>
+          {#if draft.schedule === 'weekly'}
+            <select class="vn-input" aria-label={t('Day')} bind:value={draft.weekday}>
+              {#each weekdays as w, i (i)}<option value={i}>{w}</option>{/each}
+            </select>
+          {/if}
+          <input class="vn-input bk-time" type="time" aria-label={t('Time')} bind:value={draft.time} />
+        </div>
+      </div>
+
+      <div class="app-setting">
+        <label class="app-setting__label" for="bk-keep"><b>{t('Backups to keep')}</b><span>{t('Older backups in the folder are deleted.')}</span></label>
+        <select id="bk-keep" class="vn-input" bind:value={draft.keep}>
+          {#each KEEP as k (k)}<option value={k}>{t('{count, plural, one {# backup} other {# backups}}', { count: k })}</option>{/each}
+        </select>
+      </div>
+
+      <div class="app-setting">
+        <label class="app-setting__label" for="bk-pics"><b>{t('Include event pictures')}</b><span>{t('Pictures of alerts and AI events. Backups get much larger.')}</span></label>
+        <input id="bk-pics" type="checkbox" bind:checked={draft.pictures} />
+      </div>
+
+    </div>
+
+    <div class="vn-col bk-footer">
+      {#if error}<div class="vn-banner vn-banner--danger" role="alert"><TriangleAlert /><div>{error}</div></div>{/if}
+      {#if saved}<p class="app-settings__note" role="status">{saved}</p>{/if}
+      {#if !enabled && missing}<p class="app-settings__note">{t('To turn it on, set {missing}.', { missing })}</p>{/if}
+      {#if !enabled || dirty}
+        <div class="bk-actions">
+          {#if enabled}
+            <button class="vn-btn vn-btn--primary vn-btn--lg" disabled={!canSave} onclick={() => ask(false)}>{t('Save changes')}</button>
+            <button class="vn-btn vn-btn--ghost vn-btn--lg" disabled={busy} onclick={discard}>{t('Discard changes')}</button>
+          {:else}
+            <button class="vn-btn vn-btn--primary vn-btn--lg" disabled={busy || !hasTarget || !passReady} onclick={() => ask(true)}>{t('Turn on configuration backup')}</button>
+          {/if}
+        </div>
+      {/if}
+    </div>
+  </BackupSwitch>
+
+  {#if offsite}
+    <RecordingBackup backup={info} onbackup={(i) => { take(i, true); loadOffsite(); }} info={offsite} onchange={(i) => (offsite = i)} onview={() => (viewing = true)} />
+  {/if}
+
+  <section class="vn-section">
+    <div class="vn-section__head"><History class="vn-ico--lg" /><h2>{t('Get your data back')}</h2></div>
+    <div class="vn-card">
+      <div class="app-setting app-setting--first bk-wrap">
+        <div class="app-setting__label"><b>{t('Restore the configuration')}</b><span>{t('On a new computer, or when something went wrong. Needs the backup file and its passphrase.')}</span></div>
+        <div class="bk-actions">
+          <button class="vn-btn vn-btn--secondary" onclick={() => startRestore()}>{t('Restore from a file…')}</button>
+          {#if !isWeb && !enabled && !setup}<button class="vn-btn vn-btn--secondary" aria-expanded={fromDrive} onclick={() => (fromDrive = !fromDrive)}>{t('Restore from a storage…')}</button>{/if}
+        </div>
+      </div>
+      {#if fromDrive && !isWeb && !enabled && !setup}
+        <div class="bk-from">
+          <BackupDrives {info} restoring onchange={(i) => take(i, true)} onrestore={(p) => startRestore(p)} />
+        </div>
+      {/if}
+      {#if offsite}
+        <div class="app-setting bk-wrap">
+          <div class="app-setting__label"><b>{t('View recordings on the storage')}</b><span>{t('Watch, download or delete the video sent there, also from a computer you no longer have.')}</span></div>
+          <button class="vn-btn vn-btn--secondary" onclick={() => (viewing = true)}>{t('View recordings')}</button>
+        </div>
+      {/if}
     </div>
   </section>
+  {/if}
 {/if}
 
 {#if info && draft}
-  <Dialog open={confirmSave} size="sm" title={turningOn ? t('Turn on automatic backup?') : t('Save backup settings?')} onclose={() => (confirmSave = false)}>
+  <Dialog open={confirmSave} size="sm" title={turningOn ? t('Turn on configuration backup?') : t('Save backup settings?')} onclose={() => (confirmSave = false)}>
     <ul class="app-confirm-list">
       {#if draft.folder}<li>{t('Backups go to {name}: {path}', { name: locationName, path: draft.folder })}</li>{/if}
       {#if connected.length}<li>{t('Each backup is also uploaded to {names}.', { names: connectedNames })}</li>{/if}
@@ -449,7 +487,7 @@
     {/snippet}
   </Dialog>
 
-  <Dialog open={confirmOff} size="sm" title={t('Turn off automatic backup?')} onclose={() => (confirmOff = false)}>
+  <Dialog open={confirmOff} size="sm" title={t('Turn off configuration backup?')} onclose={() => (confirmOff = false)}>
     <ul class="app-confirm-list">
       <li><b>{t('No more backups are made until you turn it on again.')}</b></li>
       <li>{info.status.lastSuccessAt ? t('Changes after the last backup ({when}) are not saved anywhere else.', { when: when(info.status.lastSuccessAt) }) : t('There is no backup yet: if this computer fails, the setup is lost.')}</li>
@@ -529,8 +567,10 @@
 <style>
   .bk-good { background: color-mix(in srgb, var(--ok) 14%, transparent); }
   .bk-good :global(svg) { stroke: var(--ok); }
-  .bk-intro { margin-bottom: var(--space-2); }
-  .bk-state { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+  .bk-head { margin: 0; display: flex; align-items: center; gap: var(--space-3); font-size: 15px; font-weight: 600; }
+  .bk-head--row { margin-bottom: var(--space-4); }
+  .bk-from { padding-bottom: var(--space-3); }
+  @media (max-width: 760px) { .bk-wrap { flex-wrap: wrap; } }
   .bk-sub { margin: 0; font-size: 13px; font-weight: 600; }
   .bk-footer { gap: var(--space-2); }
   .bk-step { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 50%; background: var(--brand); color: #fff; font-size: 13px; font-weight: 600; }
@@ -561,7 +601,6 @@
   .bk-files li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--line-100); }
   .bk-files li > span:first-child { flex: 1; min-width: 0; }
   .bk-size { color: var(--text-200); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .bk-restore-line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
   .bk-picked { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--line-100); border-radius: var(--radius-md, 8px); background: var(--bg-100); }
   .bk-picked > span { flex: 1; min-width: 0; }
   .bk-picked small { color: var(--text-200); font-size: 12px; }

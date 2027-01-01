@@ -467,6 +467,23 @@ func (l *Log) hooks() map[string]hook {
 			}
 			return KindBackupConfig, string(p.Kind), map[string]any{"drive": string(p.Kind), "action": "disconnect"}, true
 		},
+		rpc.MethodOffsiteSet: func(c *call) (string, string, map[string]any, bool) {
+			p, ok := decode[rpc.OffsiteSetParams](c.raw)
+			if !ok {
+				return "", "", nil, false
+			}
+			// Never the password.
+			x := p.Config
+			return KindOffsite, string(x.Drive), map[string]any{"action": "set", "enabled": x.Enabled, "drive": string(x.Drive), "groups": x.Groups, "everyday": x.Everyday,
+				"cameras": len(x.Cameras), "keepDays": x.KeepDays, "maxGB": x.MaxGB, "limitMbps": x.LimitMbps, "encrypt": x.Encrypt, "newPassword": p.Password != nil}, true
+		},
+		rpc.MethodOffsiteDelete: func(c *call) (string, string, map[string]any, bool) {
+			r, ok := result[rpc.OffsiteDeleteResult](c.res)
+			if !ok {
+				return "", "", nil, false
+			}
+			return KindOffsite, "", map[string]any{"action": "delete", "files": r.Deleted}, true
+		},
 		rpc.MethodBackupRestore: func(c *call) (string, string, map[string]any, bool) {
 			r, ok := result[rpc.BackupRestoreResult](c.res)
 			if !ok {

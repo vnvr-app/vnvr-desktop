@@ -224,12 +224,16 @@ func statusError(res *http.Response) error {
 	b, _ := io.ReadAll(io.LimitReader(res.Body, 600))
 	text := strings.Join(strings.Fields(string(b)), " ")
 	switch {
+	case res.StatusCode == http.StatusTooManyRequests, res.StatusCode == http.StatusServiceUnavailable,
+		strings.Contains(text, "ateLimitExceeded"):
+		return &BusyError{After: retryAfter(res), text: res.Request.URL.Host + ": " + res.Status}
 	case res.StatusCode == http.StatusUnauthorized:
 		return ErrLogin
 	case res.StatusCode == http.StatusNotFound:
 		return ErrMissing
 	case res.StatusCode == http.StatusInsufficientStorage,
-		strings.Contains(text, "storageQuotaExceeded"), strings.Contains(text, "quotaLimitReached"), strings.Contains(text, "insufficient_space"):
+		strings.Contains(text, "storageQuotaExceeded"), strings.Contains(text, "quotaLimitReached"), strings.Contains(text, "insufficient_space"),
+		strings.Contains(text, "QuotaExceeded"), strings.Contains(text, "cap exceeded"), strings.Contains(text, "StorageFull"):
 		return ErrFull
 	}
 	if len(text) > 200 {
