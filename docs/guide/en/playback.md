@@ -23,7 +23,7 @@ When this computer watches cameras through a [Hub](hub.md), the **Recorder / Thi
 - When a recording ends, VNVR goes on with the next one of the day.
 - A camera that is offline can still be played back from the computer.
 
-The switch appears only when the computer that runs the Hub has a VNVR version with this feature, and your access includes **playback**. On the phone it is called **Recorder / Computer**; update the phone app too.
+The switch appears only when the computer that runs the Hub has VNVR 0.10.0 or later, and your access includes **playback**. On the phone it is called **Recorder / Computer**; update the phone app too.
 
 ## The timeline
 

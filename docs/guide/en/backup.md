@@ -39,11 +39,11 @@ No drive app is needed: VNVR uploads to your account itself, without going throu
 
 VNVR lists only the services your build supports.
 
-### Google Drive, OneDrive, Dropbox
+### Google Drive
 
 Click **Connect**, read the notes and click **Open sign-in page**. Sign in and agree in your browser, then return to VNVR: the line shows your email address.
 
-VNVR can only see files it created itself. Configuration backups are in the **VNVR Backups** folder, recordings in **VNVR Recordings** (for OneDrive and Dropbox, inside the app's own folder).
+VNVR can only see files it created itself. Configuration backups are in the **VNVR Backups** folder, recordings in **VNVR Recordings**.
 
 ### NAS, Nextcloud (WebDAV) and S3
 
