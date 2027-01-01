@@ -63,9 +63,9 @@ func (a *App) normalizeAdd(p *rpc.DevicesAddParams) (model.Device, model.Credent
 		d, err := a.normalizeWebcam(p)
 		return d, model.Credentials{}, err
 	}
-	creds := model.Credentials{Username: p.Username, Password: p.Password}
+	creds := model.Credentials{Username: p.Username, Password: p.Password, VideoKey: p.VideoKey}
 	d := model.Device{Name: strings.TrimSpace(p.Name), Host: strings.TrimSpace(p.Host), Port: p.Port}
-	if utf8.RuneCountInString(d.Name) > 100 || len(p.Username) > 128 || len(p.Password) > 256 {
+	if utf8.RuneCountInString(d.Name) > 100 || len(p.Username) > 128 || len(p.Password) > 256 || len(p.VideoKey) > maxVideoKey {
 		return d, creds, invalid("Invalid parameters")
 	}
 	switch p.Link {
@@ -341,6 +341,11 @@ func (a *App) devicesAdd(ctx context.Context, x *rpc.Session, raw json.RawMessag
 	if d.Info.NoAPI {
 		d.Info.ChannelCount = len(channels)
 	}
+	d.Info.VideoLock = a.lookAtDevice(ctx, &d, drv, t)
+	if l := d.Info.VideoLock; l == model.VideoLockWrong || l == model.VideoLockNeeded && p.AskVideoKey {
+		cause = lockErr(l)
+		return nil, cause
+	}
 	if d.Name == "" {
 		d.Name = info.Model
 		if d.Name == "" {
@@ -429,6 +434,7 @@ func (a *App) removeDevice(ctx context.Context, id string) error {
 	_ = a.d.Vault.Delete(vaultBase + id) // only imported devices have one
 	a.forgetSecurity(ctx, id)
 	a.forgetDiag(id)
+	a.locks.forget(id)
 	a.refreshAlertRules(ctx) // its rules went with it
 	a.log.Info("device removed", "id", id)
 	return nil

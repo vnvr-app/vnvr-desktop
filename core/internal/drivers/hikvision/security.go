@@ -41,6 +41,19 @@ type upnpPorts struct {
 	} `xml:",any"`
 }
 
+// VideoSealed implements drivers.VideoSealer. The document also holds the
+// password itself: it is neither read nor logged.
+func (Driver) VideoSealed(ctx context.Context, t drivers.Target) (on, known bool) {
+	var doc struct {
+		On string `xml:"streamEncrypteEnabled"` // spelled so by the devices
+	}
+	if err := getXML(ctx, httpauth.Client(t), t, isapiEZVIZ, &doc); err != nil {
+		return false, false
+	}
+	s := strings.TrimSpace(doc.On)
+	return isTrue(s), s != ""
+}
+
 // Security implements drivers.SecurityAuditor. It only reads.
 func (Driver) Security(ctx context.Context, t drivers.Target) (*drivers.SecurityReport, error) {
 	c := httpauth.Client(t)

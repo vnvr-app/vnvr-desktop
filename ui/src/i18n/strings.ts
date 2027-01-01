@@ -28,6 +28,10 @@ export const seedStrings = () => [
   t('The vendor cloud does not know this serial number, or the device is offline. Check the serial number and that P2P is on in the device.'),
   t('Could not connect to the device through P2P. Try again, or from another network.'),
   t('The device is not taking sign-ins through P2P at the moment. This does not mean that the password is wrong. Wait a minute, then try again.'),
+  t("This device encrypts its video in a way VNVR cannot open. Turn that encryption off in the device's settings."),
+  t('The recorder refused the request for recordings. Check that this account may play back recordings, then try again.'),
+  t('This device encrypts its video. Enter the stream encryption password.'),
+  t('The stream encryption password is wrong.'),
   t('The camera only accepts SHA-256 sign-in for video, which VNVR cannot play yet. In the camera\'s settings, set RTSP authentication to MD5 (digest), then try again.'),
   t('The camera did not answer. It checks the password before it connects: check the user name and password (the safety code on the label, unless you changed it), and that the camera is online.'),
   // Why a recording folder was refused (lib/errors.ts)

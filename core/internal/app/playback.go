@@ -190,6 +190,11 @@ func (a *App) playbackOpen(ctx context.Context, s *rpc.Session, raw json.RawMess
 		a.log.Warn("playback refused", "device", d.ID, "channel", p.Channel, "stream", p.Stream, "err", noCredentials(err))
 		return nil, playbackErr(err)
 	}
+	if p.Check || d.Info.VideoLock.Shut() {
+		if l := a.lookAtRecording(ctx, d, t, src); l.Shut() {
+			return nil, lockErr(l)
+		}
+	}
 	var rnd [6]byte
 	_, _ = rand.Read(rnd[:])
 	// Same "d<id>c" prefix as live streams, so removing the device ends it too.
@@ -200,10 +205,10 @@ func (a *App) playbackOpen(ctx context.Context, s *rpc.Session, raw json.RawMess
 		a.streamMu.Unlock()
 		return nil, rpc.ErrInternal
 	}
-	if p.Speed > 1 {
+	if p.Speed > 1 || (t.Creds.VideoKey != "" && a.opens(d)) {
 		// go2rtc gets a local URL without credentials; the proxy adds
 		// Scale to PLAY and retimes the RTP (see rtspscale).
-		local, err := a.d.Speed.Register(name, src, rtspscale.Options{Speed: p.Speed, Retime: retimeSpeed})
+		local, err := a.d.Speed.Register(name, src, rtspscale.Options{Speed: p.Speed, Retime: retimeSpeed, Key: t.Creds.VideoKey})
 		if err != nil {
 			a.streamMu.Unlock()
 			return nil, err

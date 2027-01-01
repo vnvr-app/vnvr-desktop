@@ -41,6 +41,8 @@ const (
 type Credentials struct {
 	Username string `json:"-"`
 	Password string `json:"-"`
+	// VideoKey is the password of the device's stream encryption; empty for none.
+	VideoKey string `json:"-"`
 }
 
 // DeviceInfo is what a driver learns from Probe.
@@ -57,6 +59,24 @@ type DeviceInfo struct {
 	// Removed are the channels the user took out of the device: its channel
 	// list leaves them out, also after it is read again.
 	Removed []int `json:"removed,omitempty"`
+	// VideoLock tells whether the device encrypts its video.
+	VideoLock VideoLock `json:"videoLock,omitempty"`
+}
+
+// VideoLock is what is known of a device's stream encryption.
+type VideoLock string
+
+const (
+	VideoLockNone    VideoLock = ""        // not encrypted, or not known to be
+	VideoLockOpen    VideoLock = "open"    // encrypted, and the password opens it
+	VideoLockNeeded  VideoLock = "needed"  // encrypted, no password given
+	VideoLockWrong   VideoLock = "wrong"   // encrypted, the password does not open it
+	VideoLockForeign VideoLock = "foreign" // encrypted in a way VNVR cannot open
+)
+
+// Shut reports that the video cannot be shown.
+func (l VideoLock) Shut() bool {
+	return l == VideoLockNeeded || l == VideoLockWrong || l == VideoLockForeign
 }
 
 // StreamInfo describes one stream of a channel, when the device reports it.
