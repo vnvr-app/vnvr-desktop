@@ -77,8 +77,8 @@ func (s *service) Execute(_ []string, req <-chan svc.ChangeRequest, status chan<
 				cancel()
 				if err := <-done; err != nil {
 					s.log.Error("vnvr-core stopped with an error", "err", err)
-					return true, 1
 				}
+				// Asked to stop: a failure here would start it again.
 				return false, 0
 			}
 		case err := <-done:
