@@ -37,7 +37,11 @@ func (Driver) Probe(ctx context.Context, t drivers.Target) (*model.DeviceInfo, e
 		if _, _, rerr := rtspStreams(ctx, t); rerr != nil {
 			return nil, rerr
 		}
-		return &model.DeviceInfo{Vendor: model.VendorDahua, ChannelCount: 1}, nil
+		info := &model.DeviceInfo{Vendor: model.VendorDahua, ChannelCount: 1, NoAPI: true}
+		if hasOwnPort(t) {
+			ownPortInfo(ctx, t, info)
+		}
+		return info, nil
 	}
 	if err != nil {
 		return nil, err
@@ -53,34 +57,39 @@ func (Driver) Probe(ctx context.Context, t drivers.Target) (*model.DeviceInfo, e
 	} else if !errors.Is(err, drivers.ErrUnsupported) {
 		return nil, err
 	}
-	chans, err := channels(ctx, c, t)
-	if err != nil {
+	chans, err := channels(ctx, cgiAsker(c, t))
+	if err != nil && !errors.Is(err, drivers.ErrUnsupported) {
 		return nil, err
 	}
-	info.ChannelCount = len(chans)
+	info.ChannelCount = max(len(chans), 1)
 	return info, nil
 }
 
 // Channels implements drivers.Driver.
 func (Driver) Channels(ctx context.Context, t drivers.Target) ([]model.Channel, error) {
-	out, err := channels(ctx, httpauth.Client(t), t)
+	out, err := channels(ctx, cgiAsker(httpauth.Client(t), t))
 	if cgiOff(err) {
-		main, sub, rerr := rtspStreams(ctx, t)
-		if rerr != nil {
-			return nil, rerr
+		if hasOwnPort(t) {
+			if list, oerr := ownPortChannels(ctx, t); oerr == nil {
+				return list, nil
+			}
 		}
-		return []model.Channel{{Index: 1, Name: "Channel 1", Online: true, Main: main, Sub: sub}}, nil
+		list, rerr := rtspChannels(ctx, t)
+		if rerr != nil && errors.Is(err, drivers.ErrUnsupported) && !errors.Is(rerr, drivers.ErrAuth) {
+			return nil, err // it answers HTTP: the caller goes by the count
+		}
+		return list, rerr
 	}
 	return out, err
 }
 
-func channels(ctx context.Context, c *http.Client, t drivers.Target) ([]model.Channel, error) {
-	count, recorder, err := channelCount(ctx, c, t)
+func channels(ctx context.Context, ask asker) ([]model.Channel, error) {
+	count, recorder, err := channelCount(ctx, ask)
 	if err != nil {
 		return nil, err
 	}
 
-	titles, err := getKV(ctx, c, t, "/cgi-bin/configManager.cgi?action=getConfig&name=ChannelTitle")
+	titles, err := ask(ctx, "/cgi-bin/configManager.cgi?action=getConfig&name=ChannelTitle")
 	if err != nil && !errors.Is(err, drivers.ErrUnsupported) {
 		return nil, err
 	}
@@ -96,13 +105,17 @@ func channels(ctx context.Context, c *http.Client, t drivers.Target) ([]model.Ch
 			count = max(count, i+1)
 		}
 	}
-	if count == 0 {
+	none := count == 0
+	if none {
 		count = 1 // a camera that answers none of the above
 	}
 	// Codecs and resolutions from the encode config.
-	enc, err := getKV(ctx, c, t, "/cgi-bin/configManager.cgi?action=getConfig&name=Encode")
+	enc, err := ask(ctx, "/cgi-bin/configManager.cgi?action=getConfig&name=Encode")
 	if err != nil && !errors.Is(err, drivers.ErrUnsupported) {
 		return nil, err
+	}
+	if none && len(enc) == 0 {
+		return nil, fmt.Errorf("%w: nothing about its channels", drivers.ErrUnsupported)
 	}
 	// A hybrid recorder counts its network and its analog inputs apart, so
 	// the count can leave some out: every channel with video set up counts.
@@ -130,7 +143,7 @@ func channels(ctx context.Context, c *http.Client, t drivers.Target) ([]model.Ch
 	}
 
 	// Connection state of remote channels (recorders only). [CẦN KIỂM CHỨNG]
-	states, err := getKV(ctx, c, t, "/cgi-bin/LogicDeviceManager.cgi?action=getCameraState&uniqueChannels[0]=-1")
+	states, err := ask(ctx, "/cgi-bin/LogicDeviceManager.cgi?action=getCameraState&uniqueChannels[0]=-1")
 	if err != nil && !errors.Is(err, drivers.ErrUnsupported) {
 		return nil, err
 	}
@@ -195,7 +208,7 @@ func channels(ctx context.Context, c *http.Client, t drivers.Target) ([]model.Ch
 		if out[i].Main.Codec == "" && out[i].Sub.Codec == "" {
 			continue
 		}
-		caps, err := getKV(ctx, c, t, "/cgi-bin/ptz.cgi?action=getCurrentProtocolCaps&channel="+strconv.Itoa(i+1))
+		caps, err := ask(ctx, "/cgi-bin/ptz.cgi?action=getCurrentProtocolCaps&channel="+strconv.Itoa(i+1))
 		if err != nil {
 			// The channels a hybrid did not count are not worth failing for.
 			if errors.Is(err, drivers.ErrUnsupported) || i >= counted && errors.Is(err, drivers.ErrUnreachable) {
@@ -233,8 +246,8 @@ func withVideo(enc map[string]string) map[int]bool {
 // channelCount asks for the number of remote (IP) inputs, then local inputs.
 // It returns 0 when neither is known. A device with network inputs, or with
 // several inputs, is a recorder.
-func channelCount(ctx context.Context, c *http.Client, t drivers.Target) (n int, recorder bool, err error) {
-	kv, err := getKV(ctx, c, t, "/cgi-bin/magicBox.cgi?action=getProductDefinition&name=MaxRemoteInputChannels")
+func channelCount(ctx context.Context, ask asker) (n int, recorder bool, err error) {
+	kv, err := ask(ctx, "/cgi-bin/magicBox.cgi?action=getProductDefinition&name=MaxRemoteInputChannels")
 	if err != nil && !errors.Is(err, drivers.ErrUnsupported) {
 		return 0, false, err
 	}
@@ -242,7 +255,7 @@ func channelCount(ctx context.Context, c *http.Client, t drivers.Target) (n int,
 	if n > 0 {
 		return n, true, nil
 	}
-	kv, err = getKV(ctx, c, t, "/cgi-bin/devVideoInput.cgi?action=getCollect")
+	kv, err = ask(ctx, "/cgi-bin/devVideoInput.cgi?action=getCollect")
 	if err != nil && !errors.Is(err, drivers.ErrUnsupported) {
 		return 0, false, err
 	}
@@ -286,6 +299,13 @@ func (Driver) Snapshot(ctx context.Context, t drivers.Target, channel int) ([]by
 		return nil, fmt.Errorf("dahua: snapshot is not a JPEG")
 	}
 	return r.Body, nil
+}
+
+// cgiAsker is getKV for one device.
+func cgiAsker(c *http.Client, t drivers.Target) asker {
+	return func(ctx context.Context, pathQuery string) (map[string]string, error) {
+		return getKV(ctx, c, t, pathQuery)
+	}
 }
 
 // getKV fetches a CGI text response of key=value lines.
@@ -348,8 +368,14 @@ func check(r *httpauth.Response) error {
 		return fmt.Errorf("%w: user lacks permission", drivers.ErrAuth)
 	case r.Status == http.StatusBadRequest, r.Status == http.StatusNotFound, r.Status == http.StatusNotImplemented:
 		return drivers.ErrUnsupported
+	case r.Status >= 300 && r.Status < 400:
+		// The device sends everybody on from its HTTP port, mostly to HTTPS
+		// ("Enable Redirect"), before it looks at the login. The client has
+		// tried HTTPS by now: CGI is as good as off, while RTSP still answers.
+		return fmt.Errorf("%w: its HTTP port redirects", drivers.ErrUnsupported)
 	case r.Status >= 200 && r.Status < 300:
-		if strings.HasPrefix(strings.TrimSpace(body), "error") {
+		// "<": the page of a web server that is not the device's CGI.
+		if b := strings.TrimSpace(body); strings.HasPrefix(b, "error") || strings.HasPrefix(b, "<") {
 			return drivers.ErrUnsupported
 		}
 		return nil

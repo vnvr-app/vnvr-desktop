@@ -181,11 +181,12 @@ html, body { overflow: hidden; }
 .app-tile--empty { border: 1px dashed var(--line-100); background: transparent; box-sizing: border-box; }
 .app-tile--empty .vn-tile__state { color: var(--ink-subtle); }
 .app-tile__state--login svg { stroke: var(--warn); opacity: 1; }
+.app-tile__state--sealed span { text-align: center; padding: 0 var(--space-2); }
 .app-tile__state--login small { font-size: 11px; opacity: .8; text-align: center; padding: 0 var(--space-2); }
 .app-tile.app-tile--empty .vn-tile__state span { background: none; padding: 0; font-weight: 500; }
 .app-tile.app-tile--empty .vn-tile__state svg { width: 22px; height: 22px; opacity: .7; }
 .app-tile__state--failed small, .app-tile__state--off small { font-size: 11px; line-height: 1.35; opacity: .8; text-align: center; padding: 0 var(--space-2); }
-.app-tile__state--failed button { pointer-events: auto; z-index: 2; }
+.app-tile__state--failed button, .app-tile__state--sealed button { pointer-events: auto; z-index: 2; }
 .app-spin { animation: app-spin 1s linear infinite; }
 @keyframes app-spin { to { transform: rotate(360deg); } }
 
@@ -239,6 +240,7 @@ html, body { overflow: hidden; }
 .app-tree__name { min-width: 0; overflow-wrap: anywhere; }
 .app-tree__text { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; }
 .app-tree__text small { margin-left: 0; font-family: var(--font-mono); font-size: 11px; font-weight: 500; color: var(--ink-subtle); overflow-wrap: anywhere; }
+.app-tree__text .app-tree__from { font-family: inherit; font-size: 12px; }
 .app-tree__group { align-items: flex-start; }
 .app-tree__group .app-tree__chev { margin-top: 2px; flex: none; }
 .app-tree__row { align-items: flex-start; }

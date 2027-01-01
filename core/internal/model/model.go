@@ -41,6 +41,8 @@ const (
 type Credentials struct {
 	Username string `json:"-"`
 	Password string `json:"-"`
+	// VideoKey is the password of the device's stream encryption; empty for none.
+	VideoKey string `json:"-"`
 }
 
 // DeviceInfo is what a driver learns from Probe.
@@ -50,9 +52,31 @@ type DeviceInfo struct {
 	Serial       string `json:"serial,omitempty"`
 	Firmware     string `json:"firmware,omitempty"`
 	ChannelCount int    `json:"channelCount"`
+	// NoAPI: the device's HTTP API did not answer, so what is known comes from
+	// its video port alone (no model, names or events; perhaps not every
+	// channel).
+	NoAPI bool `json:"noApi,omitempty"`
 	// Removed are the channels the user took out of the device: its channel
 	// list leaves them out, also after it is read again.
 	Removed []int `json:"removed,omitempty"`
+	// VideoLock tells whether the device encrypts its video.
+	VideoLock VideoLock `json:"videoLock,omitempty"`
+}
+
+// VideoLock is what is known of a device's stream encryption.
+type VideoLock string
+
+const (
+	VideoLockNone    VideoLock = ""        // not encrypted, or not known to be
+	VideoLockOpen    VideoLock = "open"    // encrypted, and the password opens it
+	VideoLockNeeded  VideoLock = "needed"  // encrypted, no password given
+	VideoLockWrong   VideoLock = "wrong"   // encrypted, the password does not open it
+	VideoLockForeign VideoLock = "foreign" // encrypted in a way VNVR cannot open
+)
+
+// Shut reports that the video cannot be shown.
+func (l VideoLock) Shut() bool {
+	return l == VideoLockNeeded || l == VideoLockWrong || l == VideoLockForeign
 }
 
 // StreamInfo describes one stream of a channel, when the device reports it.
@@ -100,10 +124,19 @@ type Device struct {
 	Remote *RemoteRef `json:"remote,omitempty"`
 }
 
-// Group is a user-made group of separate cameras, shown like a recorder.
+// Group is a user-made group of cameras, shown like a recorder. A separate
+// camera names its one group in Device.GroupID. Channels are those of
+// recorders: they stay in their recorder too, and may be in several groups.
 type Group struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID       string         `json:"id"`
+	Name     string         `json:"name"`
+	Channels []GroupChannel `json:"channels,omitempty"`
+}
+
+// GroupChannel is one channel of a recorder in a group.
+type GroupChannel struct {
+	DeviceID string `json:"deviceId"`
+	Channel  int    `json:"channel"`
 }
 
 // RemoteRef names the Hub a remote device belongs to.

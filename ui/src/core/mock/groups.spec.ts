@@ -51,6 +51,29 @@ describe('device edit and camera groups (mock)', () => {
     expect(await code(c.removeGroup(g.id))).toBe(ErrorCode.NotFound);
   });
 
+  it('puts channels of recorders in groups; they stay in their recorder', async () => {
+    const c = setup();
+    const devices = await c.listDevices();
+    const nvr = devices[0];
+    const cam = devices.find((d) => d.channels.length === 1)!;
+    const g = await c.addGroup('Cửa', [cam.id], [{ deviceId: nvr.id, channel: 2 }]);
+    const night = await c.addGroup('Đêm', [], [{ deviceId: nvr.id, channel: 2 }]);
+    expect(await code(c.updateGroup(g.id, 'Cửa', [{ deviceId: nvr.id, channel: 99 }]))).toBe(ErrorCode.NotFound);
+    expect(await code(c.updateGroup(g.id, 'Cửa', [{ deviceId: cam.id, channel: 1 }]))).toBe(ErrorCode.NotFound);
+    await c.updateGroup(g.id, 'Cổng', [{ deviceId: nvr.id, channel: 1 }, { deviceId: nvr.id, channel: 2 }]);
+    let r = await c.listDevicesAndGroups();
+    expect(r.groups.map((x) => [x.name, x.channels?.map((y) => y.channel)])).toEqual([['Cổng', [1, 2]], ['Đêm', [2]]]);
+    expect(r.devices[0].channels.length).toBe(nvr.channels.length);
+    // The interface passes its reactive (proxied) lists.
+    await c.updateGroup(g.id, 'Cửa', new Proxy(r.groups[0].channels!.map((x) => new Proxy(x, {})), {}));
+    await c.renameGroup(g.id, 'Cửa');
+    expect((await c.listDevicesAndGroups()).groups[0].channels).toHaveLength(2);
+    await c.removeDevice(nvr.id);
+    r = await c.listDevicesAndGroups();
+    expect(r.groups.map((x) => x.channels)).toEqual([undefined, undefined]);
+    await c.removeGroup(night.id);
+  });
+
   it('keeps how the cameras of a recorder were arranged', async () => {
     const c = setup();
     const [nvr] = await c.listDevices();

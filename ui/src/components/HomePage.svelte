@@ -21,7 +21,7 @@
   import Folder from '@lucide/svelte/icons/folder';
   import Cctv from '@lucide/svelte/icons/cctv';
   import DeviceMenu, { type MenuTarget } from './DeviceMenu.svelte';
-  import { groupUnitId, treeEntries } from '../lib/device-tree.ts';
+  import { groupUnitId, isCamera, treeEntries, type GroupCamera } from '../lib/device-tree.ts';
   import { deviceAddress } from '../lib/device-form.ts';
   import type { Channel } from '../core/index.ts';
 
@@ -30,7 +30,7 @@
   // the first of them was added. Manage opens the same menu as on Live.
   type HomeSection =
     | { kind: 'device'; device: Device }
-    | { kind: 'group'; id: string; name: string; cameras: Device[] }
+    | { kind: 'group'; id: string; name: string; cameras: GroupCamera[] }
     | { kind: 'alone'; cameras: Device[] };
   const sections = $derived.by(() => {
     const out: HomeSection[] = [];
@@ -109,7 +109,7 @@
   <button class="vn-btn vn-btn--ghost vn-btn--icon" title={t('Manage {name}', { name })} aria-label={t('Manage {name}', { name })} aria-haspopup="menu" onclick={(e) => openMenu(e, m)}><Settings2 /></button>
 {/snippet}
 
-{#snippet card(d: Device, c: Channel, m: MenuTarget)}
+{#snippet card(d: Device, c: Channel, m: MenuTarget, inGroup = false)}
   {@const key = keyOf(d.id, c.index)}
   {@const th = thumbs[key]}
   {@const camera = d.channels.length === 1}
@@ -127,7 +127,7 @@
           <ImageOff />
         {/if}
       </span>
-      <span class="app-home__name"><b>{name}</b><span>{camera ? (d.remote ? d.remote.hubName : deviceAddress(d, t).text) : `CH${String(c.index).padStart(2, '0')}`}</span></span>
+      <span class="app-home__name"><b>{name}</b><span>{camera ? (d.remote ? d.remote.hubName : deviceAddress(d, t).text) : `${inGroup ? `${d.name} · ` : ''}CH${String(c.index).padStart(2, '0')}`}</span></span>
     </button>
     <button class="app-home__manage" title={t('Manage {name}', { name })} aria-label={t('Manage {name}', { name })} aria-haspopup="menu" onclick={(e) => openMenu(e, m)}><Settings2 size={15} /></button>
   </div>
@@ -179,7 +179,7 @@
           </div>
           {#if sec.cameras.length}
             <div class="app-home__grid">
-              {#each sec.cameras as d (d.id)}{@render card(d, d.channels[0], { unit, camera: d.id })}{/each}
+              {#each sec.cameras as { device: d, channel: c } (keyOf(d.id, c.index))}{@render card(d, c, isCamera(d) ? { unit, camera: d.id } : { unit: d.id, channel: c.index }, true)}{/each}
             </div>
           {:else}
             <button class="vn-btn vn-btn--soft app-home__empty" onclick={() => app.openGroupDialog({ groupId: sec.id })}><Plus />{t('No cameras yet. Choose cameras')}</button>

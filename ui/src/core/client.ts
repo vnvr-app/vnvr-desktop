@@ -30,6 +30,7 @@ import {
   type DiagReport,
   type DiagReportParams,
   type DeviceGroup,
+  type GroupChannel,
   type NetHost,
   type ToolsConnectParams,
   type ToolsConnectResult,
@@ -182,6 +183,9 @@ export interface Transport {
   subscribe(fn: (n: Notification) => void): () => void;
 }
 
+/** A copy without the reactive wrapper the interface keeps its lists in. */
+const plain = ({ deviceId, channel }: GroupChannel): GroupChannel => ({ deviceId, channel });
+
 export class RpcError extends Error {
   readonly code: number;
   /** Values for the placeholders of `message` (an English t() key), when the core sends them. */
@@ -253,12 +257,17 @@ export class CoreClient {
     await this.call('devices.order.set', { unitId, keys });
   }
 
-  async addGroup(name: string, deviceIds?: string[]): Promise<DeviceGroup> {
-    return (await this.call('groups.add', deviceIds?.length ? { name, deviceIds } : { name })).group;
+  async addGroup(name: string, deviceIds: string[] = [], channels: GroupChannel[] = []): Promise<DeviceGroup> {
+    return (await this.call('groups.add', { name, ...(deviceIds.length ? { deviceIds } : {}), ...(channels.length ? { channels: channels.map(plain) } : {}) })).group;
   }
 
   async renameGroup(groupId: string, name: string): Promise<DeviceGroup> {
     return (await this.call('groups.update', { groupId, name })).group;
+  }
+
+  /** Name of a group and the channels of recorders in it (replaces them). */
+  async updateGroup(groupId: string, name: string, channels: GroupChannel[]): Promise<DeviceGroup> {
+    return (await this.call('groups.update', { groupId, name, channels: channels.map(plain) })).group;
   }
 
   async removeGroup(groupId: string): Promise<void> {

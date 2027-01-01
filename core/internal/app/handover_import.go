@@ -539,6 +539,9 @@ func (a *App) planChange(it *planItem, cur model.Device, was *receivedDevice) er
 	switch pw := in.creds.Password; {
 	case moved || newUser || rtspMoved:
 		nc = in.creds
+		if !moved {
+			nc.VideoKey = curCreds.VideoKey // typed here, for this device
+		}
 	case pw != "" && pw != baseCreds.Password:
 		nc.Password = pw
 	}

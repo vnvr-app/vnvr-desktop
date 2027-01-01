@@ -89,6 +89,7 @@ type videoInputList struct {
 		ID      int    `xml:"id"`
 		Name    string `xml:"name"`
 		Enabled string `xml:"videoInputEnabled"`
+		ResDesc string `xml:"resDesc"`
 	} `xml:"VideoInputChannel"`
 }
 
@@ -110,51 +111,62 @@ type streamingChannelList struct {
 
 func channels(ctx context.Context, c *http.Client, t drivers.Target) ([]model.Channel, error) {
 	byIdx := map[int]*model.Channel{}
-	listed := false // a channel list (InputProxy or video inputs) was read
 
-	// Recorders: IP channels behind InputProxy, with their connection state.
+	// IP channels. A Turbo HD DVR answers this with an empty list, not an error.
 	var proxies proxyChannelList
 	err := getXML(ctx, c, t, "/ISAPI/ContentMgmt/InputProxy/channels", &proxies)
+	recorder := err == nil
 	switch {
 	case err == nil:
-		listed = true
 		for _, p := range proxies.Channels {
 			if p.ID < 1 || p.ID > maxChannel {
 				continue
 			}
 			byIdx[p.ID] = &model.Channel{Index: p.ID, Name: strings.TrimSpace(p.Name)}
 		}
-		var st proxyStatusList
-		if err := getXML(ctx, c, t, "/ISAPI/ContentMgmt/InputProxy/channels/status", &st); err == nil {
-			for _, s := range st.Status {
-				if ch := byIdx[s.ID]; ch != nil {
-					ch.Online = isTrue(s.Online) || strings.EqualFold(s.Detect, "connect")
+		if len(byIdx) > 0 {
+			var st proxyStatusList
+			if err := getXML(ctx, c, t, "/ISAPI/ContentMgmt/InputProxy/channels/status", &st); err == nil {
+				for _, s := range st.Status {
+					if ch := byIdx[s.ID]; ch != nil {
+						ch.Online = isTrue(s.Online) || strings.EqualFold(s.Detect, "connect")
+					}
 				}
-			}
-		} else if !errors.Is(err, drivers.ErrUnsupported) {
-			return nil, err
-		} else {
-			for _, ch := range byIdx {
-				ch.Online = true // state unknown: let go2rtc try
+			} else if !errors.Is(err, drivers.ErrUnsupported) {
+				return nil, err
+			} else {
+				for _, ch := range byIdx {
+					ch.Online = true // state unknown: let go2rtc try
+				}
 			}
 		}
 	case errors.Is(err, drivers.ErrUnsupported):
-		// Cameras (and analog inputs): local video inputs are always online.
-		var vi videoInputList
-		err := getXML(ctx, c, t, "/ISAPI/System/Video/inputs/channels", &vi)
-		if err != nil && !errors.Is(err, drivers.ErrUnsupported) {
-			return nil, err
-		}
-		listed = err == nil && len(vi.Inputs) > 0
-		for _, in := range vi.Inputs {
-			if in.ID < 1 || in.ID > maxChannel {
-				continue
-			}
-			byIdx[in.ID] = &model.Channel{Index: in.ID, Name: strings.TrimSpace(in.Name), Online: in.Enabled == "" || isTrue(in.Enabled)}
-		}
 	default:
 		return nil, err
 	}
+
+	// Local inputs: a camera, or the analog/TVI ports of a DVR. Hybrid
+	// recorders number these with the same ids as the IP channels.
+	hasIP := len(byIdx) > 0
+	unproven := map[int]bool{} // inputs beside IP channels, until a stream shows they are real
+	var vi videoInputList
+	err = getXML(ctx, c, t, "/ISAPI/System/Video/inputs/channels", &vi)
+	if err != nil && !errors.Is(err, drivers.ErrUnsupported) && len(byIdx) == 0 {
+		return nil, err
+	}
+	if err == nil {
+		for _, in := range vi.Inputs {
+			if in.ID < 1 || in.ID > maxChannel || byIdx[in.ID] != nil {
+				continue
+			}
+			online := (in.Enabled == "" || isTrue(in.Enabled)) && !noVideo(in.ResDesc)
+			byIdx[in.ID] = &model.Channel{Index: in.ID, Name: strings.TrimSpace(in.Name), Online: online}
+			if hasIP {
+				unproven[in.ID] = true
+			}
+		}
+	}
+	listed := len(byIdx) > 0 // a channel list was read; otherwise streams may name the channels
 
 	// Codecs and resolutions of <ch>01 (main) and <ch>02 (sub).
 	var sc streamingChannelList
@@ -164,6 +176,7 @@ func channels(ctx context.Context, c *http.Client, t drivers.Target) ([]model.Ch
 	}
 	for _, s := range sc.Channels {
 		idx, kind := s.ID/100, s.ID%100
+		delete(unproven, idx)
 		ch := byIdx[idx]
 		if ch == nil {
 			if listed || idx < 1 || idx > maxChannel {
@@ -185,7 +198,12 @@ func channels(ctx context.Context, c *http.Client, t drivers.Target) ([]model.Ch
 		}
 	}
 
-	if len(byIdx) == 0 && !listed {
+	// A recorder may list all its slots as inputs: one without a stream is empty.
+	for idx := range unproven {
+		delete(byIdx, idx)
+	}
+
+	if len(byIdx) == 0 && !recorder {
 		// Nothing listed at all: a camera with a minimal ISAPI. Assume one channel.
 		byIdx[1] = &model.Channel{Index: 1, Online: true}
 	}
@@ -272,6 +290,20 @@ type responseStatus struct {
 	UnlockTime    int    `xml:"unlockTime"`
 }
 
+// reason is the device's own word for a refusal, safe to log.
+func (rs responseStatus) reason() string {
+	s := strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {
+			return r
+		}
+		return -1
+	}, rs.SubStatusCode)
+	if s == "" {
+		return "no reason given"
+	}
+	return s[:min(len(s), 40)]
+}
+
 // check maps an ISAPI HTTP status to the driver errors.
 func check(r *httpauth.Response) error {
 	if r.Status >= 200 && r.Status < 300 {
@@ -302,10 +334,14 @@ func check(r *httpauth.Response) error {
 			return drivers.ErrUnsupported
 		}
 	}
-	return fmt.Errorf("hikvision: unexpected HTTP status %d", r.Status)
+	return fmt.Errorf("hikvision: %w: HTTP status %d, %s", drivers.ErrRefused, r.Status, rs.reason())
 }
 
 func isTrue(s string) bool { return strings.EqualFold(strings.TrimSpace(s), "true") }
+
+func noVideo(res string) bool {
+	return strings.EqualFold(strings.TrimSpace(res), "NO VIDEO")
+}
 
 func codec(s string) string {
 	s = strings.ToUpper(strings.TrimSpace(s))

@@ -1,6 +1,7 @@
 // The device list on the left of Live: recorders with their channels, camera
-// groups (separate cameras the user gathered, shown like a recorder) and
-// cameras on their own (one row, under their own name).
+// groups (cameras the user gathered, shown like a recorder) and cameras on
+// their own (one row, under their own name). A separate camera moves into its
+// group; a channel of a recorder shows both there and under its recorder.
 
 import type { Channel, Device, DeviceGroup } from '../core/types.ts';
 import { fold } from './treeFilter.ts';
@@ -11,7 +12,7 @@ export const GROUP_PREFIX = 'g:';
 export const groupUnitId = (groupId: string): string => GROUP_PREFIX + groupId;
 export const isGroupUnit = (id: string | null | undefined): boolean => !!id && id.startsWith(GROUP_PREFIX);
 
-/** A camera: a device with one channel (an RTSP link, a single IP camera). Only cameras join a group. */
+/** A camera: a device with one channel (an RTSP link, a single IP camera). A recorder joins groups channel by channel. */
 export const isCamera = (d: Pick<Device, 'channels'>): boolean => d.channels.length === 1;
 
 /**
@@ -23,11 +24,17 @@ export function soloNames(devices: Device[]): Device[] {
   return devices.map((d) => (isCamera(d) && d.channels[0].name !== d.name ? { ...d, channels: [{ ...d.channels[0], name: d.name }] } : d));
 }
 
+/** A camera in a group: a separate one, or a channel of a recorder. */
+export interface GroupCamera {
+  device: Device;
+  channel: Channel;
+}
+
 export type TreeEntry =
   /** A recorder (or a device of another Hub), with the channels shown. */
   | { kind: 'device'; device: Device; channels: Channel[] }
   /** A camera group with the cameras shown (all of them when not filtering). */
-  | { kind: 'group'; group: DeviceGroup; cameras: Device[] }
+  | { kind: 'group'; group: DeviceGroup; cameras: GroupCamera[] }
   /** A camera on its own. */
   | { kind: 'camera'; device: Device };
 
@@ -35,31 +42,40 @@ export type TreeEntry =
 const groupOf = (d: Device, groups: Map<string, DeviceGroup>): DeviceGroup | undefined =>
   d.groupId && !d.remote && isCamera(d) ? groups.get(d.groupId) : undefined;
 
+/** The groups with their cameras: separate ones and channels, in the order of the devices. */
+function gather(devices: Device[], groups: DeviceGroup[]): Map<string, GroupCamera[]> {
+  const byId = new Map(groups.map((g) => [g.id, g]));
+  const out = new Map<string, GroupCamera[]>(groups.map((g) => [g.id, []]));
+  const wanted = groups.map((g) => ({ to: out.get(g.id)!, keys: new Set((g.channels ?? []).map((c) => keyOf(c.deviceId, c.channel))) }));
+  for (const device of devices) {
+    if (device.remote) continue;
+    const own = groupOf(device, byId);
+    if (own) out.get(own.id)!.push({ device, channel: device.channels[0] });
+    if (isCamera(device)) continue;
+    for (const channel of device.channels) {
+      for (const w of wanted) if (w.keys.has(keyOf(device.id, channel.index))) w.to.push({ device, channel });
+    }
+  }
+  return out;
+}
+
 /**
  * The list in order: each recorder and camera where it was added; a group
- * where its first camera was added; empty groups last, in the order made.
+ * where its first camera was added (after the recorder, for a channel); empty
+ * groups last, in the order made.
  */
 export function treeEntries(devices: Device[], groups: DeviceGroup[]): TreeEntry[] {
   const byId = new Map(groups.map((g) => [g.id, g]));
+  const cameras = gather(devices, groups);
   const out: TreeEntry[] = [];
-  const placed = new Map<string, Extract<TreeEntry, { kind: 'group' }>>();
   for (const d of devices) {
-    const g = groupOf(d, byId);
-    if (g) {
-      let e = placed.get(g.id);
-      if (!e) {
-        e = { kind: 'group', group: g, cameras: [] };
-        placed.set(g.id, e);
-        out.push(e);
-      }
-      e.cameras.push(d);
-    } else if (isCamera(d)) {
-      out.push({ kind: 'camera', device: d });
-    } else {
-      out.push({ kind: 'device', device: d, channels: d.channels });
+    if (!groupOf(d, byId)) out.push(isCamera(d) ? { kind: 'camera', device: d } : { kind: 'device', device: d, channels: d.channels });
+    for (const g of groups) {
+      const list = cameras.get(g.id)!;
+      if (list[0]?.device === d) out.push({ kind: 'group', group: g, cameras: list });
     }
   }
-  for (const g of groups) if (!placed.has(g.id)) out.push({ kind: 'group', group: g, cameras: [] });
+  for (const g of groups) if (!cameras.get(g.id)!.length) out.push({ kind: 'group', group: g, cameras: [] });
   return out;
 }
 
@@ -72,14 +88,13 @@ export function arrange(entries: TreeEntry[], order: Record<string, string[]>): 
   };
   return entries.map((e) => {
     if (e.kind === 'device') return { ...e, channels: sorted(e.channels, (c) => keyOf(e.device.id, c.index), order[e.device.id]) };
-    if (e.kind === 'group') return { ...e, cameras: sorted(e.cameras, (d) => keyOf(d.id, d.channels[0].index), order[groupUnitId(e.group.id)]) };
+    if (e.kind === 'group') return { ...e, cameras: sorted(e.cameras, (c) => keyOf(c.device.id, c.channel.index), order[groupUnitId(e.group.id)]) };
     return e;
   });
 }
 
 /** Cameras of a group, in the order added. */
-export const groupCameras = (devices: Device[], groupId: string): Device[] =>
-  devices.filter((d) => d.groupId === groupId && !d.remote && isCamera(d));
+export const groupCameras = (devices: Device[], group: DeviceGroup): GroupCamera[] => gather(devices, [group]).get(group.id)!;
 
 /**
  * Entries that match q (see treeFilter.ts): a recorder or group whose name
@@ -98,7 +113,7 @@ export function filterTree(entries: TreeEntry[], q: string): TreeEntry[] {
       if (all(e.group.name)) out.push(e);
       else {
         const own = fold(e.group.name);
-        const cameras = e.cameras.filter((d) => words.every((w) => fold(`${d.name} ${d.host}`).includes(w) || own.includes(w)));
+        const cameras = e.cameras.filter(({ device: d, channel: c }) => words.every((w) => fold(`${c.name} ${d.name} ${d.host}`).includes(w) || own.includes(w)));
         if (cameras.length) out.push({ ...e, cameras });
       }
     } else {
@@ -118,5 +133,13 @@ export function filterTree(entries: TreeEntry[], q: string): TreeEntry[] {
   return out;
 }
 
-/** Cameras shown under an entry, for the "found" count. */
-export const entryCount = (e: TreeEntry): number => (e.kind === 'camera' ? 1 : e.kind === 'group' ? e.cameras.length : e.channels.length);
+/** Cameras shown in the list, for the "found" count: one that is also in groups counts once. */
+export function cameraCount(entries: TreeEntry[]): number {
+  const keys = new Set<string>();
+  for (const e of entries) {
+    if (e.kind === 'device') for (const c of e.channels) keys.add(keyOf(e.device.id, c.index));
+    else if (e.kind === 'group') for (const c of e.cameras) keys.add(keyOf(c.device.id, c.channel.index));
+    else keys.add(keyOf(e.device.id, e.device.channels[0]?.index ?? 1));
+  }
+  return keys.size;
+}

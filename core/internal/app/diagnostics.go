@@ -101,6 +101,7 @@ func userKind(name string) string {
 
 func hideLogin(s *diag.Scrubber, c model.Credentials) {
 	s.Hide(c.Password, "[password]")
+	s.Hide(c.VideoKey, "[password]")
 	if userKind(c.Username) == "other" {
 		s.Hide(c.Username, "[user]")
 	}
@@ -127,11 +128,9 @@ func (a *App) hideDevice(ctx context.Context, s *diag.Scrubber, d *model.Device)
 	for _, c := range d.Channels {
 		name(c.Name)
 	}
-	if d.GroupID != "" {
-		for _, g := range a.listGroups(ctx) {
-			if g.ID == d.GroupID {
-				name(g.Name)
-			}
+	for _, g := range a.listGroups(ctx, []model.Device{*d}) {
+		if g.ID == d.GroupID || len(g.Channels) > 0 {
+			name(g.Name)
 		}
 	}
 }

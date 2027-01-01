@@ -34,6 +34,9 @@ type Target struct {
 	// DahuaPort is where Dahua's own protocol (37777) is served behind a
 	// tunnel; 0 means the device's own port.
 	DahuaPort int
+	// HTTPSPort is where the device's port 443 is served behind a tunnel; 0
+	// means the tunnel does not carry it.
+	HTTPSPort int
 	// Timeout, when set, replaces the driver's own bound on one request (HTTP,
 	// RTSP DESCRIBE, the wait for an event stream's headers). Set for a slow
 	// path such as vendor P2P through the vendor's relay; the caller's context
@@ -61,6 +64,13 @@ type Tester interface {
 	Test(ctx context.Context, t Target) error
 }
 
+// PortFinder is a driver that can ask a device which HTTP port its API is on,
+// when the one the user typed leads nowhere.
+type PortFinder interface {
+	// FindPort returns a port other than t.Port, or 0.
+	FindPort(ctx context.Context, t Target) int
+}
+
 // Errors every driver maps its failures to, so the UI can show the right message.
 var (
 	ErrAuth        = errors.New("wrong username or password")
@@ -68,6 +78,9 @@ var (
 	ErrUnreachable = errors.New("device not reachable")
 	ErrUnsupported = errors.New("not supported by this device")
 	ErrNoChannel   = errors.New("no such channel")
+	// ErrRefused: the device answered that the request itself was wrong, or
+	// that it failed on it.
+	ErrRefused = errors.New("request refused by the device")
 	// ErrRTSPDigest: the camera accepts only SHA-256 sign-in for video, which
 	// the video engine (go2rtc) does not speak. Not a wrong password.
 	ErrRTSPDigest = errors.New("RTSP sign-in needs Digest SHA-256, which is not supported")
@@ -165,6 +178,12 @@ func MergeRecordings(in []model.Recording, from, to time.Time) []model.Recording
 // address. LiveSource then gives a form the video engine does not take.
 type LiveResolver interface {
 	ResolveLive(ctx context.Context, t Target, channel int, kind model.StreamKind) (string, error)
+}
+
+// VideoSealer is a driver that can ask the device whether its stream
+// encryption is on. known is false when the device does not say.
+type VideoSealer interface {
+	VideoSealed(ctx context.Context, t Target) (on, known bool)
 }
 
 // LiveAddress is the source to give the video engine for a live stream.

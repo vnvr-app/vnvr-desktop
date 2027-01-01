@@ -191,7 +191,7 @@ Khi chủ Hub đổi vai trò hoặc danh sách kênh của một client đang k
 | Phương thức | Quyền | Ghi chú |
 |---|---|---|
 | `hello` | — | |
-| `devices.list` | view | Chỉ thiết bị/kênh trong ACL; bỏ `host`, `port`, `rtspUrl`, `serial`. `groups?` và `order?` (như [local-rpc.vi.md](local-rpc.vi.md)) cũng lọc theo ACL: client chỉ thấy một phần camera thì chỉ nhận nhóm có camera nó thấy, và thứ tự chỉ gồm camera đó. Hub cũ không gửi hai trường này |
+| `devices.list` | view | Chỉ thiết bị/kênh trong ACL; bỏ `host`, `port`, `rtspUrl`, `serial`. `groups?` và `order?` (như [local-rpc.vi.md](local-rpc.vi.md)) cũng lọc theo ACL: client chỉ thấy một phần camera thì chỉ nhận nhóm có camera nó thấy, `channels` của nhóm chỉ gồm kênh nó được xem, và thứ tự chỉ gồm camera đó. Hub cũ không gửi hai trường này |
 | `live.open` / `live.close` | view | Kênh phải trong ACL. Kết quả `{trackId, codec}` |
 | `snapshot.get` | view | |
 | `events.list` / `events.snapshot` | view | Chỉ sự kiện của kênh trong ACL |

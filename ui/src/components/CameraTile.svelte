@@ -341,6 +341,20 @@
       <div data-theme="dark" class="vn-tile__state app-tile__state--off"><VideoOff /><span>{t('Signal lost')}</span></div>
     {:else if status === 'login' || status === 'locked'}
       <div data-theme="dark" class="vn-tile__state app-tile__state--login"><KeyRound /><span>{status === 'login' ? t('Wrong user name or password.') : t('The device has locked this account.')}</span><small>{t('Edit the camera to enter its login.')}</small></div>
+    {:else if status === 'sealed'}
+      {@const lock = device.info.videoLock}
+      <div data-theme="dark" class="vn-tile__state app-tile__state--login app-tile__state--sealed"><KeyRound />
+        {#if lock === 'foreign'}
+          <span>{t('This device encrypts its video in a way VNVR cannot open.')}</span><small>{t("Turn that encryption off in the device's settings.")}</small>
+        {:else}
+          <span>{lock === 'wrong' ? t('The stream encryption password is wrong.') : t('This device encrypts its video.')}</span>
+          {#if app.canEditDevice(device)}
+            <button class="vn-btn vn-btn--sm" onclick={(e) => { e.stopPropagation(); app.openEditDevice(device.id); }} ondblclick={(e) => e.stopPropagation()}>{t('Enter password')}</button>
+          {:else}
+            <small>{t('Enter its stream encryption password on the Hub.')}</small>
+          {/if}
+        {/if}
+      </div>
     {:else if status === 'reconnecting' || status === 'connecting' || (status === 'playing' && !shown)}
       <!-- One ring for both, so the count does not start over between them. -->
       {@const again = status === 'reconnecting'}

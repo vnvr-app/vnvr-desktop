@@ -17,12 +17,12 @@ Kiểu Go ở `core/internal/rpc` và `core/internal/model`; kiểu TypeScript �
 | Phương thức | Tham số | Kết quả |
 |---|---|---|
 | `hello` | `{proto: 1, client, token}` | `{proto, coreVersion, role}` |
-| `devices.list` | — | `{devices: Device[], groups?: DeviceGroup[], order?: {[unitId]: string[]}}` — `groups`: nhóm camera của máy này (`{id, name}`), vắng khi chưa có nhóm. Thiết bị trong nhóm có `groupId`. `order`: thứ tự camera người dùng đã kéo thả, theo id đầu ghi hoặc `g:<groupId>`, mỗi khóa `<deviceId>:<channel>`; camera không có trong đó xếp sau, theo thứ tự danh sách |
+| `devices.list` | — | `{devices: Device[], groups?: DeviceGroup[], order?: {[unitId]: string[]}}` — `groups`: nhóm camera của máy này (`{id, name, channels?}`; `channels`: `[{deviceId, channel}]`, các kênh của đầu ghi có trong nhóm), vắng khi chưa có nhóm. Thiết bị trong nhóm có `groupId`. `order`: thứ tự camera người dùng đã kéo thả, theo id đầu ghi hoặc `g:<groupId>`, mỗi khóa `<deviceId>:<channel>`; camera không có trong đó xếp sau, theo thứ tự danh sách |
 | `devices.order.set` | `{unitId, keys}` | `{}` — lưu thứ tự camera của một đầu ghi hoặc nhóm; `keys` rỗng: về thứ tự lúc thêm. `1003` nếu không có đầu ghi/nhóm, `1200` nếu có camera không thuộc nó. Phát `devices.changed` |
-| `groups.add` | `{name, deviceIds?}` | `{group}` — tạo nhóm camera (tên 1–100 ký tự) và chuyển các camera `deviceIds` vào. Chỉ thiết bị có đúng một kênh (camera lẻ: RTSP, IP camera) vào được nhóm; đầu ghi thì `1200` |
-| `groups.update` | `{groupId, name}` | `{group}` — đổi tên nhóm. `1003` nếu không có |
+| `groups.add` | `{name, deviceIds?, channels?}` | `{group}` — tạo nhóm camera (tên 1–100 ký tự), chuyển các camera `deviceIds` vào và thêm các kênh `channels` của đầu ghi. `deviceIds` chỉ nhận thiết bị có đúng một kênh (camera lẻ: RTSP, IP camera), đầu ghi thì `1200`. `channels` chỉ nhận kênh của đầu ghi (`1003` nếu không có); kênh vẫn nằm trong đầu ghi và có thể thuộc nhiều nhóm |
+| `groups.update` | `{groupId, name, channels?}` | `{group}` — đổi tên nhóm; `channels` thay danh sách kênh, không gửi thì giữ nguyên. `1003` nếu không có |
 | `groups.remove` | `{groupId}` | `{}` — xóa nhóm; camera trong nhóm vẫn giữ, đứng riêng (`groupId` rỗng) |
-| `devices.add` | `{host, port?, vendor?, username, password, name?, rtspUrl?, groupId?, source?}` | `{device}` — `groupId` đưa camera mới vào nhóm (`1003` nếu nhóm không có, `1200` nếu thiết bị có nhiều kênh) |
+| `devices.add` | `{host, port?, vendor?, username, password, name?, rtspUrl?, groupId?, source?, videoKey?, askVideoKey?}` | `{device}` — `videoKey` là mật khẩu mã hóa luồng của thiết bị; thiếu thì trả `1105` nếu có `askVideoKey`, không có `askVideoKey` thì vẫn thêm với `info.videoLock` là `"needed"`. `videoLock`: `""`, `"open"`, `"needed"`, `"wrong"`, `"foreign"` (không mở được). `groupId` đưa camera mới vào nhóm (`1003` nếu nhóm không có, `1200` nếu thiết bị có nhiều kênh) |
 | `webcams.list` | `{}` | `{supported, webcams: [{id, name, deviceId?}]}` — camera của máy này (Windows, macOS), không mở camera. Thêm bằng `devices.add` `{vendor: "webcam", serial: <id>, host: "", username: "", password: "", name?}`; core mở thử camera một lần. Chỉ trên máy này. Hãng `phone` là camera của điện thoại đã ghép: chỉ điện thoại tự thêm (`phonecam.*`, xem [hub-protocol.vi.md](hub-protocol.vi.md)) |
 | `devices.remove` | `{deviceId}` | `{}` |
 | `devices.refresh` | `{deviceId}` | `{device}` (dò lại kênh) |
@@ -45,7 +45,7 @@ Kiểu Go ở `core/internal/rpc` và `core/internal/model`; kiểu TypeScript �
 | `ptz.stop` | `{deviceId, channel}` | `{}` |
 | `ptz.preset.goto` | `{deviceId, channel, preset}` (từ 1) | `{}` |
 | `recordings.search` | `{deviceId, channel, from, to}` (RFC 3339, tối đa 8 ngày) | `{recordings: [{start, end, event}]}` — các đoạn đã ghi, cũ trước, đoạn liền nhau được gộp. Driver đổi sang giờ của đầu ghi. Hiện có: Dahua |
-| `playback.open` | `{deviceId, channel, start, stream, speed?}` | Như `live.open`: `{trackId, webrtcUrl, mseUrl, token, expiresAt, codec}`. Mỗi lần mở là một luồng riêng; tua = mở lại tại thời điểm mới; đóng bằng `live.close`. Đầu ghi cũ chỉ phát lại luồng chính, `codec` là codec thật go2rtc nhận được. `speed` là 1, 2, 4 hoặc 8 (mặc định 1, giá trị khác trả lỗi 1200); đổi tốc độ = mở lại tại thời điểm đang xem với `speed` mới. Ở tốc độ > 1 UI nên tắt tiếng (âm thanh không phát nhanh được) |
+| `playback.open` | `{deviceId, channel, start, stream, speed?, check?}` (`check`: xem bản ghi có mã hóa không trước khi phát, có thì `1105`) | Như `live.open`: `{trackId, webrtcUrl, mseUrl, token, expiresAt, codec}`. Mỗi lần mở là một luồng riêng; tua = mở lại tại thời điểm mới; đóng bằng `live.close`. Đầu ghi cũ chỉ phát lại luồng chính, `codec` là codec thật go2rtc nhận được. `speed` là 1, 2, 4 hoặc 8 (mặc định 1, giá trị khác trả lỗi 1200); đổi tốc độ = mở lại tại thời điểm đang xem với `speed` mới. Ở tốc độ > 1 UI nên tắt tiếng (âm thanh không phát nhanh được) |
 | `clip.start` | `{trackId, boxes?}` (track của phiên này, live hoặc playback) | `{clipId, path}` — core chép nguyên luồng (không mã hóa lại) vào file MP4 phân mảnh trong `Movies/VNVR` (macOS) hoặc `Videos/VNVR` (Windows). Giữ luồng kể cả khi track đóng; tự dừng sau 2 giờ hoặc khi phiên đóng |
 | `clip.stop` | `{clipId}` | `{path, bytes, sha256}` (SHA-256 ghi vào nhật ký kiểm tra); `1104` nếu chưa ghi được gì (file bị xóa) |
 | `clip.boxes.cancel` | `{clipId}` | `{}` — dừng tạo bản có khung AI. Khi `clip.start` có `boxes` (chỉ xem trực tiếp: `{people, vehicles, others, zones?, trimMs?, labels?, glyphs?, plates?, icons?, badge?, brand?}`), dừng ghi xong core tạo thêm file `…-AI.mp4`; clip gốc giữ nguyên. `clip.stop` trả thêm `boxes: true`, rồi thông báo `clip.boxes` `{clipId, state, progress, path?, bytes?}` |
@@ -118,7 +118,7 @@ Kiểu Go ở `core/internal/rpc` và `core/internal/model`; kiểu TypeScript �
 | `security.audit` | `{deviceId?}` | Như `security.report`, sau khi kiểm tra lại ngay (mỗi thiết bị tối đa 40 s, 4 thiết bị cùng lúc). Trả lời sau tối đa 25 s với những thiết bị đã xong; phần còn lại tới qua `security.changed`. Chỉ đọc, không đổi gì trên thiết bị (xem "Kiểm tra bảo mật") |
 | `security.fix` | `{deviceId, action: "upnp.off"\|"p2p.off"}` | `{device: DeviceSecurity}` (đã kiểm tra lại). Chỉ gọi khi người dùng bấm sửa và xác nhận. `1104` nếu driver không có, `1200` cho `p2p.off` với thiết bị VNVR đang nối qua P2P của hãng (tắt sẽ mất chính kết nối đó) |
 | `security.ack` | `{deviceId, findingId, ack}` | `{device: DeviceSecurity}` — "Giữ nguyên" (`ack: true`) hoặc bỏ (`false`). Ghi nhận theo nội dung của phát hiện: đổi cổng, đổi CVE… thì hiện lại. `1003` nếu không có phát hiện đó |
-| `devices.update` | `{deviceId, name?, username?, password?, host?, port?, rtspUrl?, serial?, groupId?}` | `{device}` — sửa thiết bị sau khi thêm: tên (1–100 ký tự), cách kết nối theo loại (`host`/`port` cho thiết bị kết nối trực tiếp, `rtspUrl` cho camera RTSP — tài khoản ghi trong URL chuyển vào vault, `serial` cho thiết bị qua cloud của hãng; trường của loại khác thì `1200`), tài khoản đăng nhập, nhóm camera (`groupId`, `""` là đưa ra khỏi nhóm). Địa chỉ hoặc tài khoản mới được thử với thiết bị trước khi lưu (sai thì `1101`/`1103`, không lưu gì); địa chỉ mới thì đọc lại danh sách kênh; trùng thiết bị khác thì `1200`. Lưu xong core mở lại luồng và kết nối sự kiện. Thiết bị một kênh: kênh mang tên của thiết bị. Chỉ thiết bị cục bộ |
+| `devices.update` | `{deviceId, name?, username?, password?, host?, port?, rtspUrl?, serial?, groupId?, videoKey?}` | `{device}` — `videoKey` được thử với video trước khi lưu (`""` là quên). Sửa thiết bị sau khi thêm: tên (1–100 ký tự), cách kết nối theo loại (`host`/`port` cho thiết bị kết nối trực tiếp, `rtspUrl` cho camera RTSP — tài khoản ghi trong URL chuyển vào vault, `serial` cho thiết bị qua cloud của hãng; trường của loại khác thì `1200`), tài khoản đăng nhập, nhóm camera (`groupId`, `""` là đưa ra khỏi nhóm). Địa chỉ hoặc tài khoản mới được thử với thiết bị trước khi lưu (sai thì `1101`/`1103`, không lưu gì); địa chỉ mới thì đọc lại danh sách kênh; trùng thiết bị khác thì `1200`. Lưu xong core mở lại luồng và kết nối sự kiện. Thiết bị một kênh: kênh mang tên của thiết bị. Chỉ thiết bị cục bộ |
 | `devices.time.get` | `{deviceId}` | `DeviceTime = {supported, deviceTime?, computerTime, driftSeconds, zoneDiffers?, ok}` — đọc đồng hồ thiết bị. So **giờ tường** (đồng hồ hiện trên thiết bị) với giờ địa phương của máy này, vì đầu ghi gắn giờ đó vào bản ghi; `driftSeconds` = thiết bị − máy, `ok` khi lệch ≤ 60 s. `supported: false` khi driver không đọc được (RTSP, P2P) |
 | `devices.time.sync` | `{deviceId}` | `DeviceTime` sau khi đặt — đặt giờ thiết bị theo máy này (Hikvision ISAPI kèm múi giờ của máy, Dahua `setCurrentTime`, ONVIF `SetSystemDateAndTime` thủ công). **Chỉ khi người dùng bấm**, không bao giờ tự đặt. `1104` nếu không hỗ trợ |
 | `installer.status` | `{}` | `InstallerStatus = {enabled, name?, sharedUsername?, hasSharedPassword, handedOver?: {at, owner}, bulk?: BulkJob}` |
@@ -244,7 +244,7 @@ interface StreamInfo { codec?: 'h264' | 'h265'; width?: number; height?: number 
 interface Channel { index: number; name: string; online: boolean; main: StreamInfo; sub: StreamInfo; hasPtz: boolean; hasAudio: boolean }
 interface Device {
   id: string; name: string; host: string; port: number;
-  info: { vendor: Vendor; model?: string; serial?: string; firmware?: string; channelCount: number };
+  info: { vendor: Vendor; model?: string; serial?: string; firmware?: string; channelCount: number; noApi?: true };  // noApi: chỉ đọc được qua RTSP, cổng HTTP không trả lời
   channels: Channel[]; rtspUrl?: string;
 }
 type EventKind = 'motion' | 'line' | 'intrusion' | 'videoloss' | 'tamper' | 'person' | 'vehicle' | 'other';
@@ -265,7 +265,7 @@ interface FoundHub { id: string; name: string; verified: boolean; pk?: string; h
 
 ## Mã lỗi
 
-`1001` sai token · `1002` không có quyền · `1003` không tìm thấy · `1101` sai mật khẩu thiết bị · `1102` thiết bị khóa tài khoản · `1103` không kết nối được thiết bị · `1104` thiết bị không hỗ trợ · `1200` tham số sai. `message` luôn là câu tiếng Anh dùng được làm key cho `t()`.
+`1001` sai token · `1002` không có quyền · `1003` không tìm thấy · `1101` sai mật khẩu thiết bị · `1102` thiết bị khóa tài khoản · `1103` không kết nối được thiết bị · `1104` thiết bị không hỗ trợ · `1105` video bị mã hóa, thiếu hoặc sai mật khẩu · `1200` tham số sai. `message` luôn là câu tiếng Anh dùng được làm key cho `t()`.
 
 ## Cài đặt (`settings.*`)
 

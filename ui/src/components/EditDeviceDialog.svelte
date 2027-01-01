@@ -6,12 +6,14 @@
   // new, and what can go wrong.
   import { untrack } from 'svelte';
   import Dialog from './Dialog.svelte';
+  import PasswordInput from './PasswordInput.svelte';
+  import VideoKeyHelp from './VideoKeyHelp.svelte';
   import { t } from '../lib/i18n.svelte.ts';
   import { app } from '../lib/app.svelte.ts';
   import { deviceErrorText } from '../lib/errors.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { hubDeviceErrorText } from '../lib/hub.ts';
-  import { VENDOR_LABELS, cloudProvider, deviceAddress, deviceKind, editFormOf, editPlan, splitRtspUrl, validateEdit, type EditErrors, type EditForm, type EditPlan } from '../lib/device-form.ts';
+  import { VENDOR_LABELS, cloudProvider, deviceAddress, deviceKind, editFormOf, editPlan, hasVideoKey, MAX_VIDEO_KEY, splitRtspUrl, validateEdit, type EditErrors, type EditForm, type EditPlan } from '../lib/device-form.ts';
   import { isCamera } from '../lib/device-tree.ts';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
@@ -19,7 +21,7 @@
 
   const device = $derived(app.editDeviceId ? app.device(app.editDeviceId) : undefined);
   const kind = $derived(device ? deviceKind(device) : 'direct');
-  let form = $state<EditForm>({ name: '', host: '', port: '', rtspUrl: '', serial: '', username: '', password: '', groupId: '' });
+  let form = $state<EditForm>({ name: '', host: '', port: '', rtspUrl: '', serial: '', username: '', password: '', videoKey: '', groupId: '' });
   let errors = $state<EditErrors>({});
   let plan = $state<EditPlan | null>(null);
   let ack = $state(false);
@@ -36,6 +38,9 @@
       errors = {};
       plan = null;
       saveError = '';
+      // Opened from a tile that waits for this password.
+      const lock = d.info.videoLock;
+      if (lock === 'needed' || lock === 'wrong') setTimeout(() => document.getElementById('edit-video-key')?.focus(), 50);
     });
   });
 
@@ -148,6 +153,15 @@
           <span class="vn-field__help" id="edit-password-help">{fieldError('password') || (hub ? t('Only to change the login the Hub uses. This does not change the password on the device.') : t('Only to change the login VNVR uses. This does not change the password on the device.'))}</span>
         </div>
         {/if}
+        {#if hasVideoKey(device)}
+          <div class="vn-field" style:grid-column="span 2">
+            <label for="edit-video-key">{t('Stream encryption password')}</label>
+            <PasswordInput id="edit-video-key" bind:value={form.videoKey} maxlength={MAX_VIDEO_KEY} placeholder={device.info.videoLock === 'open' ? t('Unchanged') : ''} autocomplete="new-password" aria-describedby="edit-video-key-help" />
+            <span class="vn-field__help" id="edit-video-key-help">
+              {#if device.info.videoLock}<VideoKeyHelp vendor={device.info.vendor} />{:else}{t('Only for a device that encrypts its video. Leave empty otherwise.')}{/if}
+            </span>
+          </div>
+        {/if}
         {#if camera && !device.remote}
           <div class="vn-field" style:grid-column="span 2">
             <label for="edit-group">{t('Camera group')}</label>
@@ -206,6 +220,16 @@
           </div>
         </div>
         <label class="app-cfg__ack"><input type="checkbox" bind:checked={ack} disabled={busy} />{t('I have checked the new address and login.')}</label>
+      {/if}
+      {#if plan.videoKey && !plan.reconnects}
+        <div class="vn-banner vn-banner--warn" role="alert">
+          <TriangleAlert />
+          <div class="vn-col app-cfg__risk">
+            <b>{t('Live view of this device restarts')}</b>
+            <span>{t('VNVR first tries this password on the video of the device. If it does not fit, nothing is saved.')}</span>
+            <span>{t('This does not change the password on the device.')}</span>
+          </div>
+        </div>
       {/if}
       {#if saveError}<div class="vn-banner vn-banner--danger" role="alert"><TriangleAlert /><div>{saveError}</div></div>{/if}
     </div>

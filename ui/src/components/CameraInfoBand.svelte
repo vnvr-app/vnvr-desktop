@@ -77,6 +77,8 @@
           <span class="vn-badge vn-badge--warn"><span class="vn-badge__dot"></span>{t('Signal lost')}</span>
         {:else if status === 'login' || status === 'locked'}
           <span class="vn-badge vn-badge--warn"><span class="vn-badge__dot"></span>{status === 'login' ? t('Wrong user name or password.') : t('The device has locked this account.')}</span>
+        {:else if status === 'sealed'}
+          <span class="vn-badge vn-badge--warn"><span class="vn-badge__dot"></span>{t('Video encrypted')}</span>
         {:else if status === 'playing'}
           <span class="vn-badge vn-badge--ok"><span class="vn-badge__dot"></span>{t('Online')}</span>
         {:else}

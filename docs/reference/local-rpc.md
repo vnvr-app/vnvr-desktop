@@ -16,7 +16,7 @@ Times are RFC 3339; `data` fields are base64; channels start at 1.
 
 ## Error codes
 
-`1001` bad token · `1002` forbidden · `1003` not found · `1101` wrong device login · `1102` device account locked · `1103` unreachable · `1104` unsupported · `1200` invalid parameters.
+`1001` bad token · `1002` forbidden · `1003` not found · `1101` wrong device login · `1102` device account locked · `1103` unreachable · `1104` unsupported · `1105` encrypted video, its password missing or wrong · `1200` invalid parameters.
 `message` is an English sentence usable as a translation key.
 
 ## Devices and discovery
@@ -25,13 +25,13 @@ Times are RFC 3339; `data` fields are base64; channels start at 1.
 |---|---|
 | `hello` | `{proto: 1, client, token}` → `{proto, coreVersion, role}` |
 | `devices.list` | → `{devices, groups?, order?: {[unitId]: string[]}}`; keys are `<deviceId>:<channel>`, unit is a recorder id or `g:<groupId>` |
-| `devices.add` | `{host, port?, vendor?, username, password, name?, rtspUrl?, groupId?, source?}` → `{device}` |
+| `devices.add` | `{host, port?, vendor?, username, password, name?, rtspUrl?, groupId?, source?, videoKey?, askVideoKey?}` → `{device}`; `videoKey` is the password of the device's stream encryption. With `askVideoKey` a missing one answers `1105`, without it the device is added with `info.videoLock` `"needed"`. `videoLock`: `""`, `"open"`, `"needed"`, `"wrong"`, `"foreign"` (cannot be opened) |
 | `webcams.list` | → `{supported, webcams: [{id, name, deviceId?}]}`: cameras of this computer (Windows, macOS), without opening them. Add one with `devices.add` `{vendor: "webcam", serial: <id>, host: "", username: "", password: "", name?}`, which opens it once. This computer only. Vendor `phone` is a paired phone's own camera: only the phone adds it (`phonecam.*`, [hub-protocol.md](hub-protocol.md)) |
-| `devices.update` | `{deviceId, name?, username?, password?, host?, port?, rtspUrl?, serial?, groupId?}` → `{device}`; a new address or login is tested before saving |
+| `devices.update` | `{deviceId, name?, username?, password?, host?, port?, rtspUrl?, serial?, groupId?, videoKey?}` → `{device}`; a new address, login or `videoKey` is tested before saving (`videoKey: ""` forgets it) |
 | `devices.remove` / `devices.refresh` | `{deviceId}` |
 | `devices.order.set` | `{unitId, keys}`; empty `keys` restores the default order |
 | `devices.exportQr` | `{deviceId}` → `{qr, qrSize, serial, name}` (Dahua/KBVision) |
-| `groups.add` / `update` / `remove` | `{name, deviceIds?}` / `{groupId, name}` / `{groupId}`; names 1–100 characters; single-channel devices only |
+| `groups.add` / `update` / `remove` | `{name, deviceIds?, channels?}` / `{groupId, name, channels?}` / `{groupId}`; names 1–100 characters. `deviceIds`: single-channel devices, which move into this one group (`groupId`). `channels`: `[{deviceId, channel}]` of recorders, which stay in their recorder and may be in several groups; `update` replaces the list, and leaves it when absent |
 | `discovery.scan` | `{timeoutMs?}` (default 3000, max 10000) → `{found}` |
 | `diag.report` | `{deviceId?, reportId?, labelModel?, symptom?, appVersion?}` → `{reportId, text}`; no passwords, user names, serials or addresses |
 | `diag.debug.get` / `set` | — / `{on}` → `{on, until?}`; turns off after 24 hours |
@@ -46,7 +46,7 @@ Times are RFC 3339; `data` fields are base64; channels start at 1.
 | `live.close` | `{trackId}` |
 | `snapshot.get` | `{deviceId, channel}` → `{mime, data}` |
 | `recordings.search` | `{deviceId, channel, from, to}` (≤ 8 days) → `{recordings: [{start, end, event}]}` |
-| `playback.open` | `{deviceId, channel, start, stream, speed?}` (`speed` 1, 2, 4, 8) → as `live.open` |
+| `playback.open` | `{deviceId, channel, start, stream, speed?, check?}` (`check` first looks whether the recording is encrypted: `1105`; `speed` 1, 2, 4, 8) → as `live.open` |
 | `clip.start` / `clip.stop` | `{trackId, boxes?}` → `{clipId, path}` / `{clipId}` → `{path, bytes, sha256}`; MP4 in `Movies/VNVR` or `Videos/VNVR`, at most 2 hours |
 | `clip.boxes.cancel` | `{clipId}`. With `boxes` (live only: `{people, vehicles, others, zones?, trimMs?, labels?, glyphs?, plates?, icons?, badge?, brand?}`), a second file `…-AI.mp4` is made after the clip stops; the clip itself is unaltered. `clip.stop` then answers `boxes: true` and `clip.boxes` notices follow: `{clipId, state, progress, path?, bytes?}` |
 | `image.save` | `{deviceId, channel, data}` (JPEG/PNG ≤ 10 MB) → `{path, sha256}` in `Pictures/VNVR` |
@@ -325,7 +325,7 @@ interface StreamInfo { codec?: 'h264' | 'h265'; width?: number; height?: number 
 interface Channel { index: number; name: string; online: boolean; main: StreamInfo; sub: StreamInfo; hasPtz: boolean; hasAudio: boolean }
 interface Device {
   id: string; name: string; host: string; port: number;
-  info: { vendor: Vendor; model?: string; serial?: string; firmware?: string; channelCount: number };
+  info: { vendor: Vendor; model?: string; serial?: string; firmware?: string; channelCount: number; noApi?: true };  // noApi: read over RTSP only, its HTTP port did not answer
   channels: Channel[]; rtspUrl?: string;
 }
 type EventKind = 'motion' | 'line' | 'intrusion' | 'videoloss' | 'tamper' | 'person' | 'vehicle' | 'other';

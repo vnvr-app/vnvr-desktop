@@ -22,7 +22,7 @@ Khi thêm nhiều thiết bị một lúc, cửa sổ nhập tài khoản không
 |---|---|
 | **Loại** | **Tự nhận diện**, Hikvision, Dahua, ONVIF hoặc **Địa chỉ luồng RTSP** |
 | **Địa chỉ IP hoặc tên máy** | ví dụ `192.168.1.64` |
-| **Cổng** | để trống là cổng mặc định |
+| **Cổng** | cổng HTTP của thiết bị; để trống là 80. Đầu ghi Dahua, KBVision dùng cổng khác thì VNVR tự hỏi đầu ghi, trong cùng mạng nội bộ |
 | **Tên đăng nhập**, **Mật khẩu** | tài khoản trên thiết bị (mặc định điền `admin`) |
 | **Tên (không bắt buộc)** | tên hiện trong VNVR |
 
@@ -59,6 +59,34 @@ Thêm bằng RTSP thì xem trực tiếp được và ghi được trên máy n�
 | Không kết nối được camera | Kiểm tra RTSP đã bật chưa (một số người dùng cho biết nó tự tắt lại sau khi cập nhật firmware), địa chỉ camera, và máy tính có cùng mạng. |
 | Sai tên đăng nhập hoặc mật khẩu | Dùng tên `admin` và mã xác minh. Nếu bạn đã đổi mật khẩu mã hóa trong app EZVIZ, thử mật khẩu mới đó. |
 | Camera không có luồng video ở đường dẫn này | Mẫu của bạn dùng đường dẫn khác. Xem tài liệu của mẫu camera, rồi sửa phần sau `:554/`. |
+
+## Thiết bị mã hóa video
+
+Một số đầu ghi và camera mã hóa video bằng **một mật khẩu riêng**, khác với mật khẩu đăng nhập. Hay gặp nhất là đầu ghi Hikvision bật **Enable Stream Encryption** để dùng Hik-Connect. Bạn không cần tắt mã hóa: chỉ cần cho VNVR biết mật khẩu đó.
+
+### Khi thêm thiết bị
+
+Nhập địa chỉ, tên đăng nhập và mật khẩu như bình thường. Đăng nhập xong, nếu thấy video bị mã hóa, VNVR hỏi thêm **Mật khẩu mã hóa luồng**.
+
+Nhập mật khẩu rồi bấm **Thêm thiết bị**; VNVR thử ngay với video của thiết bị. Chưa có mật khẩu thì bấm **Nhập sau**: thiết bị vẫn được thêm, nhưng camera chưa có hình cho đến khi bạn nhập.
+
+### Tìm mật khẩu này ở đâu
+
+- **Đầu ghi Hikvision:** trên màn hình đầu ghi, mở **Hệ thống › Mạng › Nâng cao › Truy cập nền tảng** (System › Network › Advanced › Platform Access). Mật khẩu nằm cạnh mục **Enable Stream Encryption**, thường có tên **mã xác minh** (verification code). Tên menu có thể khác theo phiên bản.
+- **Thiết bị khác:** xem ở nơi đã bật mã hóa, trong menu của thiết bị hoặc trong app của hãng.
+
+### Nhập hoặc đổi sau khi đã thêm
+
+Camera thiếu mật khẩu hiện lý do ngay trên ô hình.
+
+Bấm **Nhập mật khẩu**, hoặc mở **Sửa thiết bị**, điền **Mật khẩu mã hóa luồng** rồi lưu. VNVR thử mật khẩu trước; nếu không đúng thì không lưu gì. Khi mật khẩu trên thiết bị thay đổi, làm lại bước này.
+
+### Cần biết trước
+
+- **Bản ghi cũ** trên đầu ghi được mã hóa từ lúc ghi. Tắt mã hóa rồi, xem lại các đoạn cũ vẫn cần mật khẩu của lúc đó.
+- Nếu **âm thanh** cũng bị mã hóa, VNVR phát hình mà không có tiếng.
+- VNVR nhận ra kiểu mã hóa này từ chính video, nên cũng dùng được cho thiết bị thêm bằng ONVIF hoặc địa chỉ RTSP, kể cả thiết bị hãng khác dùng cùng kiểu. Với kiểu mã hóa không mở được, VNVR báo rõ để bạn tắt nó trên thiết bị.
+- Dahua không cần mật khẩu này.
 
 ## Qua đám mây hãng (P2P)
 

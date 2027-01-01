@@ -154,20 +154,32 @@ func (g Grant) Devices(in []model.Device) []model.Device {
 
 // Groups filters the Hub's camera groups for a client that was sent devs
 // (from Devices). A client that sees only some cameras gets only the groups
-// one of them is in, so a group never tells of cameras it may not see.
+// one of them is in, each with only the channels it may see, so a group never
+// tells of cameras outside the grant.
 func (g Grant) Groups(in []model.Group, devs []model.Device) []model.Group {
 	if g.All() {
 		return in
 	}
 	used := map[string]bool{}
+	seen := map[model.GroupChannel]bool{}
 	for _, d := range devs {
 		if d.GroupID != "" {
 			used[d.GroupID] = true
 		}
+		for _, c := range d.Channels {
+			seen[model.GroupChannel{DeviceID: d.ID, Channel: c.Index}] = true
+		}
 	}
 	var out []model.Group
 	for _, x := range in {
-		if used[x.ID] {
+		var chans []model.GroupChannel
+		for _, c := range x.Channels {
+			if seen[c] {
+				chans = append(chans, c)
+			}
+		}
+		x.Channels = chans
+		if used[x.ID] || len(chans) > 0 {
 			out = append(out, x)
 		}
 	}

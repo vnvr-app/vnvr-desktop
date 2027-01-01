@@ -76,6 +76,7 @@ const (
 	CodeDeviceLocked = 1102
 	CodeUnreachable  = 1103
 	CodeUnsupported  = 1104
+	CodeVideoKey     = 1105 // the video is encrypted: its password is missing or wrong
 	CodeInvalid      = 1200 // bad parameters
 )
 
@@ -125,6 +126,12 @@ type DevicesAddParams struct {
 	// Source says how the form was filled, for the camera report: "scan",
 	// "manual", "qr" or "bulk". Optional.
 	Source string `json:"source,omitempty"`
+	// VideoKey is the password of the device's stream encryption (stored in
+	// the vault, never returned). A wrong one answers CodeVideoKey. A missing
+	// one does so only with AskVideoKey, set by a client that can ask for it;
+	// otherwise the device is added and its video stays shut.
+	VideoKey    string `json:"videoKey,omitempty"`
+	AskVideoKey bool   `json:"askVideoKey,omitempty"`
 }
 
 // PhonecamOpenParams turns the calling phone into a camera of this Hub
@@ -287,6 +294,9 @@ type PlaybackOpenParams struct {
 	Repair int `json:"repair,omitempty"`
 	// Compat is LiveOpenParams.Compat.
 	Compat bool `json:"compat,omitempty"`
+	// Check asks whether the recording is encrypted before playing it. Set
+	// when it is opened again after it gave no picture.
+	Check bool `json:"check,omitempty"`
 }
 
 // ClipStartParams records what a track is playing into an MP4 file.

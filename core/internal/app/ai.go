@@ -100,7 +100,7 @@ func (a *App) acquireStream(ctx context.Context, deviceID string, channel int, k
 		if srcErr != nil {
 			return "", nil, mapErr(srcErr)
 		}
-		if err := a.d.Streams.Ensure(ctx, name, src); err != nil {
+		if err := a.ensure(ctx, name, d, t, src); err != nil {
 			return "", nil, err
 		}
 		ref = &streamRef{}

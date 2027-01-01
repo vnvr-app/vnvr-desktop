@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/url"
 	"strconv"
+	"sync/atomic"
+	"time"
 
 	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers/rtsp"
@@ -14,7 +16,7 @@ import (
 // Many Dahua and Imou firmwares turn their HTTP CGI off (404 or no answer)
 // while RTSP keeps working with the device's main accounts. When CGI is not
 // available, the driver checks the credentials and reads the codecs with an
-// RTSP DESCRIBE on port 554 and reports a single-channel camera.
+// RTSP DESCRIBE on port 554, and counts the channels the same way.
 
 // rtspPort is the device RTSP port; tests point it at a local server.
 var rtspPort = rtsp.DefaultPort
@@ -43,6 +45,116 @@ func rtspStreams(ctx context.Context, t drivers.Target) (main, sub model.StreamI
 		sub.Codec = sc
 	}
 	return main, sub, nil
+}
+
+const (
+	rtspWindow = 8 // channels asked for in one go; no video there ends the list
+	rtspWidth  = 4 // at the same time
+)
+
+// rtspSilence is how long a channel may take to answer. A recorder says
+// nothing at all for a camera that is offline. Tests shorten it.
+var rtspSilence = 3 * time.Second
+
+// What the device answered for one channel.
+type rtspAnswer int
+
+const (
+	rtspUnasked rtspAnswer = iota
+	rtspSilent             // nothing: an offline camera, or the device went away
+	rtspVideo              // a stream
+	rtspRefused            // there is no such channel
+	rtspStop               // the login is refused: ask no more
+)
+
+// rtspAsk asks for the main stream of channel n, after channel 1 took the
+// login. A DHI-NVR2108HS-4KS2 (8 channels, 2 offline) answers 404 for channel
+// 9 and 403 for 10 and up, so 403 is not a locked account here.
+func rtspAsk(ctx context.Context, t drivers.Target, n int) (string, rtspAnswer) {
+	codec, err := rtspDescribe(ctx, t, n, "0")
+	switch {
+	case err == nil && codec != "":
+		return codec, rtspVideo
+	case err == nil, errorsIs(err, drivers.ErrNoChannel), errorsIs(err, drivers.ErrUnsupported), errorsIs(err, drivers.ErrLocked):
+		return "", rtspRefused
+	case errorsIs(err, drivers.ErrUnreachable):
+		return "", rtspSilent
+	}
+	return "", rtspStop
+}
+
+// rtspChannels lists the channels over RTSP: those that give video, and as
+// offline those before them, or before a refused number, that do not. The list
+// ends after a whole window without video. A camera that answers to any number
+// has one channel. So has a device behind a tunnel, where each question takes
+// seconds.
+func rtspChannels(ctx context.Context, t drivers.Target) ([]model.Channel, error) {
+	main, sub, err := rtspStreams(ctx, t)
+	if err != nil {
+		return nil, err
+	}
+	out := []model.Channel{{Index: 1, Name: "Channel 1", Online: true, Main: main, Sub: sub}}
+	if t.RTSPPort > 0 {
+		return out, nil
+	}
+	if t.Timeout == 0 {
+		t.Timeout = rtspSilence
+	}
+	if _, a := rtspAsk(ctx, t, maxChannel); a != rtspRefused {
+		return out, nil
+	}
+	// Channels up to n that are not listed yet are offline.
+	fill := func(n int) {
+		for len(out) < n {
+			i := len(out) + 1
+			out = append(out, model.Channel{Index: i, Name: "Channel " + strconv.Itoa(i)})
+		}
+	}
+	silent := 0 // the last channel that did not answer, until one after it does
+	for first := 2; first+rtspWindow <= maxChannel; first += rtspWindow {
+		var got [rtspWindow]model.Channel
+		var said [rtspWindow]rtspAnswer
+		var stop atomic.Bool
+		drivers.Each(rtspWindow, rtspWidth, func(i int) {
+			if stop.Load() {
+				return
+			}
+			n := first + i
+			codec, a := rtspAsk(ctx, t, n)
+			said[i] = a
+			if a == rtspStop {
+				stop.Store(true)
+			}
+			if a != rtspVideo {
+				return
+			}
+			got[i] = model.Channel{Index: n, Name: "Channel " + strconv.Itoa(n), Online: true, Main: model.StreamInfo{Codec: codec}}
+			if sc, err := rtspDescribe(ctx, t, n, "1"); err == nil {
+				got[i].Sub.Codec = sc
+			}
+		})
+		video := false
+		for i, a := range said {
+			switch a {
+			case rtspVideo:
+				fill(first + i - 1)
+				out = append(out, got[i])
+				video, silent = true, 0
+			case rtspSilent:
+				silent = first + i
+			case rtspRefused:
+				// The device still answers, so the silent ones before are offline cameras.
+				if silent > 0 {
+					fill(silent)
+					silent = 0
+				}
+			}
+		}
+		if !video || stop.Load() {
+			break
+		}
+	}
+	return out, nil
 }
 
 // rtspDescribe sends DESCRIBE (answering one Digest or Basic challenge) and

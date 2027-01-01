@@ -127,6 +127,21 @@
     }
   }
 
+  const inGroup = (g: DeviceGroup, d: Device, channel: number) => !!g.channels?.some((c) => c.deviceId === d.id && c.channel === channel);
+
+  /** Puts a channel of a recorder in a group, or takes it out. It stays in its recorder. */
+  async function setInGroup(d: Device, channel: number, g: DeviceGroup, put: boolean) {
+    const name = d.channels.find((c) => c.index === channel)?.name ?? d.name;
+    try {
+      const rest = (g.channels ?? []).filter((c) => c.deviceId !== d.id || c.channel !== channel);
+      await app.core!.updateGroup(g.id, g.name, put ? [...rest, { deviceId: d.id, channel }] : rest);
+      await app.reloadDevices();
+      toast(put ? t('{name} added to {group}.', { name, group: g.name }) : t('{name} taken out of {group}.', { name, group: g.name }));
+    } catch (err) {
+      toast(errorText(err), { kind: 'danger' });
+    }
+  }
+
   async function confirmRemove() {
     const d = removing;
     if (!d) return;
@@ -227,6 +242,13 @@
             <button role="menuitem" onclick={() => run(() => void moveTo(d, g))}><FolderInput size={14} />{t('Move to {group}', { group: g.name })}</button>
           {/each}
           <button role="menuitem" onclick={() => run(() => app.openGroupDialog({ deviceIds: [d.id] }))}><FolderPlus size={14} />{t('New group with this camera')}</button>
+        {:else if menu.channel !== undefined}
+          {@const channel = menu.channel}
+          {#each app.groups as g (g.id)}
+            {@const on = inGroup(g, d, channel)}
+            <button role="menuitem" onclick={() => run(() => void setInGroup(d, channel, g, !on))}>{#if on}<FolderOutput size={14} />{t('Take out of {group}', { group: g.name })}{:else}<FolderInput size={14} />{t('Add to {group}', { group: g.name })}{/if}</button>
+          {/each}
+          <button role="menuitem" onclick={() => run(() => app.openGroupDialog({ channels: [{ deviceId: d.id, channel }] }))}><FolderPlus size={14} />{t('New group with this camera')}</button>
         {/if}
         {#if menu.channel === undefined}
           <button role="menuitem" onclick={() => run(() => void refresh(d))}><RefreshCw size={14} />{t('Refresh')}</button>

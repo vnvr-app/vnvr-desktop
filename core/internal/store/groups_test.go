@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
@@ -26,7 +27,7 @@ func TestGroups(t *testing.T) {
 		t.Fatal(err)
 	}
 	l, err := s.ListGroups(ctx)
-	if err != nil || len(l) != 2 || l[0] != (model.Group{ID: "g1", Name: "Kho 2"}) || l[1].ID != "g2" {
+	if err != nil || len(l) != 2 || l[0].ID != "g1" || l[0].Name != "Kho 2" || l[1].ID != "g2" {
 		t.Fatalf("list %+v %v", l, err)
 	}
 	cam := model.Device{ID: "c1", Name: "Cam", Host: "h", Port: 554, Info: model.DeviceInfo{Vendor: model.VendorRTSP}, GroupID: "g1"}
@@ -67,5 +68,34 @@ func TestMigrationSoloChannelName(t *testing.T) {
 	n, _ := s2.GetDevice(ctx, "n1")
 	if c.Channels[0].Name != "Gate cam" || c.GroupID != "" || n.Channels[0].Name != "A" || n.Channels[1].Name != "B" {
 		t.Fatalf("after migration %+v %+v", c.Channels, n.Channels)
+	}
+}
+
+func TestGroupChannels(t *testing.T) {
+	ctx := context.Background()
+	s, err := OpenSQLite(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	chans := []model.GroupChannel{{DeviceID: "b", Channel: 2}, {DeviceID: "a", Channel: 1}}
+	if err := s.PutGroup(ctx, model.Group{ID: "g1", Name: "G", Channels: chans}); err != nil {
+		t.Fatal(err)
+	}
+	if g, err := s.GetGroup(ctx, "g1"); err != nil || !slices.Equal(g.Channels, chans) {
+		t.Fatalf("%+v %v", g, err)
+	}
+	if err := s.DropGroupChannels(ctx, "b"); err != nil {
+		t.Fatal(err)
+	}
+	if l, err := s.ListGroups(ctx); err != nil || len(l) != 1 || !slices.Equal(l[0].Channels, chans[1:]) {
+		t.Fatalf("%+v %v", l, err)
+	}
+	if err := s.DeleteGroup(ctx, "g1"); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := s.db.QueryRow(`SELECT count(*) FROM device_group_channels`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("%d rows left, %v", n, err)
 	}
 }

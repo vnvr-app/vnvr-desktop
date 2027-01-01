@@ -10,12 +10,13 @@
   import { untrack } from 'svelte';
   import Dialog from './Dialog.svelte';
   import PasswordInput from './PasswordInput.svelte';
+  import VideoKeyHelp from './VideoKeyHelp.svelte';
   import { t } from '../lib/i18n.svelte.ts';
   import { app } from '../lib/app.svelte.ts';
   import { deviceErrorText, errorText } from '../lib/errors.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { hubDeviceErrorText, hubManageBlock, viewedHub } from '../lib/hub.ts';
-  import { CLOUD_PROVIDERS, LAN_BRANDS, VENDOR_LABELS, applyBrand, brandRtsp, emptyForm, lanBrand, fromFound, scanBrand, splitRtspUrl, toCloudParams, toParams, unreachableHint, validate, validateCloud, type DeviceForm, type FormErrors } from '../lib/device-form.ts';
+  import { MAX_VIDEO_KEY, CLOUD_PROVIDERS, LAN_BRANDS, VENDOR_LABELS, applyBrand, brandRtsp, emptyForm, lanBrand, fromFound, scanBrand, splitRtspUrl, toCloudParams, toParams, oneCameraHint, unreachableHint, validate, validateCloud, type DeviceForm, type FormErrors } from '../lib/device-form.ts';
   import type { Found, Vendor } from '../core/index.ts';
   import ScanSearch from '@lucide/svelte/icons/scan-search';
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
@@ -122,6 +123,7 @@
       states = {};
       batchOpen = false;
       confirming = false;
+      closeSealed();
       webcam = '';
       qrError = '';
       qrDone = '';
@@ -181,11 +183,45 @@
 
   function submit(e: SubmitEvent) {
     e.preventDefault();
+    closeSealed();
     if (!toHub) return void add();
     if (blocked) return;
     errors = tab === 'cloud' ? validateCloud(form, provider) : validate(form);
     submitError = '';
     if (!Object.keys(errors).length) confirming = true;
+  }
+
+  // The device signs in, but encrypts its video: asked before it is added.
+  let sealed = $state(false);
+  let videoKey = $state('');
+  let videoKeyError = $state('');
+  /** 'later' adds the device without the password; its video stays shut. */
+  let videoKeyMode: 'ask' | 'later' = 'ask';
+  const encryption = () => (videoKeyMode === 'later' ? {} : { askVideoKey: true, ...(sealed && videoKey ? { videoKey } : {}) });
+
+  function askVideoKey(err: unknown): boolean {
+    if (RpcError.from(err).code !== ErrorCode.VideoKey) return false;
+    videoKeyError = sealed && videoKey ? errorText(err) : '';
+    if (!sealed) videoKey = '';
+    sealed = true;
+    queueMicrotask(() => document.getElementById('dev-video-key')?.focus());
+    return true;
+  }
+
+  function addSealed(mode: 'ask' | 'later') {
+    if (mode === 'ask' && !videoKey) {
+      videoKeyError = t('Enter the password, or choose Enter later.');
+      return;
+    }
+    videoKeyMode = mode;
+    void (toHub ? addToHub() : add());
+  }
+
+  function closeSealed() {
+    if (busy) return;
+    sealed = false;
+    videoKey = videoKeyError = '';
+    videoKeyMode = 'ask';
   }
 
   async function addToHub() {
@@ -194,11 +230,15 @@
     const rtsp = tab !== 'cloud' && form.vendor === 'rtsp';
     try {
       const { groupId: _, ...p } = tab === 'cloud' ? toCloudParams(form, provider) : toParams(form);
-      const d = await app.core!.remoteAddDevice({ ...p, source });
+      const d = await app.core!.remoteAddDevice({ ...p, source, ...encryption() });
       await app.reloadDevices();
       app.addDeviceOpen = false;
       toast(t('{name} added to the Hub {hub}: {count, plural, one {# camera} other {# cameras}}.', { name: d.name, hub: hubName, count: d.channels.length }));
+      const one = oneCameraHint(d);
+      if (one) toast(t(one, { name: d.name }), { kind: 'danger', ms: 0 });
     } catch (err) {
+      if (askVideoKey(err)) return;
+      sealed = false;
       submitError = hubDeviceErrorText(err, rtsp);
     } finally {
       busy = false;
@@ -218,11 +258,15 @@
       reportable = false;
       const added = await app.core!.addDevice(local
         ? { vendor: 'webcam', serial: webcam, host: '', username: '', password: '', name: form.name.trim(), groupId: form.groupId }
-        : { ...(cloud ? toCloudParams(form, provider) : toParams(form)), source });
+        : { ...(cloud ? toCloudParams(form, provider) : toParams(form)), source, ...encryption() });
       await app.reloadDevices();
       app.addDeviceOpen = false;
       toast(t('{name} added: {count, plural, one {# camera} other {# cameras}}.', { name: added.name, count: added.channels.length }));
+      const one = oneCameraHint(added);
+      if (one) toast(t(one, { name: added.name }), { kind: 'danger', ms: 0 });
     } catch (err) {
+      if (askVideoKey(err)) return;
+      sealed = false;
       submitError = deviceErrorText(err, !cloud && form.vendor === 'rtsp');
       // Refused before the device was asked (bad details, already added): nothing to report.
       const { code } = RpcError.from(err);
@@ -595,7 +639,7 @@
               <option value="">{t('None, on its own')}</option>
               {#each app.groups as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
             </select>
-            <span class="vn-field__help" id="dev-group-help">{t('For a single camera. A recorder cannot join a group.')}</span>
+            <span class="vn-field__help" id="dev-group-help">{t('For a single camera. For a recorder, choose its cameras in the group after adding it.')}</span>
           </div>
         {/if}
       </div>
@@ -624,6 +668,25 @@
 </Dialog>
 
 <DeviceBatch open={batchOpen} devices={chosen} hub={toHub ? hubName : ''} bind:states onclose={batchDone} />
+
+<!-- After the sign-in: the device encrypts its video, which needs a password of its own. -->
+<Dialog open={app.addDeviceOpen && sealed} title={t('This device encrypts its video')} onclose={closeSealed}>
+  <form id="video-key-form" class="vn-col" onsubmit={(e) => { e.preventDefault(); addSealed('ask'); }} novalidate>
+    <div class="vn-banner" role="status"><Info /><div>{t('The user name and password are right. To show the video, VNVR also needs the stream encryption password.')}</div></div>
+    <div class="vn-field" class:vn-field--error={videoKeyError}>
+      <label for="dev-video-key">{t('Stream encryption password')}</label>
+      <PasswordInput id="dev-video-key" bind:value={videoKey} maxlength={MAX_VIDEO_KEY} autocomplete="new-password" disabled={busy} aria-invalid={!!videoKeyError} aria-describedby="dev-video-key-help" />
+      <span class="vn-field__help" id="dev-video-key-help">{#if videoKeyError}{videoKeyError}{:else}<VideoKeyHelp vendor={form.vendor} />{/if}</span>
+    </div>
+    <p class="app-qr__note">{t('Without it the device can be added, but its cameras show no video until you enter it in Edit device.')}</p>
+  </form>
+  {#snippet footer()}
+    <button class="vn-btn vn-btn--ghost vn-btn--lg" disabled={busy} onclick={() => addSealed('later')}>{t('Enter later')}</button>
+    <button class="vn-btn vn-btn--primary vn-btn--lg" type="submit" form="video-key-form" disabled={busy || blocked}>
+      {#if busy}<LoaderCircle class="app-spin" />{t('Connecting…')}{:else}{toHub ? t('Add to the Hub') : t('Add device')}{/if}
+    </button>
+  {/snippet}
+</Dialog>
 
 <Dialog open={app.addDeviceOpen && confirming} title={t('Add this device to the Hub {hub}?', { hub: hubName })} onclose={() => !busy && (confirming = false)}>
   <div class="vn-col">
