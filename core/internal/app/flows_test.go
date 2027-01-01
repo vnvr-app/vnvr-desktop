@@ -279,7 +279,7 @@ func TestFlowFailureTold(t *testing.T) {
 	e.app.SetNotices(func(n store.Notice) { mu.Lock(); defer mu.Unlock(); told = append(told, n) })
 	bot := addBot(t, c, "telegram", token, false, "42")
 	f := flows.Flow{Name: "Gate", On: true, Nodes: []flows.Node{
-		{ID: "s", Type: flows.Start, Cfg: flows.Cfg{Cams: []flows.Cam{{Device: d.ID, Channel: 1}}, Alarm: flows.Tele, Identity: bot, Chats: []string{"42"}}},
+		{ID: "s", Type: flows.Start, Cfg: flows.Cfg{Cams: []flows.Cam{{Device: d.ID, Channel: 1}}, Alarm: flows.Tele, Busy: flows.BusyQueue, Identity: bot, Chats: []string{"42"}}},
 		{ID: "e", Type: flows.Device, Cfg: flows.Cfg{Kind: flows.DeviceLoss}},
 		{ID: "a", Type: flows.API, Cfg: flows.Cfg{Method: "GET", URL: "http://127.0.0.1:1/"}},
 	}, Edges: []flows.Edge{{ID: "1", From: "s", Port: "out", To: "e"}, {ID: "2", From: "e", Port: "yes", To: "a"}}}
@@ -290,6 +290,7 @@ func TestFlowFailureTold(t *testing.T) {
 	if !slices.Contains(st.Sends, flows.Tele) {
 		t.Errorf("sends %v", st.Sends)
 	}
+	// A run is listed a moment before it is over: the second event waits for it.
 	for i := range 2 {
 		e.app.NotifyEvent(model.Event{ID: int64(900 + i), DeviceID: d.ID, Kind: model.EventVideoLoss, Start: time.Now()})
 		var r rpc.FlowsRunsResult

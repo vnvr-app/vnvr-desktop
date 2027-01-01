@@ -674,7 +674,24 @@ func (s *SQLite) SetSetting(ctx context.Context, key, value string) error {
 	return err
 }
 
-func (s *SQLite) Close() error { return s.db.Close() }
+func (s *SQLite) Close() error {
+	// sql.DB does not wait for a statement under way, which would keep the
+	// file open. Holding the only connection means that none is.
+	ctx, cancel := context.WithTimeout(context.Background(), closeWait)
+	defer cancel()
+	c, err := s.db.Conn(ctx)
+	if err != nil {
+		return s.db.Close()
+	}
+	err = s.db.Close()
+	if cerr := c.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
+// closeWait is the longest Close waits for a statement.
+const closeWait = 3 * time.Second
 
 func ms(t time.Time) int64 {
 	if t.IsZero() {

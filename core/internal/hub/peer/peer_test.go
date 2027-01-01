@@ -296,6 +296,10 @@ func TestSessionClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	list := e.mgr.List()
+	// The Hub learns the path a moment after the viewer.
+	for end := time.Now().Add(5 * time.Second); len(list) == 1 && list[0].Path == "" && time.Now().Before(end); list = e.mgr.List() {
+		time.Sleep(10 * time.Millisecond)
+	}
 	if len(list) != 1 || list[0].Path != "lan" && list[0].Path != "p2p" {
 		t.Fatalf("list %+v", list)
 	}
