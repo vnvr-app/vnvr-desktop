@@ -108,7 +108,7 @@ func (st *state) view(p Project) Project {
 func (st *state) deviceHashes(projectID string) map[string]string {
 	out := map[string]string{}
 	for _, d := range st.Devices {
-		if d.ProjectID != projectID || d.RemovedAt != 0 || d.Mine {
+		if d.ProjectID != projectID || d.RemovedAt != 0 || d.Mine || d.Vendor == vendorRTSP {
 			continue
 		}
 		out[d.ID] = hashOf([]any{d.Link, d.Vendor, d.Serial, d.Host, httpPort(d), d.RTSPPort, d.User, d.Password, channels(d.Cached)})
@@ -351,14 +351,20 @@ func (s *Service) saveDevice(p saveDeviceParams) (any, error) {
 	return saveDeviceResult{Device: d}, nil
 }
 
+// vendorRTSP is a camera known only by its stream address. Handover packages
+// cannot carry one: an app from before it existed refuses the whole package.
+const vendorRTSP = "rtsp"
+
 func checkDevice(d *Device) error {
 	switch {
 	case d.ID != "" && !handover.ValidID(d.ID), tooLong(maxName, d.Name, d.Model):
 		return invalid("parameters")
 	case d.Link != "p2p" && d.Link != "address":
 		return invalid("link")
-	case d.Vendor != "dahua" && d.Vendor != "hikvision" && d.Vendor != "onvif" && d.Vendor != "xmeye":
+	case d.Vendor != "dahua" && d.Vendor != "hikvision" && d.Vendor != "onvif" && d.Vendor != "xmeye" && d.Vendor != vendorRTSP:
 		return invalid("vendor")
+	case (d.Vendor == vendorRTSP) != (d.RTSPURL != ""), len(d.RTSPURL) > 2048, d.Vendor == vendorRTSP && d.Link != "address":
+		return invalid("stream address")
 	case d.Link == "p2p" && d.Serial == "":
 		return invalid("serial number")
 	case d.Link == "address" && d.Host == "", len(d.Host) > 253:
@@ -388,7 +394,7 @@ func httpPort(d Device) int {
 
 // identity is what the duplicate rules look at.
 func identity(d Device) string {
-	return strings.Join([]string{cleanSerial(d.Serial), cleanMAC(d.MAC), strings.ToLower(d.Host), strconv.Itoa(httpPort(d)), d.ProjectID}, "\x00")
+	return strings.Join([]string{cleanSerial(d.Serial), cleanMAC(d.MAC), strings.ToLower(d.Host), strconv.Itoa(httpPort(d)), d.RTSPURL, d.ProjectID}, "\x00")
 }
 
 // duplicateOf finds another device that is the same one: by serial number,
@@ -421,7 +427,8 @@ func (st *state) duplicateOf(d Device) *Device {
 		return nil
 	}
 	return find(func(o *Device) bool {
-		return o.ProjectID == d.ProjectID && strings.EqualFold(o.Host, d.Host) && httpPort(*o) == httpPort(d)
+		return o.ProjectID == d.ProjectID && strings.EqualFold(o.Host, d.Host) && httpPort(*o) == httpPort(d) &&
+			o.RTSPURL == d.RTSPURL // a recorder has one link per camera
 	})
 }
 
