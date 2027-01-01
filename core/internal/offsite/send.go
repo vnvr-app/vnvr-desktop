@@ -400,6 +400,8 @@ func (s *Service) send(ctx context.Context, c Config, o remote.Objects, me, tgt 
 	var body io.ReaderAt = clip
 	size := clip.Size()
 	identity, same := "", f.mark("")
+	// Windows does not delete an open file.
+	done := func() { s.clearResume(f.ID) }
 	if c.Encrypt {
 		id, err := s.shareKey(ctx, o, tgt, s.folder(me))
 		if err != nil {
@@ -418,6 +420,7 @@ func (s *Service) send(ctx context.Context, c Config, o remote.Objects, me, tgt 
 			return err
 		}
 		defer enc.Close()
+		done = func() { enc.Close(); s.clearResume(f.ID) }
 		body, size = enc, n
 	}
 	// The name is kept with the upload: an encrypted one is never made twice
@@ -453,7 +456,7 @@ func (s *Service) send(ctx context.Context, c Config, o remote.Objects, me, tgt 
 			err = errBadCopy
 		}
 		if errors.Is(err, errBadCopy) {
-			s.clearResume(f.ID)
+			done()
 		}
 	}
 	if err != nil {
@@ -467,7 +470,7 @@ func (s *Service) send(ctx context.Context, c Config, o remote.Objects, me, tgt 
 		return err
 	}
 	f.RemoteID, f.Size, f.Encrypted = got.ID, size, c.Encrypt
-	s.clearResume(f.ID)
+	done()
 	return nil
 }
 
