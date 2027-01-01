@@ -103,13 +103,18 @@ func TestGroupsAndOrderFollowTheGrant(t *testing.T) {
 		{ID: "c2", GroupID: "ga", Channels: []model.Channel{{Index: 1}}},
 		{ID: "c3", GroupID: "gb", Channels: []model.Channel{{Index: 1}}},
 	}
-	groups := []model.Group{{ID: "ga", Name: "Kho"}, {ID: "gb", Name: "Secret"}, {ID: "gc", Name: "Empty"}}
+	groups := []model.Group{{ID: "ga", Name: "Kho"}, {ID: "gb", Name: "Secret"}, {ID: "gc", Name: "Empty"},
+		{ID: "gd", Name: "Doors", Channels: []model.GroupChannel{{DeviceID: "n1", Channel: 1}, {DeviceID: "n1", Channel: 2}}},
+		{ID: "ge", Name: "Hidden", Channels: []model.GroupChannel{{DeviceID: "n1", Channel: 3}}}}
 	order := map[string][]string{"n1": {"n1:3", "n1:1"}, "g:ga": {"c2:1", "c1:1"}, "g:gb": {"c3:1"}}
 
 	g := Grant{Role: proto.RoleViewer, Channels: []proto.Chan{{DeviceID: "n1", Channel: 1}, {DeviceID: "c1", Channel: 1}}}
 	seen := g.Devices(devs)
-	if got := g.Groups(groups, seen); !reflect.DeepEqual(got, groups[:1]) {
+	if got := g.Groups(groups, seen); !reflect.DeepEqual(got, []model.Group{groups[0], {ID: "gd", Name: "Doors", Channels: []model.GroupChannel{{DeviceID: "n1", Channel: 1}}}}) {
 		t.Errorf("groups %+v", got)
+	}
+	if len(groups[3].Channels) != 2 {
+		t.Error("input modified")
 	}
 	want := map[string][]string{"n1": {"n1:1"}, "g:ga": {"c1:1"}}
 	if got := g.Order(order, seen); !reflect.DeepEqual(got, want) {
@@ -117,7 +122,7 @@ func TestGroupsAndOrderFollowTheGrant(t *testing.T) {
 	}
 
 	all := Grant{Role: proto.RoleOwner}
-	if got := all.Groups(groups, all.Devices(devs)); len(got) != 3 {
+	if got := all.Groups(groups, all.Devices(devs)); len(got) != 5 || len(got[3].Channels) != 2 {
 		t.Errorf("every channel: groups %+v", got)
 	}
 	if got := all.Order(order, devs); !reflect.DeepEqual(got, order) {

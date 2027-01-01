@@ -108,7 +108,7 @@ func init() {
 		devices.password.change notify.link.start notify.signin.start ai.detectors.addHttp
 		speech.key.set mcp.set mcp.key.add python.agree python.install python.try python.repo
 		ai.cloud.service.set ai.cloud.checks.set ai.cloud.checks.test
-		hub.clients.update hub.cloud.login handover.receive.apply
+		hub.clients.update hub.cloud.login hub.turn.set handover.receive.apply
 		site.store.backup site.store.restore
 	`)
 	// ai.lab.open takes a stream address or a file under the server's folders

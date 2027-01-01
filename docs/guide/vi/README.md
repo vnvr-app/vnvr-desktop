@@ -7,18 +7,19 @@ VNVR là ứng dụng mã nguồn mở (AGPL-3.0) để xem trực tiếp, xem l
 1. [Bắt đầu](getting-started.md): cài đặt, thiết lập lần đầu, các trang chính, trợ giúp
 2. [Thêm thiết bị](adding-devices.md): quét mạng, nhập tay, qua cloud của hãng, webcam và thiết bị ghi hình, và mỗi cách có ý nghĩa gì về bảo mật
 3. [Xem trực tiếp và phím tắt](live-view.md)
-4. [Xem lại và clip](playback.md)
-5. [Sự kiện và AI](events-and-ai.md)
-6. [Chọn AI cho từng camera](ai-models.md)
-7. [Kịch bản: camera thấy, VNVR tự làm](scenarios.md)
-8. [Ghi hình trên máy tính này](recording.md)
-9. [Truy cập từ xa với Hub](hub.md)
-10. [Dùng điện thoại làm camera](phone-camera.md)
-11. [Tài khoản gửi thông báo: Telegram, Zalo Bot, Zalo Chat](telegram.md)
-12. [Kết nối AI Agent (MCP) và nhà thông minh](agents.md)
-13. [Sao lưu và khôi phục](backup.md)
-14. [Cài VNVR Server trên Linux](server.md) (beta): Proxmox, Debian, Ubuntu, Docker
-15. [Khắc phục sự cố](troubleshooting.md)
+4. [Nhóm camera](camera-groups.md): gom camera của nhiều đầu ghi để xem cùng nhau
+5. [Xem lại và clip](playback.md)
+6. [Sự kiện và AI](events-and-ai.md)
+7. [Chọn AI cho từng camera](ai-models.md)
+8. [Kịch bản: camera thấy, VNVR tự làm](scenarios.md)
+9. [Ghi hình trên máy tính này](recording.md)
+10. [Truy cập từ xa với Hub](hub.md)
+11. [Dùng điện thoại làm camera](phone-camera.md)
+12. [Tài khoản gửi thông báo: Telegram, Zalo Bot, Zalo Chat](telegram.md)
+13. [Kết nối AI Agent (MCP) và nhà thông minh](agents.md)
+14. [Sao lưu và khôi phục](backup.md)
+15. [Cài VNVR Server trên Linux](server.md) (beta): Proxmox, Debian, Ubuntu, Docker
+16. [Khắc phục sự cố](troubleshooting.md)
 
 ## Quy ước
 

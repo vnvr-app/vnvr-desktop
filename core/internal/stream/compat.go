@@ -12,6 +12,7 @@ import (
 	"io"
 	"os/exec"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/vision"
@@ -43,7 +44,7 @@ func (t *Transcoder) CompatAvailable() bool { return t != nil && t.ffmpeg != "" 
 
 func compatArgs() []string {
 	return []string{"-hide_banner", "-loglevel", "error", "-nostats", "-flags", "low_delay",
-		"-probesize", "1000000", "-analyzeduration", "0",
+		"-probesize", "1000000", "-analyzeduration", "0", noRateGuess[0], noRateGuess[1],
 		// Few threads: each one more holds another picture back.
 		"-threads", "2", "-f", "mov", "-i", "pipe:0", "-map", "0:v:0", "-an",
 		"-vf", fmt.Sprintf("fps=%d,scale=w='min(%d,iw)':h=-2,format=rgb24", compatFPS, compatWidth),
@@ -78,6 +79,9 @@ func (t *Transcoder) OpenCompat(ctx context.Context, open MSEOpener) (MSEStream,
 	if err != nil {
 		src.Close()
 		release()
+		if errors.Is(err, errNoPicture) {
+			return nil, err
+		}
 		return nil, fmt.Errorf("%w: %w", ErrCompat, err)
 	}
 	// Close releases the source and the slot.
@@ -113,12 +117,23 @@ func (t *Transcoder) startCompat(ctx context.Context, src MSEStream) (*pictures,
 
 	p := &pictures{msgs: make(chan []byte, 1), cancel: cancel, done: make(chan struct{})}
 	fed := make(chan error, 1)
+	// lost says why the source stopped giving, when that came first; given is
+	// set once ffmpeg has a picture of it.
+	var lost atomic.Pointer[error]
+	var given atomic.Bool
 	go func() {
 		defer in.Close()
 		for {
 			b, err := src.Next(run)
+			if err != nil && run.Err() == nil {
+				gone := err
+				lost.Store(&gone)
+			}
 			if err == nil {
 				_, err = in.Write(b)
+				if _, ok := child(b, "moof"); ok {
+					given.Store(true)
+				}
 			}
 			if err != nil {
 				fed <- err
@@ -173,6 +188,12 @@ func (t *Transcoder) startCompat(ctx context.Context, src MSEStream) (*pictures,
 	stop := func(err error) (*pictures, error) {
 		cancel()
 		<-p.done
+		if gone := lost.Load(); gone != nil {
+			return nil, fmt.Errorf("%w: %w", errNoPicture, *gone)
+		}
+		if !given.Load() && ctx.Err() == nil {
+			return nil, fmt.Errorf("%w: %w", errNoPicture, err)
+		}
 		if line := stderr.last(); line != "" {
 			err = fmt.Errorf("stream: ffmpeg: %s", line)
 		}

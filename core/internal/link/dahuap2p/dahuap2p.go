@@ -1,8 +1,8 @@
 // Package dahuap2p reaches Dahua/KBVision devices through Dahua's Easy4IP P2P
 // service by serial number.
 //
-// For each device it keeps two loopback listeners for the life of the core:
-// one in front of the device's HTTP port and one in front of its RTSP port.
+// For each device it keeps loopback listeners for the life of the core, in front
+// of the device's HTTP, HTTPS and RTSP ports and its own protocol's.
 // The existing dahua driver talks to them as if the device were on the LAN
 // (drivers.Target Host 127.0.0.1, Port, RTSPPort). Every accepted connection
 // becomes a realm on a P2P tunnel; tunnels are opened on demand, shared by all
@@ -67,7 +67,7 @@ func (m *Manager) Target(serial string, c model.Credentials) (drivers.Target, er
 	if err != nil {
 		return drivers.Target{Creds: c}, err
 	}
-	return drivers.Target{Host: "127.0.0.1", Port: hp, RTSPPort: rp, DahuaPort: m.ownPort(serial), Creds: c}, nil
+	return drivers.Target{Host: "127.0.0.1", Port: hp, RTSPPort: rp, DahuaPort: m.ownPort(serial), HTTPSPort: m.tlsPort(serial), Creds: c}, nil
 }
 
 // handshakeAttempts: the cloud steps are single UDP request/response pairs
@@ -153,6 +153,7 @@ type endpoint struct {
 	httpLn   net.Listener
 	rtspLn   net.Listener
 	ownLn    net.Listener // Dahua's own protocol, for talk
+	tlsLn    net.Listener // HTTPS, for a device that sends HTTP there
 	httpPort int
 	rtspPort int
 
@@ -238,12 +239,19 @@ func (m *Manager) Endpoint(serial string, c model.Credentials) (httpPort, rtspPo
 		ep.rtspLn.Close()
 		return 0, 0, err
 	}
+	if ep.tlsLn, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
+		ep.httpLn.Close()
+		ep.rtspLn.Close()
+		ep.ownLn.Close()
+		return 0, 0, err
+	}
 	ep.httpPort = ep.httpLn.Addr().(*net.TCPAddr).Port
 	ep.rtspPort = ep.rtspLn.Addr().(*net.TCPAddr).Port
 	m.eps[key] = ep
 	go ep.serve(ep.httpLn, 80)
 	go ep.serve(ep.rtspLn, 0)
 	go ep.serve(ep.ownLn, ownPort)
+	go ep.serve(ep.tlsLn, 443)
 	m.log.Info("dahua p2p: endpoint ready", "serial", Mask(serial))
 	return ep.httpPort, ep.rtspPort, nil
 }
@@ -257,6 +265,16 @@ func (m *Manager) ownPort(serial string) int {
 	defer m.mu.Unlock()
 	if ep := m.eps[strings.ToUpper(serial)]; ep != nil {
 		return ep.ownLn.Addr().(*net.TCPAddr).Port
+	}
+	return 0
+}
+
+// tlsPort returns the loopback port in front of the device's HTTPS port.
+func (m *Manager) tlsPort(serial string) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if ep := m.eps[strings.ToUpper(serial)]; ep != nil {
+		return ep.tlsLn.Addr().(*net.TCPAddr).Port
 	}
 	return 0
 }
@@ -343,6 +361,7 @@ func (m *Manager) Forget(serial string) {
 		ep.httpLn.Close()
 		ep.rtspLn.Close()
 		ep.ownLn.Close()
+		ep.tlsLn.Close()
 	}
 }
 
@@ -363,6 +382,7 @@ func (m *Manager) Close() {
 		ep.httpLn.Close()
 		ep.rtspLn.Close()
 		ep.ownLn.Close()
+		ep.tlsLn.Close()
 	}
 	m.sm.CloseAll()
 }

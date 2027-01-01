@@ -548,6 +548,10 @@ func (l *Log) hooks() map[string]hook {
 			}
 			return KindHubConfig, "", d, true
 		},
+		rpc.MethodHubTURNSet: func(c *call) (string, string, map[string]any, bool) {
+			p, _ := decode[rpc.HubTURNSetParams](c.raw)
+			return KindHubConfig, "", map[string]any{"ownTurn": p.KeyID != ""}, true
+		},
 		rpc.MethodHubClientsUpdate: func(c *call) (string, string, map[string]any, bool) {
 			p, _ := decode[rpc.HubClientUpdateParams](c.raw)
 			return KindHubClientUpdate, p.ID, map[string]any{"clientId": p.ID, "role": p.Role, "channels": len(p.Channels)}, true

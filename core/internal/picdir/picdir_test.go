@@ -109,6 +109,25 @@ func TestMoving(t *testing.T) {
 
 // A drive that is gone leaves an empty mount point: nothing may be written
 // there, and pictures go on in the data directory.
+// The number of a removed event is used again: its old picture, in whatever
+// folder, must not be shown for the new one.
+func TestNumberUsedAgain(t *testing.T) {
+	ctx := context.Background()
+	data, one, two := t.TempDir(), filepath.Join(t.TempDir(), "one"), filepath.Join(t.TempDir(), "two")
+	events := filepath.Join(data, "events")
+	f := New(ctx, Options{Store: settings{}, Default: data})
+	for i, dir := range []string{"", one, two, one, ""} {
+		if err := f.Set(ctx, dir, nil); err != nil {
+			t.Fatal(err)
+		}
+		want := string(rune('a' + i))
+		if err := f.Write(events, "1.jpg", []byte(want)); err != nil {
+			t.Fatal(err)
+		}
+		has(t, f, events, "1.jpg", want)
+	}
+}
+
 func TestAway(t *testing.T) {
 	ctx := context.Background()
 	data, nas := t.TempDir(), filepath.Join(t.TempDir(), "nas")

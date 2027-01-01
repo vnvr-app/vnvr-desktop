@@ -5,14 +5,14 @@
   // none); the gear button (Manage) opens edit, group and remove actions,
   // apart from + which puts cameras on the wall. Right-click opens the same menu.
   import TreeFilter from './TreeFilter.svelte';
-  import { arrange, entryCount, filterTree, groupUnitId, treeEntries } from '../lib/device-tree.ts';
+  import { arrange, cameraCount, filterTree, groupUnitId, isCamera, treeEntries } from '../lib/device-tree.ts';
   import { t } from '../lib/i18n.svelte.ts';
   import { app } from '../lib/app.svelte.ts';
   import { keyOf, type ChannelKey } from '../lib/wall.ts';
   import { deviceAddress } from '../lib/device-form.ts';
   import { dragChannel } from '../lib/drag.ts';
   import DeviceMenu, { type MenuTarget } from './DeviceMenu.svelte';
-  import type { Device } from '../core/index.ts';
+  import type { Channel, Device } from '../core/index.ts';
   import Plus from '@lucide/svelte/icons/plus';
   import Volume2 from '@lucide/svelte/icons/volume-2';
   import { tiles } from '../lib/tile-actions.svelte.ts';
@@ -31,7 +31,6 @@
   const onpick = (key: string) => app.pick(key);
   const onWall = $derived(new Set(app.wallSlots.filter((k) => !!k)));
   const allOn = (keys: ChannelKey[]) => keys.length > 0 && keys.every((k) => onWall.has(k));
-  const camKey = (d: Device): ChannelKey => keyOf(d.id, d.channels[0].index);
 
   // Filter by camera, group or device name (lib/device-tree.ts). While
   // filtering, every heading that matches is shown open.
@@ -99,18 +98,21 @@
   </span>
 {/snippet}
 
-{#snippet cameraRow(d: Device, inGroup: boolean)}
-  {@const key = camKey(d)}
+{#snippet cameraRow(d: Device, c: Channel, inGroup: boolean)}
+  {@const key = keyOf(d.id, c.index)}
   {@const on = onWall.has(key)}
-  {@const c = d.channels[0]}
+  <!-- In a group, a channel of a recorder says which recorder it is on. -->
+  {@const alone = isCamera(d)}
+  {@const name = alone ? d.name : c.name}
+  {@const m = alone ? { unit: inGroup && d.groupId ? groupUnitId(d.groupId) : d.id, camera: d.id } : { unit: d.id, channel: c.index }}
   <div class="app-tree__chan app-tree__cam" class:app-tree__chan--on={on} class:app-tree__cam--alone={!inGroup}>
     <button
       class="vn-tree__item"
       aria-current={selected === key ? 'true' : undefined}
-      title={c.online ? t('{name}: online', { name: d.name }) : t('{name}: signal lost', { name: d.name })}
-      use:dragChannel={{ key, label: d.name }}
+      title={c.online ? t('{name}: online', { name }) : t('{name}: signal lost', { name })}
+      use:dragChannel={{ key, label: name }}
       onclick={() => onpick(key)}
-      oncontextmenu={(e) => openMenu(e, { unit: inGroup && d.groupId ? groupUnitId(d.groupId) : d.id, camera: d.id })}
+      oncontextmenu={(e) => openMenu(e, m)}
     >
       {#if tiles.listening === key}<Volume2 class="app-tree__sound" size={14} />{/if}
       {#if inGroup}
@@ -119,13 +121,13 @@
         <span class="app-tree__cam-ico" style:color={c.online ? 'var(--ok)' : 'var(--warn)'}><Cctv size={14} /></span>
       {/if}
       <span class="app-tree__text">
-        <span class="app-tree__name">{d.name}</span>
-        {#if !inGroup}<small>{sub(d)}</small>{/if}
+        <span class="app-tree__name">{name}</span>
+        {#if !inGroup}<small>{sub(d)}</small>{:else if !alone}<small class="app-tree__from">{d.name}</small>{/if}
       </span>
       <span class="app-visually-hidden">{tiles.listening === key ? `${t('Sound is on')}, ` : ''}{c.online ? t('Online') : t('Signal lost')}{on ? `, ${t('On the wall')}` : ''}</span>
       {#if on}<CircleCheck class="app-tree__tick" size={14} />{/if}
     </button>
-    {@render rowActions(key, on, d.name, { unit: inGroup && d.groupId ? groupUnitId(d.groupId) : d.id, camera: d.id })}
+    {@render rowActions(key, on, name, m)}
   </div>
 {/snippet}
 
@@ -143,14 +145,14 @@
     </button>
   </div>
 
-  {#if app.devices.length || app.groups.length}<TreeFilter bind:value={query} found={shown.reduce((n, e) => n + entryCount(e), 0)} />{/if}
+  {#if app.devices.length || app.groups.length}<TreeFilter bind:value={query} found={cameraCount(shown)} />{/if}
 
   <!-- Only the list scrolls; the title, its buttons and the search stay put. -->
   <div class="app-tree__list">
 
   {#each shown as e (e.kind === 'group' ? `g:${e.group.id}` : e.device.id)}
     {#if e.kind === 'camera'}
-      {@render cameraRow(e.device, false)}
+      {@render cameraRow(e.device, e.device.channels[0], false)}
     {:else if e.kind === 'group'}
       {@const unit = groupUnitId(e.group.id)}
       {@const open = filtering || !collapsed[unit]}
@@ -160,10 +162,10 @@
           <ChevronDown class="app-tree__chev" size={14} />
           <span class="app-tree__text"><span class="app-tree__name">{e.group.name}</span></span>
         </button>
-        {@render wallButtons(unit, e.group.name, e.cameras.map(camKey))}
+        {@render wallButtons(unit, e.group.name, e.cameras.map((c) => keyOf(c.device.id, c.channel.index)))}
       </div>
       {#if open}
-        {#each e.cameras as d (d.id)}{@render cameraRow(d, true)}{/each}
+        {#each e.cameras as c (keyOf(c.device.id, c.channel.index))}{@render cameraRow(c.device, c.channel, true)}{/each}
         {#if !e.cameras.length}
           <button class="app-tree__empty" onclick={() => app.openGroupDialog({ groupId: e.group.id })}>{t('No cameras yet. Choose cameras')}</button>
         {/if}

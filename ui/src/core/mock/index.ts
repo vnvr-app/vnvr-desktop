@@ -36,6 +36,7 @@ import {
   type AIPlatesSearchParams,
   type AISearchResult,
   type DeviceGroup,
+  type GroupChannel,
   type DeviceUpdate,
   type LocalRecording,
   type LocalRecordingSettings,
@@ -106,6 +107,9 @@ const NET_DIR = /^(\/Volumes\/|\\\\)/;
 const STORAGE_KEY = 'vnvr.mock.settings';
 
 const MOCK_WEBCAMS = [{ id: 'cam-built-in', name: 'FaceTime HD Camera' }, { id: 'cam-usb', name: 'USB Camera' }, { id: 'cam-busy', name: 'Webcam (Busy)' }];
+
+/** Opens the video of a mock device added with the password "encrypted". */
+export const MOCK_VIDEO_KEY = 'ABCDEF';
 
 export class MockCore implements Transport {
   private failedAdd: string | null = null;
@@ -458,21 +462,31 @@ export class MockCore implements Transport {
       ...this.backup.handlers,
       ...this.speed.handlers,
       'devices.update': (p: DeviceUpdate) => ({ device: structuredClone(p?.deviceId?.startsWith('r-') ? this.hub.updateDevice(p) : this.update(p)) }),
-      'groups.add': (p: { name: string; deviceIds?: string[] }) => {
+      'groups.add': (p: { name: string; deviceIds?: string[]; channels?: GroupChannel[] }) => {
         const name = groupName(p?.name);
         const cams = (p.deviceIds ?? []).map((id) => this.device(id));
         if (cams.some((d) => d.channels.length !== 1)) throw new RpcError(ErrorCode.Invalid, 'Only a single camera can join a group, not a recorder');
-        const group = { id: `g${Date.now().toString(36)}${(this.seq++).toString(36)}`, name };
+        const channels = this.groupChannels(p.channels ?? []);
+        const group: DeviceGroup = { id: `g${Date.now().toString(36)}${(this.seq++).toString(36)}`, name, ...(channels.length ? { channels } : {}) };
         this.groups.push(group);
         for (const d of cams) d.groupId = group.id;
-        this.installer.record('device.group', name, { action: 'add', cameras: cams.length });
+        this.installer.record('device.group', name, { action: 'add', cameras: cams.length + channels.length });
         this.emitLater({ method: 'devices.changed' });
         return { group: { ...group } };
       },
-      'groups.update': (p: { groupId: string; name: string }) => {
+      'groups.update': (p: { groupId: string; name: string; channels?: GroupChannel[] }) => {
         const name = groupName(p?.name);
         const g = this.groups.find((x) => x.id === p?.groupId);
         if (!g) throw new RpcError(ErrorCode.NotFound, 'Group not found');
+        if (p.channels) {
+          const have = this.recorderKeys();
+          const channels = [...this.groupChannels(p.channels), ...(g.channels ?? []).filter((c) => !have.has(`${c.deviceId}:${c.channel}`))];
+          if (JSON.stringify(channels) !== JSON.stringify(g.channels ?? [])) {
+            g.channels = channels;
+            this.installer.record('device.group', name, { action: 'cameras', to: channels.length });
+            this.emitLater({ method: 'devices.changed' });
+          }
+        }
         if (g.name !== name) {
           this.installer.record('device.group', name, { action: 'rename', from: g.name, to: name });
           g.name = name;
@@ -517,7 +531,7 @@ export class MockCore implements Transport {
         if (p?.proto !== PROTOCOL_VERSION) throw new RpcError(ErrorCode.Invalid, 'Unsupported protocol version.');
         return { proto: PROTOCOL_VERSION, coreVersion: '0.1.0-mock', role: this.hub.role };
       },
-      'devices.list': () => ({ devices: structuredClone([...this.devices, ...this.hub.remoteDevices()]), groups: structuredClone(this.groups), order: structuredClone(this.order) }),
+      'devices.list': () => ({ devices: structuredClone([...this.devices, ...this.hub.remoteDevices()]), groups: structuredClone(this.listedGroups()), order: structuredClone(this.order) }),
       'devices.order.set': (p: { unitId: string; keys: string[] }) => {
         this.order[p.unitId] = [...p.keys];
         this.emitLater({ method: 'devices.changed' });
@@ -581,6 +595,7 @@ export class MockCore implements Transport {
         }
         const gone = this.device(p?.deviceId);
         this.devices = this.devices.filter((d) => d.id !== p.deviceId);
+        for (const g of this.groups) g.channels = g.channels?.filter((c) => c.deviceId !== p.deviceId);
         this.installer.record('device.remove', gone.id, { name: gone.name, host: gone.host });
         this.events = this.events.filter((e) => e.deviceId !== p.deviceId);
         this.security.forget(p.deviceId);
@@ -1051,6 +1066,25 @@ export class MockCore implements Transport {
     return ch;
   }
 
+  /** Channels that can be in groups on their own: those of this computer's recorders. */
+  private recorderKeys(): Set<string> {
+    return new Set(this.devices.filter((d) => d.channels.length > 1).flatMap((d) => d.channels.map((c) => `${d.id}:${c.index}`)));
+  }
+
+  private groupChannels(want: GroupChannel[]): GroupChannel[] {
+    const have = this.recorderKeys();
+    if (want.some((c) => !have.has(`${c.deviceId}:${c.channel}`))) throw new RpcError(ErrorCode.NotFound, 'Camera not found');
+    return want.filter((c, i) => want.findIndex((x) => x.deviceId === c.deviceId && x.channel === c.channel) === i);
+  }
+
+  private listedGroups(): DeviceGroup[] {
+    const have = this.recorderKeys();
+    return this.groups.map(({ channels, ...g }) => {
+      const shown = (channels ?? []).filter((c) => have.has(`${c.deviceId}:${c.channel}`));
+      return shown.length ? { ...g, channels: shown } : g;
+    });
+  }
+
   private add(p: AddDeviceParams): Device {
     if (p?.groupId && !this.groups.some((g) => g.id === p.groupId)) throw new RpcError(ErrorCode.NotFound, 'Group not found');
     const d = p?.vendor === 'webcam' ? this.addWebcam(p) : p?.link === 'dahua-p2p' ? this.addCloud(p) : this.addDirect(p);
@@ -1130,6 +1164,11 @@ export class MockCore implements Transport {
         next.groupId = p.groupId;
       } else delete next.groupId;
     }
+    if (p.videoKey) {
+      if (next.info.videoLock && p.videoKey !== MOCK_VIDEO_KEY) throw new RpcError(ErrorCode.VideoKey, 'The stream encryption password is wrong.');
+      if (next.info.videoLock) next.info.videoLock = 'open';
+      this.installer.record('device.videokey', d.id, { name: next.name });
+    }
     if (next.channels.length === 1) next.channels[0].name = next.name;
     if (next.name !== d.name || moved || next.groupId !== d.groupId) this.installer.record('device.edit', d.id, { name: next.name });
     if (p.password !== undefined || p.username !== undefined) this.installer.record('device.credentials', d.id, { name: next.name, username: p.username });
@@ -1168,6 +1207,10 @@ export class MockCore implements Transport {
     if (p.password === 'locked') throw new RpcError(ErrorCode.DeviceLocked, 'The device has locked this account.');
     if (p.host.startsWith('10.255.')) throw new RpcError(ErrorCode.Unreachable, 'Cannot connect to the device.');
     if (p.vendor === 'rtsp' && !p.rtspUrl) throw new RpcError(ErrorCode.Invalid, 'Invalid parameters.');
+    // Password "encrypted": the device encrypts its video with MOCK_VIDEO_KEY.
+    const sealed = p.password === 'encrypted';
+    if (sealed && p.videoKey && p.videoKey !== MOCK_VIDEO_KEY) throw new RpcError(ErrorCode.VideoKey, 'The stream encryption password is wrong.');
+    if (sealed && !p.videoKey && p.askVideoKey) throw new RpcError(ErrorCode.VideoKey, 'This device encrypts its video. Enter the stream encryption password.');
 
     const vendor: Vendor = p.vendor ?? 'onvif';
     const found = seedFound().find((f) => f.host === p.host);
@@ -1178,7 +1221,7 @@ export class MockCore implements Transport {
       name: p.name || found?.model || p.host,
       host: p.host,
       port: p.port ?? 80,
-      info: { vendor, model: found?.model, channelCount: count },
+      info: { vendor, model: found?.model, channelCount: count, ...(sealed ? { videoLock: p.videoKey ? ('open' as const) : ('needed' as const) } : {}) },
       // As the core: an RTSP link is live only.
       ...(vendor === 'rtsp' ? { capabilities: [] } : {}),
       channels: Array.from({ length: count }, (_, i) => makeChannel(i + 1, count === 1 ? p.name || 'Camera' : `Camera ${i + 1}`)),
@@ -1219,6 +1262,8 @@ export class MockCore implements Transport {
     const ch = this.channel(p?.deviceId, p?.channel);
     if (p.stream !== 'main' && p.stream !== 'sub') throw new RpcError(ErrorCode.Invalid, 'Invalid parameters.');
     if (!ch.online) throw new RpcError(ErrorCode.Unreachable, 'Cannot connect to the device.');
+    const lock = this.device(p.deviceId).info.videoLock;
+    if (lock === 'needed') throw new RpcError(ErrorCode.VideoKey, 'This device encrypts its video. Enter the stream encryption password.');
     if (p.check && this.refusedLogin.has(p.deviceId)) throw new RpcError(ErrorCode.DeviceAuth, 'Wrong user name or password.');
     const trackId = `t${++this.seq}`;
     this.tracks.set(trackId, { deviceId: p.deviceId, channel: p.channel, state: 'playing' });

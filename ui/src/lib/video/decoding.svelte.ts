@@ -43,7 +43,7 @@ class DecodingChoices {
   private readonly repairs = new Map<string, number>();
   /** Counts up with every change of `failures`. */
   private changes = $state(0);
-  /** Streams auto put in compatibility mode, until the app closes. */
+  /** Streams put, not by the user, in compatibility mode, until the app closes. */
   private blindStreams = $state<Record<string, true>>({});
   private readonly blind = new BlindStrikes();
   /** Streams the core cannot show as pictures. */
@@ -129,7 +129,7 @@ class DecodingChoices {
     this.changes++;
   }
 
-  /** Lets video be tried again for a stream auto had put in compatibility mode. */
+  /** Lets video be tried again for a stream put in compatibility mode. */
   private forgetCompat(key: ChannelKey): void {
     for (const s of ['main', 'sub'] as const) {
       this.blind.forget(id(key, s));
@@ -144,12 +144,16 @@ class DecodingChoices {
   /** Whether the stream is shown as pictures. */
   compat(key: ChannelKey, stream: StreamKind): boolean {
     const how = this.of(key);
-    return how === 'compat' || (how === 'auto' && !!this.blindStreams[id(key, stream)]);
+    return how === 'compat' || (how !== 'direct' && !!this.blindStreams[id(key, stream)]);
   }
 
-  /** Puts the stream in compatibility mode; false: not to be had. */
+  /**
+   * Puts the stream in compatibility mode; false: not to be had. Also when
+   * "converted" was chosen: converted to pictures beats no picture at all.
+   */
   useCompat(key: ChannelKey, stream: StreamKind): boolean {
-    if (this.of(key) !== 'auto' || this.noPictures.has(id(key, stream))) return false;
+    const how = this.of(key);
+    if (how === 'direct' || how === 'compat' || this.noPictures.has(id(key, stream))) return false;
     this.blindStreams = { ...this.blindStreams, [id(key, stream)]: true };
     return true;
   }

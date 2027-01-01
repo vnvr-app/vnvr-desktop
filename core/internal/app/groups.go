@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -12,8 +13,9 @@ import (
 	"github.com/vnvr-app/vnvr-desktop/core/internal/store"
 )
 
-// Camera groups: separate cameras (RTSP links, single IP cameras) the user
-// gathers under one name, shown like a recorder with its channels.
+// Camera groups: cameras the user gathers under one name, shown like a
+// recorder with its channels. Separate cameras (RTSP links, single IP cameras)
+// move into one group; channels of recorders stay in their recorder as well.
 const (
 	MethodGroupsAdd    = "groups.add"
 	MethodGroupsUpdate = "groups.update"
@@ -26,6 +28,9 @@ type GroupParams struct {
 	Name    string `json:"name"`
 	// DeviceIDs (groups.add only) are cameras moved into the new group.
 	DeviceIDs []string `json:"deviceIds,omitempty"`
+	// Channels are the channels of recorders in the group. groups.update
+	// replaces them; when absent they stay as they are.
+	Channels *[]model.GroupChannel `json:"channels,omitempty"`
 }
 
 type GroupIDParams struct {
@@ -38,6 +43,7 @@ type GroupResult struct {
 
 var (
 	errGroupNotCamera = rpc.NewError(rpc.CodeInvalid, "Only a single camera can join a group, not a recorder")
+	errGroupNoChannel = rpc.NewError(rpc.CodeNotFound, "Camera not found")
 	errGroupNotFound  = rpc.NewError(rpc.CodeNotFound, "Group not found")
 )
 
@@ -55,7 +61,9 @@ func (a *App) groupStore() (store.Groups, error) {
 	return gs, nil
 }
 
-func (a *App) listGroups(ctx context.Context) []model.Group {
+// listGroups returns the groups with the channels devs have now. A channel the
+// user took out of its recorder's list keeps its place for when it is back.
+func (a *App) listGroups(ctx context.Context, devs []model.Device) []model.Group {
 	gs, err := a.groupStore()
 	if err != nil {
 		return nil
@@ -65,7 +73,54 @@ func (a *App) listGroups(ctx context.Context) []model.Group {
 		a.log.Warn("groups: list", "err", err)
 		return nil
 	}
+	have := recorderChannels(devs)
+	for i := range l {
+		l[i].Channels = slices.DeleteFunc(l[i].Channels, func(c model.GroupChannel) bool { return !have[c] })
+	}
 	return l
+}
+
+// recorderChannels is the set of channels that can be in groups on their own:
+// those of recorders. A separate camera is in a group as a device.
+func recorderChannels(devs []model.Device) map[model.GroupChannel]bool {
+	out := map[model.GroupChannel]bool{}
+	for _, d := range devs {
+		if len(d.Channels) < 2 {
+			continue
+		}
+		for _, c := range d.Channels {
+			out[model.GroupChannel{DeviceID: d.ID, Channel: c.Index}] = true
+		}
+	}
+	return out
+}
+
+// groupChannels checks the channels asked for a group and returns what to
+// store: them, then those of old that no list shows now (see listGroups).
+func (a *App) groupChannels(ctx context.Context, want, old []model.GroupChannel) ([]model.GroupChannel, error) {
+	if len(want) > maxOrderKeys {
+		return nil, invalid("Invalid parameters")
+	}
+	devs, err := a.d.Store.ListDevices(ctx)
+	if err != nil {
+		return nil, err
+	}
+	have := recorderChannels(devs)
+	var out []model.GroupChannel
+	for _, c := range want {
+		if !have[c] {
+			return nil, errGroupNoChannel
+		}
+		if !slices.Contains(out, c) {
+			out = append(out, c)
+		}
+	}
+	for _, c := range old {
+		if !have[c] {
+			out = append(out, c)
+		}
+	}
+	return out, nil
 }
 
 // checkGroup: id names a stored group.
@@ -116,6 +171,11 @@ func (a *App) groupsAdd(ctx context.Context, x *rpc.Session, raw json.RawMessage
 		cams = append(cams, d)
 	}
 	g := model.Group{Name: name}
+	if p.Channels != nil {
+		if g.Channels, err = a.groupChannels(ctx, *p.Channels, nil); err != nil {
+			return nil, err
+		}
+	}
 	for {
 		if g.ID, err = newID(); err != nil {
 			return nil, err
@@ -135,7 +195,7 @@ func (a *App) groupsAdd(ctx context.Context, x *rpc.Session, raw json.RawMessage
 			return nil, err
 		}
 	}
-	a.audit(ctx, x, "device.group", g.Name, map[string]any{"groupId": g.ID, "action": "add", "cameras": len(cams)})
+	a.audit(ctx, x, "device.group", g.Name, map[string]any{"groupId": g.ID, "action": "add", "cameras": len(cams) + len(g.Channels)})
 	a.notify(rpc.NotifyDevicesChanged, nil)
 	return GroupResult{Group: g}, nil
 }
@@ -159,13 +219,24 @@ func (a *App) groupsUpdate(ctx context.Context, x *rpc.Session, raw json.RawMess
 	} else if err != nil {
 		return nil, err
 	}
-	if g.Name != name {
-		from := g.Name
-		g.Name = name
+	from, chans := g.Name, g.Channels
+	g.Name = name
+	if p.Channels != nil {
+		if g.Channels, err = a.groupChannels(ctx, *p.Channels, chans); err != nil {
+			return nil, err
+		}
+	}
+	renamed, moved := from != name, !slices.Equal(chans, g.Channels)
+	if renamed || moved {
 		if err := gs.PutGroup(ctx, g); err != nil {
 			return nil, err
 		}
-		a.audit(ctx, x, "device.group", g.Name, map[string]any{"groupId": g.ID, "action": "rename", "from": from, "to": name})
+		if renamed {
+			a.audit(ctx, x, "device.group", g.Name, map[string]any{"groupId": g.ID, "action": "rename", "from": from, "to": name})
+		}
+		if moved {
+			a.audit(ctx, x, "device.group", g.Name, map[string]any{"groupId": g.ID, "action": "cameras", "from": len(chans), "to": len(g.Channels)})
+		}
 		a.notify(rpc.NotifyDevicesChanged, nil)
 	}
 	return GroupResult{Group: g}, nil

@@ -529,3 +529,29 @@ func TestRestorePrevious(t *testing.T) {
 	os.Remove(name)
 	e.ok("store.restorePrevious", params, nil)
 }
+
+// Cameras added by their stream address: one per link, and never in a
+// package (an app from before them refuses the whole of it).
+func TestStreamAddress(t *testing.T) {
+	e := newEnv(t)
+	p := e.project(e.customer("Chị Hà"), "Tạp hóa")
+	nvr := e.device(map[string]any{"projectId": p, "port": 554}).Device
+	link := func(url string) map[string]any {
+		return map[string]any{"projectId": p, "vendor": "rtsp", "port": 554, "rtspUrl": url}
+	}
+	a := e.device(link("rtsp://192.168.1.64/1"))
+	b := e.device(link("rtsp://192.168.1.64/2"))
+	if a.Duplicate != nil || b.Duplicate != nil {
+		t.Fatal("two channels of one recorder taken for the same camera")
+	}
+	if d := e.device(link("rtsp://192.168.1.64/2")); d.Duplicate == nil {
+		t.Error("the same link twice is not seen")
+	}
+	e.fail("device.save", `{"name":"x","link":"address","host":"h","vendor":"rtsp"}`, ErrInvalid)
+	e.fail("device.save", `{"name":"x","link":"address","host":"h","vendor":"onvif","rtspUrl":"rtsp://h/1"}`, ErrInvalid)
+
+	_, got := e.handOver(p, nil, nil)
+	if ds := got.Payload.Projects[0].Devices; len(ds) != 1 || ds[0].ID != nvr.ID {
+		t.Fatalf("package: %+v", ds)
+	}
+}

@@ -130,12 +130,21 @@ func (a *App) recordingsSearch(ctx context.Context, _ *rpc.Session, raw json.Raw
 	defer cancel()
 	recs, err := drv.Recordings(cctx, t, p.Channel, p.From, p.To)
 	if err != nil {
-		return nil, mapErr(err)
+		a.log.Warn("recordings search failed", "device", p.DeviceID, "channel", p.Channel, "err", noCredentials(err))
+		return nil, playbackErr(err)
 	}
 	if recs == nil {
 		recs = []model.Recording{}
 	}
 	return rpc.RecordingsSearchResult{Recordings: recs}, nil
+}
+
+// playbackErr is mapErr with what a refusal means for recordings.
+func playbackErr(err error) error {
+	if errors.Is(err, drivers.ErrRefused) {
+		return errRefused
+	}
+	return mapErr(err)
 }
 
 func validPlaybackSpeed(n int) bool { return n == 1 || n == 2 || n == 4 || n == 8 }
@@ -193,7 +202,12 @@ func (a *App) playbackOpen(ctx context.Context, s *rpc.Session, raw json.RawMess
 	cancel()
 	if err != nil {
 		a.log.Warn("playback refused", "device", d.ID, "channel", p.Channel, "stream", p.Stream, "err", noCredentials(err))
-		return nil, mapErr(err)
+		return nil, playbackErr(err)
+	}
+	if p.Check || d.Info.VideoLock.Shut() {
+		if l := a.lookAtRecording(ctx, d, t, src); l.Shut() {
+			return nil, lockErr(l)
+		}
 	}
 	var rnd [6]byte
 	_, _ = rand.Read(rnd[:])
@@ -205,10 +219,10 @@ func (a *App) playbackOpen(ctx context.Context, s *rpc.Session, raw json.RawMess
 		a.streamMu.Unlock()
 		return nil, rpc.ErrInternal
 	}
-	if p.Speed > 1 {
+	if p.Speed > 1 || (t.Creds.VideoKey != "" && a.opens(d)) {
 		// go2rtc gets a local URL without credentials; the proxy adds
 		// Scale to PLAY and retimes the RTP (see rtspscale).
-		local, err := a.d.Speed.Register(name, src, rtspscale.Options{Speed: p.Speed, Retime: retimeSpeed})
+		local, err := a.d.Speed.Register(name, src, rtspscale.Options{Speed: p.Speed, Retime: retimeSpeed, Key: t.Creds.VideoKey})
 		if err != nil {
 			a.streamMu.Unlock()
 			return nil, err

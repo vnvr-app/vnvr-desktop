@@ -41,7 +41,7 @@ func (a *App) readOrder(ctx context.Context) (map[string][]string, error) {
 }
 
 // unitKeys lists the cameras each recorder and group has now.
-func unitKeys(devs []model.Device) map[string][]string {
+func unitKeys(devs []model.Device, groups []model.Group) map[string][]string {
 	out := map[string][]string{}
 	for _, d := range devs {
 		for _, c := range d.Channels {
@@ -52,12 +52,18 @@ func unitKeys(devs []model.Device) map[string][]string {
 			}
 		}
 	}
+	for _, g := range groups {
+		for _, c := range g.Channels {
+			out[groupUnitPrefix+g.ID] = append(out[groupUnitPrefix+g.ID], orderKey(c.DeviceID, c.Channel))
+		}
+	}
 	return out
 }
 
-// currentOrder is the saved order without the cameras that are gone.
-func currentOrder(saved map[string][]string, devs []model.Device) map[string][]string {
-	have := unitKeys(devs)
+// currentOrder is the saved order without the cameras that are gone. groups
+// come from listGroups.
+func currentOrder(saved map[string][]string, devs []model.Device, groups []model.Group) map[string][]string {
+	have := unitKeys(devs, groups)
 	out := map[string][]string{}
 	for unit, keys := range saved {
 		var l []string
@@ -73,13 +79,13 @@ func currentOrder(saved map[string][]string, devs []model.Device) map[string][]s
 	return out
 }
 
-func (a *App) listOrder(ctx context.Context, devs []model.Device) map[string][]string {
+func (a *App) listOrder(ctx context.Context, devs []model.Device, groups []model.Group) map[string][]string {
 	saved, err := a.readOrder(ctx)
 	if err != nil {
 		a.log.Warn("devices: read the order", "err", err)
 		return nil
 	}
-	return currentOrder(saved, devs)
+	return currentOrder(saved, devs, groups)
 }
 
 func (a *App) devicesOrderSet(ctx context.Context, _ *rpc.Session, raw json.RawMessage) (any, error) {
@@ -94,7 +100,8 @@ func (a *App) devicesOrderSet(ctx context.Context, _ *rpc.Session, raw json.RawM
 	if err != nil {
 		return nil, err
 	}
-	have := unitKeys(devs)[p.UnitID]
+	groups := a.listGroups(ctx, devs)
+	have := unitKeys(devs, groups)[p.UnitID]
 	if len(have) == 0 {
 		return nil, rpc.NewError(rpc.CodeNotFound, "Device not found")
 	}
@@ -109,7 +116,7 @@ func (a *App) devicesOrderSet(ctx context.Context, _ *rpc.Session, raw json.RawM
 	if err != nil {
 		return nil, err
 	}
-	saved = currentOrder(saved, devs) // units that are gone leave with the write
+	saved = currentOrder(saved, devs, groups) // units that are gone leave with the write
 	if slices.Equal(saved[p.UnitID], p.Keys) {
 		return struct{}{}, nil
 	}
@@ -117,7 +124,7 @@ func (a *App) devicesOrderSet(ctx context.Context, _ *rpc.Session, raw json.RawM
 	if len(p.Keys) > 0 {
 		saved[p.UnitID] = p.Keys
 	}
-	b, err := json.Marshal(currentOrder(saved, devs))
+	b, err := json.Marshal(currentOrder(saved, devs, groups))
 	if err != nil {
 		return nil, err
 	}

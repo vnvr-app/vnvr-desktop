@@ -9,7 +9,7 @@
   import TreeFilter from './TreeFilter.svelte';
   import ColumnResizer from './ColumnResizer.svelte';
   import { side } from '../lib/side.svelte.ts';
-  import { entryCount, filterTree, groupUnitId, treeEntries } from '../lib/device-tree.ts';
+  import { cameraCount, filterTree, groupUnitId, treeEntries } from '../lib/device-tree.ts';
   import { untrack } from 'svelte';
   import VideoSurface, { type SurfaceStatus } from './VideoSurface.svelte';
   import LocalVideo from './LocalVideo.svelte';
@@ -561,7 +561,7 @@
     for (const e of listShown) {
       if (e.kind === 'device') out.push({ unit: e.device.id, name: e.device.name, numbered: true, rows: e.channels.map((c) => ({ d: e.device, c })) });
       else if (e.kind === 'group') {
-        if (e.cameras.length) out.push({ unit: groupUnitId(e.group.id), name: e.group.name, numbered: false, rows: e.cameras.map((d) => ({ d, c: d.channels[0] })) });
+        if (e.cameras.length) out.push({ unit: groupUnitId(e.group.id), name: e.group.name, numbered: false, rows: e.cameras.map(({ device: d, channel: c }) => ({ d, c })) });
       } else {
         if (!alone) out.push((alone = { unit: 'alone', name: t('Cameras'), numbered: false, rows: [] }));
         alone.rows.push({ d: e.device, c: e.device.channels[0] });
@@ -592,7 +592,7 @@
 <div class="app-pb" class:app-pb--ai={aiOpen} style:--side-col="{side.width}px">
   <aside class="app-pb__list" aria-label={t('Cameras')}>
     <div class="app-pb__col">
-    {#if app.devices.length}<TreeFilter bind:value={listQuery} found={listShown.reduce((n, e) => n + entryCount(e), 0)} />{/if}
+    {#if app.devices.length}<TreeFilter bind:value={listQuery} found={cameraCount(listShown)} />{/if}
     <div class="app-pb__cams">
     {#each sections as sec (sec.unit)}
       {@const all = sec.rows.filter(({ d, c }) => c.online && canPick(d)).map(({ d, c }) => keyOf(d.id, c.index))}

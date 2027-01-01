@@ -424,6 +424,12 @@ func toSub(raw json.RawMessage) (json.RawMessage, bool) {
 	if json.Unmarshal(raw, &p) != nil {
 		return nil, false
 	}
+	// What this computer recorded has one quality: there is no lighter one to
+	// ask for, and it must not be shown as "standard quality".
+	var source string
+	if json.Unmarshal(p["source"], &source); source == rpc.SourceComputer {
+		return nil, false
+	}
 	var kind model.StreamKind
 	if json.Unmarshal(p["stream"], &kind) != nil || kind != model.StreamMain {
 		return nil, false

@@ -85,6 +85,9 @@
               {#if fallback === 'none'}
                 <span>{t('This computer cannot play H.265.')}</span>
                 <span>{t('Set the video to H.264 in the camera settings.')}</span>
+              {:else if status === 'sealed'}
+                <span>{t('This device encrypts its video. Enter the stream encryption password.')}</span>
+                <span>{t('Open Edit device to enter it.')}</span>
               {:else if status === 'offline'}
                 <span>{fresh ? t('The recording of this moment is not ready yet. Try again in a few seconds.') : t('No recording of this moment.')}</span>
                 <button class="vn-btn vn-btn--sm" onclick={replay}><RotateCcw size={14} />{t('Try again')}</button>

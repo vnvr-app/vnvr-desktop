@@ -84,6 +84,10 @@ type Options struct {
 	// Audit records remote session start and end. Optional.
 	Audit func(ctx context.Context, a rpc.Actor, kind, target string, detail map[string]any)
 
+	// OwnTURN returns ICE servers from the owner's own TURN service for one
+	// session, nil to use the relay's. Optional.
+	OwnTURN func(ctx context.Context) []proto.ICEServer
+
 	MaxSessions   int           // 8
 	MaxPerClient  int           // 2
 	ConnectWithin time.Duration // 20 s from connect to a connected PeerConnection
@@ -121,6 +125,7 @@ type session struct {
 	since    time.Time
 
 	ice      []webrtc.ICEServer
+	ownTURN  bool // ice is the owner's own: the relay's servers and limit do not apply
 	iceReady chan struct{}
 	iceOnce  sync.Once
 
@@ -464,8 +469,14 @@ func (m *Manager) handle(msg proto.RelayMsg) {
 		m.mu.Unlock()
 		if s != nil {
 			m.mu.Lock()
-			s.limit = msg.Limit
+			own := s.ownTURN
+			if !own {
+				s.limit = msg.Limit
+			}
 			m.mu.Unlock()
+			if own {
+				return
+			}
 			s.ice = iceServers(msg.ICE)
 			s.iceOnce.Do(func() { close(s.iceReady) })
 		}
@@ -522,13 +533,13 @@ func (m *Manager) handle(msg proto.RelayMsg) {
 	}
 	switch sig.Type {
 	case proto.SigConnect:
-		m.connect(msg, c, spk)
+		m.connect(msg, c, spk, sig.OwnTURN)
 	case proto.SigOffer:
 		go m.offer(msg, c, sig.SDP)
 	}
 }
 
-func (m *Manager) connect(msg proto.RelayMsg, c store.HubClient, spk ed25519.PublicKey) {
+func (m *Manager) connect(msg proto.RelayMsg, c store.HubClient, spk ed25519.PublicKey, takesTURN bool) {
 	m.mu.Lock()
 	if _, dup := m.sessions[msg.Session]; dup {
 		m.mu.Unlock()
@@ -579,8 +590,31 @@ func (m *Manager) connect(msg proto.RelayMsg, c store.HubClient, spk ed25519.Pub
 	m.sessions[s.id] = s
 	m.mu.Unlock()
 	m.log.Info("remote session accepted", "client", c.ID, "direct", proto.IsDirectConn(msg.From))
-	m.reply(msg.From, msg.Session, spk, proto.Signal{Type: proto.SigAccept}, true)
+	if m.o.OwnTURN != nil && takesTURN && !proto.IsDirectConn(msg.From) {
+		go m.acceptOwnTURN(s)
+	} else {
+		m.reply(msg.From, msg.Session, spk, proto.Signal{Type: proto.SigAccept}, true)
+	}
 	m.o.OnSessions()
+}
+
+// acceptOwnTURN accepts with the owner's own TURN servers if there are any.
+// They are set before the accept goes out, so the relay's come too late.
+func (m *Manager) acceptOwnTURN(s *session) {
+	ice := m.o.OwnTURN(context.Background())
+	m.mu.Lock()
+	closed := s.closed
+	if len(ice) > 0 {
+		s.ice, s.ownTURN = iceServers(ice), true
+	}
+	m.mu.Unlock()
+	if closed {
+		return
+	}
+	if len(ice) > 0 {
+		s.iceOnce.Do(func() { close(s.iceReady) })
+	}
+	m.reply(s.conn, s.id, s.pub, proto.Signal{Type: proto.SigAccept, ICE: ice}, true)
 }
 
 func iceServers(in []proto.ICEServer) []webrtc.ICEServer {

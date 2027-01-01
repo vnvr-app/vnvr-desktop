@@ -10,6 +10,8 @@ produced these exact bytes.
 | `nvr_inputproxy_channels.xml` | `GET /ISAPI/ContentMgmt/InputProxy/channels` | 4 IP channels added |
 | `nvr_inputproxy_status.xml` | `GET /ISAPI/ContentMgmt/InputProxy/channels/status` | channel 3 offline |
 | `nvr_streaming_channels.xml` | `GET /ISAPI/Streaming/channels` | channel 1 and 4 main are H.265 |
+| `dvr_inputproxy_channels.xml` | `GET /ISAPI/ContentMgmt/InputProxy/channels` | Turbo HD DVR: empty list, HTTP 200 |
+| `dvr_video_inputs.xml` | `GET /ISAPI/System/Video/inputs/channels` | analog inputs; channel 2 has no signal, channel 4 is disabled. `resDesc` uses the DVR strings `1080P25 Lite` and `PAL` |
 | `ipc_deviceInfo.xml` | `GET /ISAPI/System/deviceInfo` | camera |
 | `ipc_video_inputs.xml` | `GET /ISAPI/System/Video/inputs/channels` | |
 | `ipc_streaming_channels.xml` | `GET /ISAPI/Streaming/channels` | H.265 main, H.264 sub |

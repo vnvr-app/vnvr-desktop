@@ -7,18 +7,19 @@ VNVR is an open-source (AGPL-3.0) app for viewing, playing back, controlling and
 1. [Getting started](getting-started.md): installing, first-run setup, the main pages, Help
 2. [Adding devices](adding-devices.md): network scan, by hand, through the vendor cloud, webcams and capture devices, and what each means for security
 3. [Live view and shortcuts](live-view.md)
-4. [Playback and clips](playback.md)
-5. [Events and AI](events-and-ai.md)
-6. [Choose the AI for each camera](ai-models.md)
-7. [Scenarios: the camera sees, VNVR acts](scenarios.md)
-8. [Recording on this computer](recording.md)
-9. [Remote access with the Hub](hub.md)
-10. [Use a phone as a camera](phone-camera.md)
-11. [Accounts for notifications: Telegram, Zalo Bot, Zalo Chat](telegram.md)
-12. [Connect AI agents (MCP) and smart homes](agents.md)
-13. [Backup and restore](backup.md)
-14. [Installing VNVR Server on Linux](server.md) (beta): Proxmox, Debian, Ubuntu, Docker
-15. [Troubleshooting](troubleshooting.md)
+4. [Camera groups](camera-groups.md): cameras of several recorders, watched together
+5. [Playback and clips](playback.md)
+6. [Events and AI](events-and-ai.md)
+7. [Choose the AI for each camera](ai-models.md)
+8. [Scenarios: the camera sees, VNVR acts](scenarios.md)
+9. [Recording on this computer](recording.md)
+10. [Remote access with the Hub](hub.md)
+11. [Use a phone as a camera](phone-camera.md)
+12. [Accounts for notifications: Telegram, Zalo Bot, Zalo Chat](telegram.md)
+13. [Connect AI agents (MCP) and smart homes](agents.md)
+14. [Backup and restore](backup.md)
+15. [Installing VNVR Server on Linux](server.md) (beta): Proxmox, Debian, Ubuntu, Docker
+16. [Troubleshooting](troubleshooting.md)
 
 ## Conventions
 

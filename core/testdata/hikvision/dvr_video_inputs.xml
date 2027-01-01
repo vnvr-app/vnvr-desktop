@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<VideoInputChannelList version="1.0" xmlns="http://www.hikvision.com/ver20/XMLSchema">
+<VideoInputChannel version="1.0">
+<id>1</id>
+<inputPort>1</inputPort>
+<videoInputEnabled>true</videoInputEnabled>
+<name>Camera 01</name>
+<videoFormat>PAL</videoFormat>
+<resDesc>1080P25 Lite</resDesc>
+</VideoInputChannel>
+<VideoInputChannel version="1.0">
+<id>2</id>
+<inputPort>2</inputPort>
+<videoInputEnabled>true</videoInputEnabled>
+<name>Camera 02</name>
+<videoFormat>PAL</videoFormat>
+<resDesc>NO VIDEO</resDesc>
+</VideoInputChannel>
+<VideoInputChannel version="1.0">
+<id>3</id>
+<inputPort>3</inputPort>
+<videoInputEnabled>true</videoInputEnabled>
+<name>Camera 03</name>
+<videoFormat>PAL</videoFormat>
+<resDesc>PAL</resDesc>
+</VideoInputChannel>
+<VideoInputChannel version="1.0">
+<id>4</id>
+<inputPort>4</inputPort>
+<videoInputEnabled>false</videoInputEnabled>
+<name>Camera 04</name>
+<videoFormat>PAL</videoFormat>
+<resDesc>NO VIDEO</resDesc>
+</VideoInputChannel>
+</VideoInputChannelList>

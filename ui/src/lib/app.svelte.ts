@@ -10,7 +10,7 @@ import { applyTheme, parseTheme, type Theme } from './theme.ts';
 import { currentLanguage, isLanguage, loadLanguage, systemLanguage, t } from './i18n.svelte.ts';
 import { siblingKey, addAllToSlots, addRow, removeRow, pageSize, TEMPLATES, MAX_EXTRA_ROWS, LAYOUTS, addToSlots, isBigTile, keyOf, layoutFor, parseKey, parseViews, removeFromSlots, tileCount, trimSlots, type Slots, type WallView, parseLayout, parseTourSeconds, streamFor, type ChannelKey, type Layout, inOrder } from './wall.ts';
 import { LayoutKey, parseFlag, type Page } from './layout.ts';
-import type { DeviceGroup, DeviceSecurity, Found, HubSession, HubStatus, RecordingConfig, SecurityResult, StreamKind } from '../core/types.ts';
+import type { DeviceGroup, GroupChannel, DeviceSecurity, Found, HubSession, HubStatus, RecordingConfig, SecurityResult, StreamKind } from '../core/types.ts';
 import { toast } from './toast.svelte.ts';
 import { SetupKey, shouldOfferSetup } from './setup.ts';
 import { errorText } from './errors.ts';
@@ -24,10 +24,12 @@ export type { Page };
 export interface GroupDialogTarget {
   groupId?: string;
   deviceIds?: string[];
+  /** Channels of recorders ticked in a new group. */
+  channels?: GroupChannel[];
   /** Called with the new group's id (the edit form selects it). */
   oncreated?: (groupId: string) => void;
 }
-export type LiveStatus = 'connecting' | 'playing' | 'reconnecting' | 'offline' | 'login' | 'locked';
+export type LiveStatus = 'connecting' | 'playing' | 'reconnecting' | 'offline' | 'login' | 'locked' | 'sealed';
 export type SettingsTab = 'general' | 'devices' | 'recording' | 'storage' | 'notifications' | 'backup' | 'mcp' | 'installer' | 'audit' | 'about';
 
 export function settingsTabLabel(tab: SettingsTab): string {
@@ -102,7 +104,7 @@ class AppState {
   coreError = $state<string | null>(null);
   hello = $state<HelloResult | null>(null);
   devices = $state<Device[]>([]);
-  /** This computer's camera groups (separate cameras shown like a recorder). */
+  /** This computer's camera groups (cameras shown together like a recorder). */
   groups = $state<DeviceGroup[]>([]);
   /** Edit device dialog: the device being edited. */
   editDeviceId = $state<string | null>(null);
@@ -597,7 +599,7 @@ class AppState {
       const gid = id.slice(GROUP_PREFIX.length);
       const g = this.groups.find((x) => x.id === gid);
       if (!g) return undefined;
-      return { id, name: g.name, keys: inOrder(groupCameras(this.devices, gid).map((d) => keyOf(d.id, d.channels[0].index)), this.unitOrder[id]) };
+      return { id, name: g.name, keys: inOrder(groupCameras(this.devices, g).map((c) => keyOf(c.device.id, c.channel.index)), this.unitOrder[id]) };
     }
     const d = this.device(id);
     return d ? { id, name: d.name, keys: inOrder(d.channels.map((c) => keyOf(d.id, c.index)), this.unitOrder[id]) } : undefined;
@@ -1010,7 +1012,12 @@ class AppState {
   /** Opens the edit form of a device (Live list, tile, Settings). */
   openEditDevice(deviceId: string): void {
     const d = this.device(deviceId);
-    if (d && (!d.remote || !hubManageBlock(this.hub))) this.editDeviceId = deviceId;
+    if (d && this.canEditDevice(d)) this.editDeviceId = deviceId;
+  }
+
+  /** A device of a Hub is edited there, by who may manage it. */
+  canEditDevice(d: Device): boolean {
+    return !d.remote || !hubManageBlock(this.hub);
   }
 
   /** Opens the camera group dialog: rename a group, or make one (moving these cameras in). */

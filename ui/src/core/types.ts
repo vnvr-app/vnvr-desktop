@@ -33,8 +33,13 @@ export interface DeviceInfo {
   serial?: string;
   firmware?: string;
   channelCount: number;
+  /** The device's HTTP API did not answer: only its video port did, so channels may be missing. */
+  noApi?: boolean;
   /** Channels the user removed; the channel list leaves them out. */
   removed?: number[];
+  /** Whether the device encrypts its video: its password fits ('open'), is not
+   *  known, is wrong, or the kind of encryption cannot be opened ('foreign'). */
+  videoLock?: '' | 'open' | 'needed' | 'wrong' | 'foreign';
 }
 
 export interface Device {
@@ -57,10 +62,18 @@ export interface Device {
   groupId?: string;
 }
 
-/** A user-made group of separate cameras, shown like a recorder. */
+/** One channel of a recorder in a group. */
+export interface GroupChannel {
+  deviceId: string;
+  channel: number;
+}
+
+/** A user-made group of cameras, shown like a recorder. A separate camera names its one group (Device.groupId). */
 export interface DeviceGroup {
   id: string;
   name: string;
+  /** Channels of recorders in it. They stay in their recorder too, and may be in several groups. */
+  channels?: GroupChannel[];
 }
 
 export interface Found {
@@ -227,6 +240,11 @@ export interface AddDeviceParams {
   groupId?: string;
   /** How the form was filled, for the camera report. */
   source?: 'scan' | 'manual' | 'qr';
+  /** Password of the device's stream encryption. */
+  videoKey?: string;
+  /** Fail with VideoKey when the video is encrypted and videoKey is missing;
+   *  otherwise the device is added and its video stays shut. */
+  askVideoKey?: boolean;
 }
 
 /** webcams.list: the cameras of this computer. */
@@ -1095,8 +1113,8 @@ export interface Methods {
   hello: [HelloParams, HelloResult];
   'devices.list': [Record<string, never>, { devices: Device[]; groups?: DeviceGroup[]; order?: Record<string, string[]> }];
   'devices.order.set': [{ unitId: string; keys: string[] }, Record<string, never>];
-  'groups.add': [{ name: string; deviceIds?: string[] }, { group: DeviceGroup }];
-  'groups.update': [{ groupId: string; name: string }, { group: DeviceGroup }];
+  'groups.add': [{ name: string; deviceIds?: string[]; channels?: GroupChannel[] }, { group: DeviceGroup }];
+  'groups.update': [{ groupId: string; name: string; channels?: GroupChannel[] }, { group: DeviceGroup }];
   'groups.remove': [{ groupId: string }, Record<string, never>];
   'devices.add': [AddDeviceParams, { device: Device }];
   'webcams.list': [Record<string, never>, WebcamList];
@@ -1290,6 +1308,7 @@ export interface Methods {
   'alerts.recent': [{ limit?: number }, { items: AlertCheck[] }];
   'hub.status': [Record<string, never>, HubStatus];
   'hub.config.set': [HubConfigSet, HubStatus];
+  'hub.turn.set': [{ keyId: string; token: string }, HubStatus];
   'hub.pair.start': [{ role: HubRole; channels?: HubChan[] }, PairingState];
   'hub.pair.confirm': [{ accept: boolean }, Record<string, never>];
   'hub.pair.cancel': [Record<string, never>, Record<string, never>];
@@ -1626,6 +1645,8 @@ export const ErrorCode = {
   DeviceLocked: 1102,
   Unreachable: 1103,
   Unsupported: 1104,
+  /** The device encrypts its video; the password for it is missing or wrong. */
+  VideoKey: 1105,
   Invalid: 1200,
   /** Not from the core: the UI could not reach it (shell or transport error). */
   CoreUnavailable: -1,
@@ -1669,6 +1690,8 @@ export interface HubStatus {
   remote?: RemoteHub;
   /** Other VNVR on the local network can find this Hub (on unless turned off). */
   discoverable: boolean;
+  /** The owner's own Cloudflare TURN key; its token never comes back from the core. */
+  ownTurn?: OwnTurn;
 }
 
 /** Plan as the relay reports it ('' = unknown: relay offline or older). */
@@ -1718,6 +1741,12 @@ export interface CloudLicence {
   turnSessions: number;
   expires: string;
   status: LicenceStatus;
+}
+
+export interface OwnTurn {
+  keyId: string;
+  /** How the last request to Cloudflare went; absent before the first. */
+  state?: 'ok' | 'refused' | 'unreachable';
 }
 
 export interface HubConfigSet {
@@ -1838,6 +1867,8 @@ export interface DeviceUpdate {
   serial?: string;
   /** Moves a camera into a group; '' takes it out. */
   groupId?: string;
+  /** Password of the device's stream encryption, tried on the video first. */
+  videoKey?: string;
 }
 
 export interface DeviceTime {

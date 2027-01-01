@@ -214,7 +214,9 @@ func (f *Folders) do(t target, dir string, d time.Duration, fn func(at string) e
 	return err
 }
 
-// Write keeps a picture as rel in the folder in use for dir.
+// Write keeps a picture as rel in the folder in use for dir. An older picture
+// of that name in another folder is deleted: SQLite gives the number of a
+// removed event to a new one, and Read would show the wrong picture.
 func (f *Folders) Write(dir, rel string, b []byte) error {
 	if f != nil {
 		f.mu.Lock()
@@ -223,12 +225,24 @@ func (f *Folders) Write(dir, rel string, b []byte) error {
 		if ts := f.targets(); chosen != "" && len(ts) > 0 && ts[0].dir == chosen {
 			err := f.do(ts[0], dir, ioWait, func(at string) error { return write(filepath.Join(at, rel), b) })
 			if err == nil {
+				_ = os.Remove(filepath.Join(dir, rel))
+				f.drop(ts[1:], dir, rel)
 				return nil
 			}
 			f.o.Logger.Warn("pictures: kept in the data directory instead", "err", err)
 		}
 	}
-	return write(filepath.Join(dir, rel), b)
+	if err := write(filepath.Join(dir, rel), b); err != nil {
+		return err
+	}
+	f.drop(f.targets(), dir, rel)
+	return nil
+}
+
+func (f *Folders) drop(ts []target, dir, rel string) {
+	for _, t := range ts {
+		_ = f.do(t, dir, ioWait, func(at string) error { return os.Remove(filepath.Join(at, rel)) })
+	}
 }
 
 func write(path string, b []byte) error {

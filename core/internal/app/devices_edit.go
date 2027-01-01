@@ -39,6 +39,9 @@ type DevicesUpdateParams struct {
 	RTSPURL *string `json:"rtspUrl,omitempty"`
 	// Serial: a device reached through a vendor cloud.
 	Serial *string `json:"serial,omitempty"`
+	// VideoKey is the password of the device's stream encryption; "" forgets
+	// it. Checked against the device's video before it is stored.
+	VideoKey *string `json:"videoKey,omitempty"`
 	// GroupID moves a camera into a group; "" takes it out.
 	GroupID *string `json:"groupId,omitempty"`
 }
@@ -112,14 +115,20 @@ func (a *App) devicesUpdate(ctx context.Context, x *rpc.Session, raw json.RawMes
 		c.Password, credsChanged = *p.Password, true
 	}
 
+	keyChanged := p.VideoKey != nil && *p.VideoKey != c.VideoKey
+	if keyChanged {
+		c.VideoKey = *p.VideoKey
+	}
+
 	// Address.
 	nd := *d
 	if err := a.editAddress(&nd, &p, &c, &credsChanged); err != nil {
 		return nil, err
 	}
-	if len(c.Username) > 128 || len(c.Password) > 256 {
+	if len(c.Username) > 128 || len(c.Password) > 256 || len(c.VideoKey) > maxVideoKey {
 		return nil, invalid("Invalid parameters")
 	}
+	another := false // the new address is that of another device
 	addrChanged := nd.Host != d.Host || nd.Port != d.Port || nd.RTSPURL != d.RTSPURL || nd.CloudSerial != d.CloudSerial
 	if addrChanged {
 		list, err := a.d.Store.ListDevices(ctx)
@@ -158,7 +167,7 @@ func (a *App) devicesUpdate(ctx context.Context, x *rpc.Session, raw json.RawMes
 		}
 		if addrChanged {
 			// Another address may be another device: read its channels again.
-			cctx, cancel := context.WithTimeout(ctx, a.probeTimeout(&nd))
+			cctx, cancel := context.WithTimeout(ctx, a.channelsTimeout(&nd, info))
 			channels, err := drv.Channels(cctx, t2)
 			cancel()
 			if errors.Is(err, drivers.ErrUnsupported) {
@@ -169,11 +178,25 @@ func (a *App) devicesUpdate(ctx context.Context, x *rpc.Session, raw json.RawMes
 			}
 			info.Vendor = d.Info.Vendor
 			// The same recorder at a new address keeps what was removed from
-			// it; another device starts whole.
+			// it and its groups; another device starts whole.
 			if info.Serial == "" || info.Serial != d.Info.Serial {
 				nd.Info.Removed = nil
+				another = true
+				nd.Info.VideoLock = model.VideoLockNone
+				if !keyChanged {
+					c.VideoKey = "" // of the other device
+				}
 			}
 			takeChannels(&nd, *info, channels)
+		}
+	}
+
+	if keyChanged {
+		switch l := a.lookAtDevice(ctx, &nd, drv, a.target(&nd, c)); {
+		case c.VideoKey != "" && l == model.VideoLockWrong:
+			return nil, errVideoKeyWrong
+		default:
+			nd.Info.VideoLock = l
 		}
 	}
 
@@ -195,7 +218,7 @@ func (a *App) devicesUpdate(ctx context.Context, x *rpc.Session, raw json.RawMes
 	}
 	soloName(&nd)
 
-	if credsChanged {
+	if credsChanged || keyChanged || c.VideoKey != t.Creds.VideoKey {
 		if err := a.putCreds(d.ID, c); err != nil {
 			return nil, err
 		}
@@ -203,7 +226,15 @@ func (a *App) devicesUpdate(ctx context.Context, x *rpc.Session, raw json.RawMes
 	if err := a.d.Store.PutDevice(ctx, nd); err != nil {
 		return nil, err
 	}
-	if addrChanged || credsChanged {
+	if another {
+		if gs, err := a.groupStore(); err == nil {
+			if err := gs.DropGroupChannels(ctx, d.ID); err != nil {
+				a.log.Warn("groups: channels of the device before", "id", d.ID, "err", err)
+			}
+		}
+	}
+	a.locks.forget(d.ID)
+	if addrChanged || credsChanged || keyChanged {
 		// Streams carry the old address or login in their source: drop them.
 		reason := "Login changed"
 		if addrChanged {
@@ -227,6 +258,9 @@ func (a *App) devicesUpdate(ctx context.Context, x *rpc.Session, raw json.RawMes
 	if credsChanged {
 		d := map[string]any{"deviceId": d.ID, "usernameChanged": p.Username != nil && *p.Username != t.Creds.Username}
 		a.audit(ctx, x, "device.credentials", nd.Name, d)
+	}
+	if keyChanged {
+		a.audit(ctx, x, "device.videokey", nd.Name, map[string]any{"deviceId": d.ID, "set": c.VideoKey != ""})
 	}
 	a.notify(rpc.NotifyDevicesChanged, nil)
 	a.withCaps(&nd)
