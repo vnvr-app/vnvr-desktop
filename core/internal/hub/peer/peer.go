@@ -128,6 +128,9 @@ type session struct {
 	ownTURN  bool // ice is the owner's own: the relay's servers and limit do not apply
 	iceReady chan struct{}
 	iceOnce  sync.Once
+	// started is closed once the audit log has the start of the session.
+	started   chan struct{}
+	startOnce sync.Once
 
 	pc         *webrtc.PeerConnection
 	rpcSess    *rpc.Session
@@ -571,7 +574,7 @@ func (m *Manager) connect(msg proto.RelayMsg, c store.HubClient, spk ed25519.Pub
 		return
 	}
 	s := &session{id: msg.Session, clientID: c.ID, name: c.Name, conn: msg.From, pub: spk, grant: grantOf(c),
-		since: m.o.Now(), iceReady: make(chan struct{})}
+		since: m.o.Now(), iceReady: make(chan struct{}), started: make(chan struct{})}
 	m.seq++
 	s.seq = m.seq
 	s.timer = time.AfterFunc(m.o.ConnectWithin, func() {
@@ -702,6 +705,7 @@ func (m *Manager) stateChange(s *session, st webrtc.PeerConnectionState) {
 		cancel()
 		m.log.Info("remote session connected", "client", s.clientID, "path", s.pathNow(m), "candidates", pairTypes(pc))
 		m.audit(s, "session.start", map[string]any{"path": s.pathNow(m)})
+		s.startOnce.Do(func() { close(s.started) })
 		go m.statsLoop(s)
 		for _, x := range old {
 			m.log.Info("remote session replaced by a newer one of the same device", "client", x.clientID)
@@ -827,6 +831,11 @@ func (m *Manager) closeSession(s *session, reason string) {
 	m.log.Info("remote session closed", "client", s.clientID, "reason", reason)
 	m.o.OnSessions()
 	if was {
+		// A session can end while its start is still being written down.
+		select {
+		case <-s.started:
+		case <-time.After(5 * time.Second):
+		}
 		m.audit(s, "session.end", map[string]any{"reason": reason, "seconds": int(m.o.Now().Sub(s.since).Seconds())})
 		m.o.OnClients()
 	}
