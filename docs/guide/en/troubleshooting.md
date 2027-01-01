@@ -44,7 +44,7 @@ Read the message on the tile, or when adding the device:
 | The device has locked this account. | Wait a few minutes and try again; many devices lock after a few wrong passwords. |
 | The device is not taking sign-ins through P2P at the moment. | The password may well be right. Wait a minute without trying again and again, then try once more. If it stays, add the device over the local network when you are on it, or send the report. |
 | Cannot connect to the device. | Check the address, the port, and that the computer is on the same network as the device. |
-| Only 1 camera of a recorder was found | VNVR could not read the list of channels, because the HTTP port did not answer. Look up the HTTP port in the network settings of the recorder (not port 37777), then open **Edit camera** and enter it in **Port**. |
+| Only 1 camera of a recorder was found | VNVR could not read the list of channels, because the HTTP port did not answer. Look up the HTTP port in the network settings of the recorder (not port 37777), then open **Edit camera** and enter it in **Port**. A recorder added **through the vendor cloud (P2P)** has no such field: turn off the redirect from HTTP to HTTPS in its network settings, then remove it and add it again. |
 | This device is not supported yet. | Try adding it as ONVIF, or by RTSP stream address. |
 
 More things to try:

@@ -5097,5 +5097,6 @@
   "Counters, reception, guard posts": "Quầy hàng, lễ tân, chốt bảo vệ",
   "Is the work place in the picture empty, with nobody at it?": "Vị trí làm việc trong ảnh có đang trống, không có ai không?",
   "Nobody at {camera}, {time}. {answer}": "Không có ai ở {camera}, {time}. {answer}",
-  "Look at whether somebody is there": "Cần xem lại có người hay không"
+  "Look at whether somebody is there": "Cần xem lại có người hay không",
+  "Only 1 camera of {name} was found, because its HTTP port does not give the list of cameras. If it is a recorder, turn off the redirect from HTTP to HTTPS in its network settings, then remove it here and add it again.": "Chỉ tìm thấy 1 camera của {name} vì cổng HTTP của thiết bị không cho danh sách camera. Nếu đây là đầu ghi, hãy tắt tự chuyển từ HTTP sang HTTPS trong cài đặt mạng của đầu ghi, rồi gỡ thiết bị khỏi VNVR và thêm lại."
 }

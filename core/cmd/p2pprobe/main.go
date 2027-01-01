@@ -16,6 +16,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
@@ -40,7 +41,9 @@ import (
 
 	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers/dahua"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers/httpauth"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/talk"
 )
 
 func main() {
@@ -50,6 +53,7 @@ func main() {
 	skipMedia := flag.Bool("skip-media", false, "skip the live/playback reads with ffmpeg")
 	forceHTTP := flag.Bool("http", false, "run the CGI checks even if the raw HTTP request fails")
 	realmTest := flag.Duration("realm-test", 0, "only open HTTP realms one after another at this interval and count how many the device accepts (e.g. 1s)")
+	redirect := flag.Bool("redirect", false, "act as if the device sent HTTP on to HTTPS: the driver then has to use the device's port 443 (nothing is changed on the device)")
 	flag.Parse()
 
 	in := bufio.NewReader(os.Stdin)
@@ -116,10 +120,25 @@ func main() {
 	rtspLn := listen("127.0.0.1:0")
 	httpPort := httpLn.Addr().(*net.TCPAddr).Port
 	rtspLoop := rtspLn.Addr().(*net.TCPAddr).Port
-	go serveHTTP(httpLn, client)
+	httpsLn := listen("127.0.0.1:0")
+	if *redirect {
+		go func() {
+			_ = http.Serve(httpLn, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				http.Redirect(w, r, "https://device"+r.URL.RequestURI(), http.StatusFound)
+			}))
+		}()
+	} else {
+		go serveHTTP(httpLn, client)
+	}
+	go serveTunnel(httpsLn, client, 443, false)
+	ownLn := listen("127.0.0.1:0")
+	go serveTunnel(ownLn, client, 37777, false)
+	plainLn := listen("127.0.0.1:0") // port 80 as it is, also with -redirect
+	go serveHTTP(plainLn, client)
+	ownLoop := ownLn.Addr().(*net.TCPAddr).Port
 	go serveTunnel(rtspLn, client, client.RTSPPort(), true)
 
-	tgt := drivers.Target{Host: "127.0.0.1", Port: httpPort, RTSPPort: rtspLoop, Creds: creds}
+	tgt := drivers.Target{Host: "127.0.0.1", Port: httpPort, RTSPPort: rtspLoop, HTTPSPort: httpsLn.Addr().(*net.TCPAddr).Port, DahuaPort: ownLoop, Creds: creds}
 	d := dahua.Driver{}
 	ctx := context.Background()
 
@@ -155,6 +174,9 @@ func main() {
 		return
 	}
 
+	checkTLS(client)
+	checkOwnPort(ctx, plainLn.Addr().(*net.TCPAddr).Port, ownLoop, creds)
+
 	// 5. Identify.
 	step("Probe (magicBox over HTTP port 80 through the tunnel)")
 	t0 = time.Now()
@@ -162,6 +184,9 @@ func main() {
 	if err != nil {
 		bad("probe failed after %s: %v", since(t0), err)
 	} else {
+		if info.NoAPI {
+			warn("HTTP and HTTPS gave nothing: RTSP and the own port are used")
+		}
 		ok("model %q, firmware %q, %d channels (%s)", info.Model, info.Firmware, info.ChannelCount, since(t0))
 	}
 
@@ -244,6 +269,77 @@ func main() {
 	fmt.Printf("\nTunnel realms open now: %d, bind failures: %d, HTTP realms opened: %d\n", client.ActiveRealms(), client.BindFailures(), httpRealms.Load())
 
 	serveOrExit(*serve, rtspLoop, httpPort, *channel)
+}
+
+// checkTLS says how port 443 answers, apart from the driver.
+func checkTLS(c *dahuap2p.Client) {
+	step("HTTPS on device port 443")
+	t0 := time.Now()
+	conn, err := c.Dial(443)
+	if err != nil {
+		bad("no realm to port 443 after %s: %v", since(t0), err)
+		return
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+	tc := tls.Client(conn, &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS10})
+	if err := tc.Handshake(); err != nil {
+		bad("port 443 opened, but no TLS after %s: %v", since(t0), err)
+		return
+	}
+	ok("%s in %s", tls.VersionName(tc.ConnectionState().Version), since(t0))
+}
+
+// checkOwnPort says which calls the device's own port takes, and whether its
+// HTTPS is on. It prints sizes, never names.
+func checkOwnPort(ctx context.Context, httpPort, port int, creds model.Credentials) {
+	step("Device settings: HTTPS")
+	c := httpauth.Client(drivers.Target{Creds: creds, Timeout: 15 * time.Second})
+	r, err := httpauth.Get(ctx, c, fmt.Sprintf("http://127.0.0.1:%d/cgi-bin/configManager.cgi?action=getConfig&name=HTTPS", httpPort))
+	switch {
+	case err != nil:
+		bad("not read: %v", err)
+	case r.Status != http.StatusOK:
+		bad("not read: HTTP %d", r.Status)
+	default:
+		for _, l := range strings.Split(string(r.Body), "\n") {
+			l = strings.TrimSpace(l)
+			if k, _, _ := strings.Cut(l, "="); strings.HasSuffix(k, ".Enable") || strings.HasSuffix(k, ".Port") {
+				ok("%s", l)
+			}
+		}
+	}
+	step("Own port 37777")
+	t0 := time.Now()
+	rpc, err := talk.DialDahuaRPC(ctx, talk.Dahua{Addr: net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), Creds: creds, Timeout: 15 * time.Second})
+	if err != nil {
+		bad("no login after %s: %v", since(t0), err)
+		return
+	}
+	defer rpc.Close()
+	ok("logged in, %s", since(t0))
+	call := func(method string, obj int64, params any) *talk.DahuaReply {
+		t0 := time.Now()
+		res, err := rpc.Call(ctx, method, obj, params)
+		if err != nil {
+			bad("%s %v: %v", method, params, err)
+			return nil
+		}
+		ok("%s %v: %d bytes, %s", method, params, len(res.Params), since(t0))
+		return res
+	}
+	call("global.getCurrentTime", 0, nil)
+	call("magicBox.getDeviceType", 0, nil)
+	call("magicBox.getSoftwareVersion", 0, nil)
+	call("magicBox.getProductDefinition", 0, map[string]any{"name": "MaxRemoteInputChannels"})
+	for _, n := range []string{"ChannelTitle", "Encode"} {
+		call("configManager.getConfig", 0, map[string]any{"name": n})
+	}
+	if res := call("LogicDeviceManager.factory.instance", 0, nil); res != nil {
+		if obj, err := strconv.ParseInt(string(res.Result), 10, 64); err == nil {
+			call("LogicDeviceManager.getCameraState", obj, map[string]any{"uniqueChannels": []int{-1}})
+		}
+	}
 }
 
 func serveOrExit(serve bool, rtspLoop, httpPort, channel int) {

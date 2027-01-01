@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LAN_BRANDS, applyBrand, deviceAddress, deviceKind, editFormOf, editPlan, emptyForm, lanBrand, fromFound, scanBrand, splitRtspUrl, toCloudParams, toParams, unreachableHint, validate, validateCloud, validateEdit } from './device-form.ts';
+import { LAN_BRANDS, applyBrand, deviceAddress, deviceKind, editFormOf, editPlan, emptyForm, lanBrand, oneCameraHint, fromFound, scanBrand, splitRtspUrl, toCloudParams, toParams, unreachableHint, validate, validateCloud, validateEdit } from './device-form.ts';
 import type { Device } from '../core/types.ts';
 
 describe('add-device form', () => {
@@ -157,5 +157,12 @@ describe('editing a device', () => {
     expect(validateEdit(nvr, { ...editFormOf(nvr), host: '', port: '99999' })).toMatchObject({ host: expect.any(String), port: expect.any(String) });
     expect(validateEdit(p2p, { ...editFormOf(p2p), serial: 'x' }).serial).toBeTruthy();
     expect(validateEdit(nvr, { ...editFormOf(nvr), name: '  ' }).name).toBeTruthy();
+  });
+
+  it('says why a recorder came in with one camera, by how it is reached', () => {
+    const one = { info: { vendor: 'dahua' as const, channelCount: 1, noApi: true }, channels: [nvr.channels[0]] };
+    expect(oneCameraHint(one)).toContain('enter the HTTP port');
+    expect(oneCameraHint({ ...one, link: 'dahua-p2p' })).toContain('turn off the redirect');
+    expect(oneCameraHint({ ...one, info: { ...one.info, noApi: false } })).toBeUndefined();
   });
 });
