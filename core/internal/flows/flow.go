@@ -140,7 +140,8 @@ type Cfg struct {
 	// Zalo, Tele and ZaloChat: the account to send from (Settings,
 	// Notifications). Empty: the only bot versions before had, if still there.
 	Identity string `json:"identity,omitempty"`
-	// Its chat ids (empty: every linked chat).
+	// Its chat ids. Nobody gets a message unless chosen here. With Alarm, those
+	// that are told when a step fails.
 	Chats   []string `json:"chats,omitempty"`
 	Text    string   `json:"text,omitempty"`
 	Picture bool     `json:"picture,omitempty"`
@@ -558,6 +559,8 @@ func (c Cfg) missing(typ string) string {
 		return "from"
 	case typ == ZaloChat && blank(c.Identity):
 		return "identity"
+	case (oneOf(typ, Zalo, Tele, ZaloChat) || typ == Start && c.Alarm != "") && len(c.Chats) == 0:
+		return "chats"
 	case oneOf(typ, Zalo, Tele, ZaloChat, Notice, Speak) && blank(c.Text):
 		return "text"
 	case oneOf(typ, Hook, API) && blank(c.URL), typ == Speak && c.Where == OnRemote && blank(c.URL):
@@ -583,6 +586,9 @@ func (f *Flow) Problems() []Problem {
 	reach := f.reach()
 	if len(s.Cfg.Cams) == 0 {
 		out = append(out, Problem{Node: s.ID, Code: NoCamera})
+	}
+	if k := s.Cfg.missing(Start); k != "" {
+		out = append(out, Problem{Node: s.ID, Code: Empty, Field: k})
 	}
 	if l := f.next(s.ID, Out); len(l) == 0 {
 		out = append(out, Problem{Node: s.ID, Code: NoEvent})

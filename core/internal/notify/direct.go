@@ -6,8 +6,16 @@ import (
 	"slices"
 )
 
-// Direct sends one message now to chats of an identity (none: all of them) and
-// says how it went. provider guards against an id of another kind. A chat that
+// Loaded reports whether the saved accounts could be read.
+func (n *Notifier) Loaded(ctx context.Context) bool {
+	n.load(ctx)
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.unread == nil
+}
+
+// Direct sends one message now to the given chats of an identity and says
+// how it went. provider guards against an id of another kind. A chat that
 // is no longer linked gets nothing. The caller decides when to send: alert
 // rules and quiet hours do not apply, and the identity need not carry alerts.
 func (n *Notifier) Direct(ctx context.Context, provider, id string, chats []string, text string, img []byte) error {
@@ -23,10 +31,7 @@ func (n *Notifier) Direct(ctx context.Context, provider, id string, chats []stri
 	case i.Provider == ZaloChat && i.Lost:
 		return ErrSignedOut
 	}
-	linked := i.chatIDs()
-	if len(chats) > 0 {
-		linked = slices.DeleteFunc(linked, func(c string) bool { return !slices.Contains(chats, c) })
-	}
+	linked := slices.DeleteFunc(i.chatIDs(), func(c string) bool { return !slices.Contains(chats, c) })
 	if len(linked) == 0 {
 		return ErrNoChats
 	}

@@ -48,6 +48,9 @@ import {
   type AISettings,
   type AISettingsPatch,
   type AlertCheck,
+  type Outage,
+  type OutageConfig,
+  type Outages,
   type AlertPart,
   type AlertScope,
   type StoredAlertRule,
@@ -703,6 +706,26 @@ export class CoreClient {
   /** The latest alert checks, newest first. */
   async alertsRecent(limit?: number): Promise<AlertCheck[]> {
     return (await this.call('alerts.recent', limit ? { limit } : {})).items ?? [];
+  }
+
+  /** What is lost now, and how it is watched. */
+  outages(): Promise<Outages> {
+    return this.call('outages.get', {});
+  }
+
+  /** A page of past outages, newest first. */
+  outageHistory(before?: number, limit = 50): Promise<{ items: Outage[]; more: boolean }> {
+    return this.call('outages.history', { limit, ...(before ? { before } : {}) });
+  }
+
+  setOutageConfig(c: OutageConfig): Promise<Outages> {
+    return this.call('outages.config.set', c);
+  }
+
+  onOutages(fn: () => void): () => void {
+    return this.transport.subscribe((n) => {
+      if (n.method === 'outages.changed') fn();
+    });
   }
 
   /** Starts (or retries) the one-time download of the AI files. */

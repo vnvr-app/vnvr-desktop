@@ -85,7 +85,9 @@ type Driver struct {
 	cfg atomic.Pointer[FakeConfig]
 	// pwMu guards Password and OnlyHosts once the fake is in use
 	// (ChangePassword, SetOnlyHosts).
-	pwMu sync.Mutex
+	pwMu       sync.Mutex
+	down       []int // SetDown
+	stateReads atomic.Int32
 	// NoSnapshot acts as a camera without still pictures (vendor P2P, RTSP).
 	NoSnapshot bool
 	// Picture, when set, is what Snapshot returns.
@@ -102,6 +104,38 @@ func (d *Driver) count() int {
 		return d.ChannelCount
 	}
 	return 16
+}
+
+var _ drivers.StateReader = (*Driver)(nil)
+
+// SetDown makes the cameras of channels lost; the others have a picture.
+func (d *Driver) SetDown(channels ...int) {
+	d.pwMu.Lock()
+	d.down = channels
+	d.pwMu.Unlock()
+}
+
+// StateReads counts calls of ChannelStates.
+func (d *Driver) StateReads() int { return int(d.stateReads.Load()) }
+
+// ChannelStates implements drivers.StateReader.
+func (d *Driver) ChannelStates(_ context.Context, t drivers.Target) (drivers.ChannelStates, error) {
+	d.stateReads.Add(1)
+	out := drivers.ChannelStates{Known: map[int]drivers.ChannelState{}, Others: drivers.StateUp}
+	if err := d.check(t); err != nil {
+		return out, err
+	}
+	d.pwMu.Lock()
+	defer d.pwMu.Unlock()
+	for _, c := range d.down {
+		out.Known[c] = drivers.StateDown
+	}
+	return out, nil
+}
+
+// Knock stands in for opening a device's ports.
+func Knock(_ context.Context, d *model.Device, _ drivers.Target) bool {
+	return !strings.HasPrefix(d.Host, "unreachable") && !strings.HasPrefix(d.Host, "10.255.")
 }
 
 // SetOnlyHosts changes OnlyHosts while the fake is in use.

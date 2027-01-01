@@ -57,7 +57,7 @@ Each result goes its own way.
 ### Blocks that do something
 
 - **Take a picture**: the whole picture or a close up, from the camera that saw it or another one.
-- **Send to Telegram**, **Send with Zalo Bot**, **Send with Zalo Chat**: choose the account, then the chats. You can add an account right in the block. See [Accounts for notifications](telegram.md).
+- **Send to Telegram**, **Send with Zalo Bot**, **Send with Zalo Chat**: choose the account, then tick each person or group that gets the message. Nobody is ticked at first, and you need at least one to turn the scenario on. You can add an account right in the block. See [Accounts for notifications](telegram.md).
 - **Notify in the app**: shows a notice, with a sound if you like.
 - **Play on a speaker**: reads your words aloud on **This computer**, or sends them to a speaker elsewhere through an **API or webhook**. Click **Play it now** to hear it first.
 - **Call an API**: sends a request to another system and uses the response in later blocks.
@@ -103,7 +103,7 @@ The **Past runs** tab keeps the latest runs. Click one to see the way it took, t
 
 ### When a step fails
 
-VNVR tells you under the bell. Click the notice to open the very run that failed. In the **Start** block, under **When a step fails**, you can choose to be told in Telegram or Zalo too. A failure that goes on is told at most once an hour, and again when it works.
+VNVR tells you under the bell. Click the notice to open the very run that failed. In the **Start** block, under **When a step fails**, you can choose to be told in Telegram or Zalo too, and who gets that message. A failure that goes on is told at most once an hour, and again when it works.
 
 ## Call an API and receive a webhook
 

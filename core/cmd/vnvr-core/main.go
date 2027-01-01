@@ -240,6 +240,7 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 		deps.Scan = fakes.Scan
 		deps.ScanHosts = fakes.ScanHosts
 		deps.Activate = fakes.Activate
+		deps.Knock = fakes.Knock
 		deps.Streams = fakes.NewManager()
 		deps.Gateway = fakes.NewGateway()
 		log.Warn("running with fake drivers, discovery and streaming")
@@ -531,6 +532,7 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 		Check: hubWatch.RelayLost,
 	})
 	go inbox.Watcher(conds...).Run(ctx, 20*time.Second)
+	defer a.StartOutages(ctx, machineName())()
 
 	// Last, so every handler registered above is wrapped.
 	auditLog.Register(srv, audit.ExportDir(c.MediaDir))

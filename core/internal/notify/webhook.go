@@ -35,7 +35,7 @@ const (
 
 // WebhookPayload is the body of every webhook call.
 type WebhookPayload struct {
-	Type    string         `json:"type"` // "vnvr.alert", "vnvr.scan", "vnvr.person", "vnvr.vehicle", "vnvr.scenario" or "vnvr.test"
+	Type    string         `json:"type"` // "vnvr.alert", "vnvr.scan", "vnvr.person", "vnvr.vehicle", "vnvr.scenario", "vnvr.outage" or "vnvr.test"
 	Version int            `json:"version"`
 	Event   *WebhookEvent  `json:"event,omitempty"`
 	Scan    *WebhookScan   `json:"scan,omitempty"`
@@ -44,9 +44,30 @@ type WebhookPayload struct {
 	Vehicle *WebhookVehicle `json:"vehicle,omitempty"`
 	// Scenario is set for "vnvr.scenario".
 	Scenario *WebhookScenario `json:"scenario,omitempty"`
-	Text     string           `json:"text"`
+	// Outage is set for "vnvr.outage".
+	Outage *WebhookOutage `json:"outage,omitempty"`
+	Text   string         `json:"text"`
 	// Picture is the event's JPEG, base64, when it has one.
 	Picture string `json:"picture,omitempty"`
+}
+
+// WebhookOutage tells what was lost or is back ("vnvr.outage").
+type WebhookOutage struct {
+	// State is "lost", "back", "unstable" or "steady".
+	State string              `json:"state"`
+	Items []WebhookOutageItem `json:"items"`
+}
+
+// WebhookOutageItem is one thing of a WebhookOutage.
+type WebhookOutageItem struct {
+	// Kind is "device", "camera", "recording", "diskFull", "diskAway" or "vnvr".
+	Kind       string     `json:"kind"`
+	DeviceID   string     `json:"deviceId,omitempty"`
+	DeviceName string     `json:"deviceName,omitempty"`
+	Channel    int        `json:"channel,omitempty"`
+	Camera     string     `json:"camera,omitempty"`
+	Start      time.Time  `json:"start"`
+	End        *time.Time `json:"end,omitempty"`
 }
 
 // WebhookScenario describes what a scenario tells another system

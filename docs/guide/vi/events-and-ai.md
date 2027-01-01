@@ -7,6 +7,8 @@
 
 Sự kiện được giữ 30 ngày.
 
+Để xem camera và đầu ghi mất kết nối, mở tab **Mất kết nối** trong trang này. Xem [Cảnh báo mất kết nối](lost-connections.md).
+
 ## Trang Sự kiện
 
 - Lọc theo **Thiết bị**, **Kênh**, **Loại sự kiện** và **Ngày** (mũi tên ngày trước / ngày sau, hoặc chọn trong lịch).

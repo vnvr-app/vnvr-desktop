@@ -39,6 +39,7 @@ Zalo có thể đăng xuất tài khoản bất cứ lúc nào, ví dụ khi b�
 - **Gửi cảnh báo tới đây**: mọi cảnh báo của camera và AI được gửi qua tất cả tài khoản đang bật mục này. Chọn sự kiện cần báo ở từng camera.
 - **Giờ nghỉ**: không gửi cảnh báo trong khoảng giờ bạn đặt, theo đồng hồ của máy này.
 - **Kịch bản** gửi bằng tài khoản bạn chọn trong khối, kể cả khi tài khoản đó tắt cảnh báo. Xem [Kịch bản](scenarios.md).
+- **Cảnh báo mất kết nối** có phần cài đặt và giờ nghỉ riêng. Xem [Cảnh báo mất kết nối](lost-connections.md).
 - Khi gỡ một tài khoản đang dùng, VNVR cho biết kịch bản nào sẽ không gửi được nữa.
 
 ## Thông báo trong VNVR

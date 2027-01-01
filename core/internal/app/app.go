@@ -28,6 +28,7 @@ import (
 	"github.com/vnvr-app/vnvr-desktop/core/internal/link"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/notify"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/outage"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/phonecam"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/picdir"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/pybox"
@@ -152,6 +153,9 @@ type Deps struct {
 	// SecurityAuditWait is how long security.audit waits before answering
 	// with what is done (25 s; the rest follows as security.changed).
 	SecurityAuditWait time.Duration
+	// Knock replaces opening a device's ports to see whether it answers
+	// (tests, --fake).
+	Knock func(ctx context.Context, d *model.Device, t drivers.Target) bool
 	// SecurityProbes replaces the port and ONVIF checks in tests.
 	SecurityProbes SecurityProbes
 }
@@ -198,6 +202,7 @@ type App struct {
 	flows           atomic.Pointer[flowHost]           // scenarios; nil until StartFlows
 	mcp             atomic.Pointer[mcpHost]            // agents; nil until StartMCP
 	raise           atomic.Pointer[func(store.Notice)] // notification centre
+	outages         atomic.Pointer[outage.Monitor]     // what is lost; nil until StartOutages
 	backup          atomic.Pointer[BackupHost]         // scheduled backups; nil when off
 	storage         storageState                       // what pictures and recordings take
 	recBg           Background
@@ -396,6 +401,7 @@ func (a *App) Register(s *rpc.Server) {
 	a.registerRecording(s)
 	a.registerStorage(s)
 	a.registerNotify(s)
+	a.registerOutages(s)
 	a.registerSecurity(s)
 	a.registerEdit(s)
 	a.registerGroups(s)

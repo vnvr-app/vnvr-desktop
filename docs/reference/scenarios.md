@@ -67,7 +67,7 @@ Engine.Tick ──────────────────────�
 | `list` | `group?` | yes, no | Is the plate in the vehicle list? |
 | `hours` | `from`, `to` | yes, no | Local time, may pass midnight |
 | `snap` | `cam?`, `object` | out | Takes the picture later blocks use |
-| `zalo`, `tele`, `zchat` | `identity` (the account that sends), `chats?` (none: every chat of that account), `text`, `picture` | out | Message. See Accounts |
+| `zalo`, `tele`, `zchat` | `identity` (the account that sends), `chats` (at least one; empty: nobody gets it and the scenario cannot be turned on), `text`, `picture` | out | Message. See Accounts |
 | `notice` | `text`, `loud` | out | In the app |
 | `hook` | `url`, `text?`, `picture` | out | `vnvr.scenario` webhook |
 | `http` | `method`, `url`, `query?`, `headers?`, `auth?: bearer\|basic` with `user`, `secret`, `body?: json\|text` (`raw`) or `form\|multi` (`fields`), `picture?`, `pick?`, `selfSigned?` | yes, no | A request of the user's own making; see Calling an API |

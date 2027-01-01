@@ -4,6 +4,7 @@
 import type { FlowNodeType, NoticeItem } from '../core/types.ts';
 import { typeLabel } from './flows/blocks.ts';
 import { PAGES, type Page } from './layout.ts';
+import { awayText } from './outages.ts';
 import { t } from './i18n.svelte.ts';
 
 export const SETTINGS_TABS = ['general', 'devices', 'recording', 'storage', 'notifications', 'backup', 'mcp', 'installer', 'audit', 'about'] as const;
@@ -13,7 +14,7 @@ export type NoticeTab = (typeof SETTINGS_TABS)[number];
 export interface NoticeTarget {
   page: Page;
   /** "people": the history of recognised people, on the AI page. */
-  tab?: NoticeTab | 'people' | 'vehicles';
+  tab?: NoticeTab | 'people' | 'vehicles' | 'outages';
 }
 
 /** Reads a notification link such as "settings/about" or "hub"; unknown links lead nowhere. */
@@ -23,12 +24,16 @@ export function noticeTarget(link: string | undefined): NoticeTarget | null {
   if (!(PAGES as readonly string[]).includes(page)) return null;
   if (page === 'ai' && tab === 'people') return { page: 'ai', tab: 'people' };
   if (page === 'ai' && tab === 'vehicles') return { page: 'ai', tab: 'vehicles' };
+  if (page === 'events' && tab === 'outages') return { page: 'events', tab: 'outages' };
   if (page === 'settings') {
     const known = (SETTINGS_TABS as readonly string[]).includes(tab ?? '');
     return { page: 'settings', tab: known ? (tab as NoticeTab) : 'general' };
   }
   return { page: page as Page };
 }
+
+/** "Gate (Shop)" for a camera of a recorder, else the device. */
+const outageName = (p: Record<string, string>) => (p.camera && p.camera !== p.name ? `${p.camera} (${p.name})` : (p.name ?? ''));
 
 export interface NoticeText {
   title: string;
@@ -63,6 +68,23 @@ export function noticeText(n: Pick<NoticeItem, 'kind' | 'params'>): NoticeText {
       return { title: t('The AI service stopped working'), body: detail(p.error) };
     case 'relay.disconnected':
       return { title: t('Remote access is disconnected'), body: detail(p.error) };
+    case 'outage.lost': {
+      const name = outageName(p);
+      if (Number(p.count) > 1)
+        return {
+          title: t('{count} connections lost at the same time', { count: p.count }),
+          body: p.all ? t('No device answers. Check this computer’s network, the router and the switch.') : t('{name} and others', { name }),
+        };
+      return { title: p.what === 'recording' ? t('Not being recorded: {name}', { name }) : t('Connection lost: {name}', { name }) };
+    }
+    case 'outage.back':
+      if (Number(p.count) > 1) return { title: t('{count} connections are back', { count: p.count }), body: t('{name} and others', { name: outageName(p) }) };
+      if (p.what === 'vnvr') return { title: t('VNVR is running again'), body: t('It did not run for {time}.', { time: awayText(Number(p.for)) }) };
+      return { title: p.what === 'recording' ? t('Recorded again: {name}', { name: outageName(p) }) : t('Connected again: {name}', { name: outageName(p) }), body: t('Away for {time}', { time: awayText(Number(p.for)) }) };
+    case 'outage.unstable':
+      return { title: t('Keeps dropping: {name}', { name: outageName(p) }), body: t('Lost 3 times within an hour. No more notices until it is steady for 30 minutes.') };
+    case 'outage.steady':
+      return { title: t('Steady again: {name}', { name: outageName(p) }) };
     case 'scenario':
       return { title: p.text || p.scenario || t('Scenario'), body: [p.scenario, p.camera].filter(Boolean).join(' · ') };
     case 'scenario.failed':

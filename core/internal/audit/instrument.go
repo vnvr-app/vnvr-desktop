@@ -11,6 +11,7 @@ import (
 
 	"github.com/vnvr-app/vnvr-desktop/core/internal/backup/remote"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/outage"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/rpc"
 )
 
@@ -233,6 +234,11 @@ func (l *Log) hooks() map[string]hook {
 				d["enabled"], d["kinds"], d["zones"] = p.Part.Enabled, p.Part.Kinds, len(p.Part.Zones)
 			}
 			return KindSettings, "alerts " + target(p.DeviceID, p.Channel, c.dev(p.DeviceID)), d, true
+		},
+		rpc.MethodOutagesConfigSet: func(c *call) (string, string, map[string]any, bool) {
+			p, _ := decode[outage.Config](c.raw)
+			return KindSettings, "outages", map[string]any{"enabled": p.Enabled, "send": p.Send, "waitSec": p.WaitSec,
+				"quietStart": p.QuietStart, "quietEnd": p.QuietEnd, "offDevices": p.OffDevices, "offCameras": len(p.OffCameras)}, true
 		},
 		rpc.MethodAISettingsSet: func(c *call) (string, string, map[string]any, bool) {
 			p, _ := decode[struct {

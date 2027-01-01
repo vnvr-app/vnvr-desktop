@@ -168,6 +168,9 @@ export class MockNotify {
     return a;
   }
 
+  identities(): NotifyIdentity[] {
+    return this.config().identities;
+  }
   private config(): NotifyConfig {
     return { identities: this.accounts.map((a) => this.view(a)), webhook: this.hookView(), ready: this.ready() };
   }

@@ -279,7 +279,7 @@ func TestFlowFailureTold(t *testing.T) {
 	e.app.SetNotices(func(n store.Notice) { mu.Lock(); defer mu.Unlock(); told = append(told, n) })
 	bot := addBot(t, c, "telegram", token, false, "42")
 	f := flows.Flow{Name: "Gate", On: true, Nodes: []flows.Node{
-		{ID: "s", Type: flows.Start, Cfg: flows.Cfg{Cams: []flows.Cam{{Device: d.ID, Channel: 1}}, Alarm: flows.Tele, Identity: bot}},
+		{ID: "s", Type: flows.Start, Cfg: flows.Cfg{Cams: []flows.Cam{{Device: d.ID, Channel: 1}}, Alarm: flows.Tele, Identity: bot, Chats: []string{"42"}}},
 		{ID: "e", Type: flows.Device, Cfg: flows.Cfg{Kind: flows.DeviceLoss}},
 		{ID: "a", Type: flows.API, Cfg: flows.Cfg{Method: "GET", URL: "http://127.0.0.1:1/"}},
 	}, Edges: []flows.Edge{{ID: "1", From: "s", Port: "out", To: "e"}, {ID: "2", From: "e", Port: "yes", To: "a"}}}

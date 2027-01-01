@@ -435,6 +435,25 @@ var migrations = []string{
 	// 26: the plate log lists and counts the plates of every camera by time
 	// (Log in ai/plate).
 	`CREATE INDEX IF NOT EXISTS ai_plates_first ON ai_plates (first, text)`,
+	// 27: when devices, cameras and recording were lost (package outage). No
+	// foreign key: the history outlives a removed device. Times are Unix
+	// milliseconds, end_ms 0 while it lasts.
+	`CREATE TABLE outages (
+		id        INTEGER PRIMARY KEY AUTOINCREMENT,
+		kind      TEXT NOT NULL,
+		device_id TEXT NOT NULL DEFAULT '',
+		channel   INTEGER NOT NULL DEFAULT 0,
+		device    TEXT NOT NULL DEFAULT '',
+		camera    TEXT NOT NULL DEFAULT '',
+		cameras   INTEGER NOT NULL DEFAULT 0,
+		start_ms  INTEGER NOT NULL,
+		end_ms    INTEGER NOT NULL DEFAULT 0,
+		reason    TEXT NOT NULL DEFAULT '',
+		muted     INTEGER NOT NULL DEFAULT 0,
+		noticed   INTEGER NOT NULL DEFAULT 0,
+		sent      INTEGER NOT NULL DEFAULT 0
+	);
+	CREATE INDEX outages_start ON outages (start_ms);`,
 }
 
 // SQLite is a Store backed by a SQLite file.

@@ -19,6 +19,7 @@
 | `vnvr.person` | `person {id, name, deviceId, deviceName, channel, camera, at, test?}` |
 | `vnvr.vehicle` | `vehicle {event: "in"\|"out"\|"overstay", unknown?, gate, plate, name?, deviceId, deviceName, channel, camera, at}` |
 | `vnvr.scenario` | `scenario {id, name, deviceId, channel, camera, at, speak?, volume?}`; `speak: true` là nhờ bên nhận đọc `text` thành tiếng, âm lượng `volume` phần trăm |
+| `vnvr.outage` | `outage {state: "lost"\|"back"\|"unstable"\|"steady", items: [{kind, deviceId?, deviceName?, channel?, camera?, start, end?}]}`; `kind` như `outages.history` |
 | `vnvr.test` | không có |
 
 ## Webhook cổng (sổ xe)

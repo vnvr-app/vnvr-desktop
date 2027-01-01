@@ -20,6 +20,7 @@
   import HomePage from './components/HomePage.svelte';
   import PlaybackPage from './components/PlaybackPage.svelte';
   import EventsPage from './components/EventsPage.svelte';
+  import OutagesPage from './components/OutagesPage.svelte';
   import Toaster from './components/Toaster.svelte';
   import PictureZoom from './components/PictureZoom.svelte';
   import SettingsPage from './components/SettingsPage.svelte';
@@ -104,7 +105,7 @@
       {:else if app.page === 'events' && !app.devices.length}
         <NoDevices icon={Bell} title={t('No events yet')} text={t('Motion, people and vehicles detected by your cameras, or by VNVR on this computer, are listed here. Add a device first.')} />
       {:else if app.page === 'events'}
-        <EventsPage />
+        {#if app.eventsTab === 'outages'}<OutagesPage />{:else}<EventsPage />{/if}
       {:else if app.page === 'ai'}
         <AIPage />
       {:else if app.page === 'scenarios'}

@@ -67,7 +67,7 @@ Engine.Tick ──────────────────────�
 | `list` | `group?` | yes, no | Biển số có trong danh sách xe không? |
 | `hours` | `from`, `to` | yes, no | Giờ địa phương, có thể qua nửa đêm |
 | `snap` | `cam?`, `object` | out | Chụp ảnh cho các khối sau dùng |
-| `zalo`, `tele`, `zchat` | `identity` (tài khoản gửi), `chats?` (không có: mọi cuộc trò chuyện của tài khoản đó), `text`, `picture` | out | Gửi tin nhắn. Xem Tài khoản gửi tin |
+| `zalo`, `tele`, `zchat` | `identity` (tài khoản gửi), `chats` (ít nhất một; trống: không ai nhận và không bật được kịch bản), `text`, `picture` | out | Gửi tin nhắn. Xem Tài khoản gửi tin |
 | `notice` | `text`, `loud` | out | Báo trong app |
 | `hook` | `url`, `text?`, `picture` | out | Webhook `vnvr.scenario` |
 | `http` | `method`, `url`, `query?`, `headers?`, `auth?: bearer\|basic` với `user`, `secret`, `body?: json\|text` (`raw`) hoặc `form\|multi` (`fields`), `picture?`, `pick?`, `selfSigned?` | yes, no | Yêu cầu do người dùng tự đặt; xem mục Gọi API |

@@ -118,7 +118,7 @@ func run(t *testing.T, f Flow, d *fake, body func(e *Engine, runs func() []Run))
 func TestBranchesAndText(t *testing.T) {
 	f := flow(t, Cfg{}, "s.out>p p.yes>a a.yes>z z.out>k a.no>e a.unsure>m",
 		n("p", See, Cfg{Class: "person"}), n("a", Ask, Cfg{Service: "x", Question: "?"}),
-		n("z", Zalo, Cfg{Text: "{camera}: {answer}", Picture: true}), n("k", Speak, Cfg{Text: "Hi"}),
+		n("z", Zalo, Cfg{Chats: []string{"1"}, Text: "{camera}: {answer}", Picture: true}), n("k", Speak, Cfg{Text: "Hi"}),
 		n("e", End, Cfg{}), n("m", Mark, Cfg{Label: "look"}))
 	for _, c := range []struct {
 		answer string
@@ -195,7 +195,7 @@ func TestHoldRestAndZone(t *testing.T) {
 func TestBusy(t *testing.T) {
 	for busy, want := range map[string]int{BusySkip: 1, BusyQueue: 2, BusyBoth: 4} {
 		d := &fake{hold: 10 * time.Second}
-		run(t, flow(t, Cfg{Busy: busy}, "s.out>p p.yes>m", n("p", Plate, Cfg{}), n("m", Zalo, Cfg{Text: "{plate}"})), d,
+		run(t, flow(t, Cfg{Busy: busy}, "s.out>p p.yes>m", n("p", Plate, Cfg{}), n("m", Zalo, Cfg{Chats: []string{"1"}, Text: "{plate}"})), d,
 			func(e *Engine, runs func() []Run) {
 				for _, p := range []string{"A", "B", "C", "D"} {
 					e.Observe(Event{Type: Plate, Cam: cam, At: time.Now(), Plate: p})
@@ -299,6 +299,16 @@ func TestProblemsAndInvalid(t *testing.T) {
 	two := flow(t, Cfg{Cams: []Cam{cam, {"d1", 2}}}, "s.out>p p.yes>m", n("p", See, Cfg{Class: "person", Zone: "z1"}), n("m", Speak, Cfg{Text: "x", Where: OnRemote}))
 	if got := strings.Join(codes(two), " "); got != "p:zone_many_cameras m:empty m:open_branch" {
 		t.Error(got)
+	}
+	// Nobody gets a message unless chosen.
+	nobody := flow(t, Cfg{Cams: []Cam{cam}, Alarm: Tele}, "s.out>p p.yes>z p.yes>k", n("p", Plate, Cfg{}), n("z", Zalo, Cfg{Text: "x"}), n("k", ZaloChat, Cfg{Identity: "i", Chats: []string{"user:1"}, Text: "x"}))
+	for _, p := range nobody.Problems() {
+		if !p.Warning && (p.Code != Empty || p.Field != "chats" || p.Node == "k") {
+			t.Errorf("%+v", p)
+		}
+	}
+	if nobody.Ready() {
+		t.Error("ready without anybody to send to")
 	}
 	for name, f := range map[string]Flow{
 		"loop":      {Nodes: []Node{n("s", Start, Cfg{}), n("a", Mark, Cfg{}), n("b", Mark, Cfg{})}, Edges: wires("s.out>a a.out>b b.out>a")},

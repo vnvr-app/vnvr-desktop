@@ -109,7 +109,10 @@ type step struct {
 // maxSteps bounds the handshake steps kept for one device.
 const maxSteps = 40
 
-var _ link.Tracer = (*Manager)(nil)
+var (
+	_ link.Tracer  = (*Manager)(nil)
+	_ link.Refuser = (*Manager)(nil)
+)
 
 func (m *Manager) remember(serial, text string) {
 	m.stepMu.Lock()
@@ -159,6 +162,11 @@ type endpoint struct {
 
 	mu    sync.Mutex
 	creds model.Credentials
+	// The login the device refused last, and until when it is not sent again
+	// by itself. Guarded by mu.
+	refused      error
+	refusedCreds model.Credentials
+	refusedUntil time.Time
 
 	hsStart sync.Map // handshake start per attempt, for the step trace: key 0
 
@@ -166,6 +174,47 @@ type endpoint struct {
 	// handshakes skip it until relayUntil. Guarded by mu.
 	relayRoute string
 	relayUntil time.Time
+}
+
+// loginRest is how long a login the device refused is not sent again by itself:
+// live view, events and the watch ask all the time, and a few wrong ones in a
+// row lock the account. A new password, and the user's own check, go at once.
+const loginRest = 30 * time.Minute
+
+// Refused implements link.Refuser.
+func (m *Manager) Refused(serial string, c model.Credentials) error {
+	m.mu.Lock()
+	ep := m.eps[strings.ToUpper(serial)]
+	m.mu.Unlock()
+	if ep == nil {
+		return nil
+	}
+	if err := ep.resting(c, time.Now()); err != nil {
+		return checkErr(err)
+	}
+	return nil
+}
+
+// resting returns the refusal of c while it is not to be sent again.
+func (ep *endpoint) resting(c model.Credentials, now time.Time) error {
+	ep.mu.Lock()
+	defer ep.mu.Unlock()
+	if ep.refused != nil && ep.refusedCreds == c && now.Before(ep.refusedUntil) {
+		return ep.refused
+	}
+	return nil
+}
+
+// answered notes how the device took c.
+func (ep *endpoint) answered(c model.Credentials, err error, now time.Time) {
+	ep.mu.Lock()
+	defer ep.mu.Unlock()
+	switch {
+	case err == nil:
+		ep.refused = nil
+	case locked(err), errors.Is(err, dh.ErrAuthenticationFailed) && !notPassword(err):
+		ep.refused, ep.refusedCreds, ep.refusedUntil = err, c, now.Add(loginRest)
+	}
 }
 
 // relayMemory is how long a failed direct path is remembered for a route.
@@ -418,6 +467,7 @@ func (ep *endpoint) config() dahua.Config {
 // device is being added, or checked, and is not one that already worked.
 func (ep *endpoint) acquire(adding bool) (*dahua.Client, error) {
 	cfg := ep.config()
+	login := model.Credentials{Username: cfg.Username, Password: cfg.Password}
 	route := LocalRoute()
 	ep.mu.Lock()
 	cfg.SkipDirect = route != "" && route == ep.relayRoute && time.Now().Before(ep.relayUntil)
@@ -441,6 +491,7 @@ func (ep *endpoint) acquire(adding bool) (*dahua.Client, error) {
 		opened = time.Since(start)
 		return c, err
 	})
+	ep.answered(login, err, time.Now())
 	if err != nil {
 		ep.m.ways.failed(ep.serial, err)
 		ep.m.remember(ep.serial, "no tunnel: "+failure(err))
@@ -557,6 +608,13 @@ func (ep *endpoint) handle(conn net.Conn, port uint32) {
 	rtsp := port == 0
 	defer conn.Close()
 	start := time.Now()
+	ep.mu.Lock()
+	login := ep.creds
+	ep.mu.Unlock()
+	if ep.resting(login, start) != nil {
+		ep.m.remember(ep.serial, "not asked: the device refused this login")
+		return
+	}
 	client, err := ep.acquire(false)
 	if err != nil {
 		return
