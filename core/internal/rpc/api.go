@@ -274,7 +274,17 @@ type RecordingsSearchParams struct {
 	Channel  int       `json:"channel"`
 	From     time.Time `json:"from"`
 	To       time.Time `json:"to"`
+	// Source is SourceRecorder (default) or SourceComputer.
+	Source string `json:"source,omitempty"`
 }
+
+// Where recordings are kept: on the recorder or camera itself, or on the
+// computer VNVR runs on (its disk or the NAS it records to).
+const (
+	SourceRecorder = "recorder"
+	SourceComputer = "computer"
+)
+
 type RecordingsSearchResult struct {
 	Recordings []model.Recording `json:"recordings"`
 }
@@ -294,6 +304,9 @@ type PlaybackOpenParams struct {
 	Repair int `json:"repair,omitempty"`
 	// Compat is LiveOpenParams.Compat.
 	Compat bool `json:"compat,omitempty"`
+	// Source is RecordingsSearchParams.Source. What this computer recorded
+	// has one quality, so Stream is not looked at.
+	Source string `json:"source,omitempty"`
 	// Check asks whether the recording is encrypted before playing it. Set
 	// when it is opened again after it gave no picture.
 	Check bool `json:"check,omitempty"`

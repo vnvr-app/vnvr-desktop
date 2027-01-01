@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -17,6 +16,7 @@ import (
 	"time"
 
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/color"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/picdir"
 )
 
 // Plates of finished vehicle tracks are kept in ai_plates (store migration
@@ -65,11 +65,15 @@ type Store struct {
 	DB *sql.DB
 	// Dir keeps the pictures; empty: none are kept.
 	Dir string
+	// Folders says where else pictures are kept (nil: nowhere).
+	Folders *picdir.Folders
 	// Now is the clock (tests); nil: time.Now.
 	Now func() time.Time
 
 	mu       sync.Mutex
 	prunedAt time.Time
+	counts   Counts // of the log, as of countsAt
+	countsAt time.Time
 }
 
 func (s *Store) now() time.Time {
@@ -150,16 +154,17 @@ func (s *Store) Add(ctx context.Context, r Record) (int64, error) {
 	return id, nil
 }
 
-func (s *Store) picPath(id int64, at time.Time, kind string) string {
-	return filepath.Join(s.Dir, at.UTC().Format("2006-01-02"), strconv.FormatInt(id, 10)+"-"+kind+".jpg")
+func picRel(id int64, at time.Time, kind string) string {
+	return filepath.Join(at.UTC().Format("2006-01-02"), strconv.FormatInt(id, 10)+"-"+kind+".jpg")
 }
 
 func (s *Store) writePic(id int64, at time.Time, kind string, b []byte) error {
-	p := s.picPath(id, at, kind)
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-		return err
-	}
-	return os.WriteFile(p, b, 0o600)
+	return s.Folders.Write(s.Dir, picRel(id, at, kind), b)
+}
+
+func (s *Store) readPic(id int64, at time.Time, kind string) []byte {
+	b, _ := s.Folders.Read(s.Dir, picRel(id, at, kind))
+	return b
 }
 
 func (s *Store) maybePrune(ctx context.Context) {
@@ -213,11 +218,10 @@ func (s *Store) Prune(ctx context.Context, now time.Time) error {
 	if s.Dir == "" {
 		return nil
 	}
-	days, _ := os.ReadDir(s.Dir)
 	cut := before.UTC().Format("2006-01-02")
-	for _, d := range days {
-		day, err := time.Parse("2006-01-02", d.Name())
-		if !d.IsDir() || err != nil || d.Name() >= cut {
+	for _, name := range s.Folders.Days(s.Dir) {
+		day, err := time.Parse("2006-01-02", name)
+		if err != nil || name >= cut {
 			continue
 		}
 		var n int
@@ -226,7 +230,7 @@ func (s *Store) Prune(ctx context.Context, now time.Time) error {
 			return err
 		}
 		if n == 0 {
-			_ = os.RemoveAll(filepath.Join(s.Dir, d.Name()))
+			s.Folders.Remove(s.Dir, name)
 		}
 	}
 	return nil
@@ -611,10 +615,10 @@ func (s *Store) readPics(h *Hit, pics int) {
 		return
 	}
 	if pics&picPlate != 0 {
-		h.PlateJPEG, _ = os.ReadFile(s.picPath(h.ID, h.First, "p"))
+		h.PlateJPEG = s.readPic(h.ID, h.First, "p")
 	}
 	if pics&picVehicle != 0 {
-		h.Vehicle, _ = os.ReadFile(s.picPath(h.ID, h.First, "v"))
+		h.Vehicle = s.readPic(h.ID, h.First, "v")
 	}
 }
 
@@ -631,10 +635,10 @@ func (s *Store) Pictures(ctx context.Context, id int64) (plateJPEG, vehicleJPEG 
 	}
 	at := time.UnixMilli(first)
 	if images&picPlate != 0 {
-		plateJPEG, _ = os.ReadFile(s.picPath(id, at, "p"))
+		plateJPEG = s.readPic(id, at, "p")
 	}
 	if images&picVehicle != 0 {
-		vehicleJPEG, _ = os.ReadFile(s.picPath(id, at, "v"))
+		vehicleJPEG = s.readPic(id, at, "v")
 	}
 	return plateJPEG, vehicleJPEG
 }

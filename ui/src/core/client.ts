@@ -102,6 +102,9 @@ import {
   type SeenRecentParams,
   type SeenScene,
   type AIPlatesRecentParams,
+  type PlateLogParams,
+  type PlateLogPage,
+  type PictureFolder,
   type AIPlatesRecentResult,
   type AIPlatesSearchParams,
   type AIPlateClassesResult,
@@ -489,6 +492,11 @@ export class CoreClient {
   /** Finds licence plates read by VNVR AI: exact, prefix, fuzzy or pattern. */
   aiPlatesSearch(p: AIPlatesSearchParams): Promise<AIPlatesSearchResult> {
     return this.call('ai.plates.search', p);
+  }
+
+  /** The plate log: every vehicle kept, of all cameras, filtered, newest first. */
+  plateLog(p: PlateLogParams): Promise<PlateLogPage> {
+    return this.call('ai.plates.log', p);
   }
 
   /** Vehicles whose plates were read last, newest first. */
@@ -1126,6 +1134,21 @@ export class CoreClient {
   /** Tries a folder for recordings (writes and deletes a test file); chooses nothing. */
   checkRecordingFolder(dir: string, login?: RecordingLogin): Promise<RecordingFolderCheck> {
     return this.call('recording.folder.check', login ? { dir, login } : { dir });
+  }
+
+  /** Where the pictures VNVR takes by itself go. */
+  pictureFolder(): Promise<PictureFolder> {
+    return this.call('storage.folder.get', {});
+  }
+
+  /** Chooses it; '' is the default folder. Pictures there already stay and are still shown. */
+  setPictureFolder(dir: string, login?: RecordingLogin): Promise<PictureFolder> {
+    return this.call('storage.folder.set', login ? { dir, login } : { dir });
+  }
+
+  /** Tries a folder for pictures; chooses nothing. */
+  checkPictureFolder(dir: string, login?: RecordingLogin): Promise<RecordingFolderCheck> {
+    return this.call('storage.folder.check', login ? { dir, login } : { dir });
   }
 
   /** What pictures and recordings take; ask again while `measuring` or `clearing`. */

@@ -154,7 +154,7 @@ A Client on the same network connects directly first: [hub-discovery.md](hub-dis
 
 Reliable, ordered. JSON-RPC 2.0 lines as in [local-rpc.md](local-rpc.md), treated as a byte stream: each DataChannel message ≤ 16 KiB, one line ≤ 16 MB.
 The first call is `hello {proto: 1, client, caps}` → `{proto, hubId, hubName, version, clientId, role, channels?, perms, caps, direct?}`.
-Capabilities: `media-fmp4`, `ai-search`, `ai-stats`, `ai-violations`, `ai-objects`, `phone-camera`.
+Capabilities: `media-fmp4`, `ai-search`, `ai-stats`, `ai-violations`, `ai-objects`, `phone-camera`, `computer-recordings`.
 Before closing a session the Hub sends `session.closed {reason: "revoked"|"closed"|"disabled"}`.
 
 ### `media:<trackId>`
@@ -184,7 +184,7 @@ Any other method returns `1002` before reaching a handler.
 | `live.open`, `live.close`, `snapshot.get` | view |
 | `events.list`, `events.snapshot`, `events.subscribe`, `events.unsubscribe` | view |
 | `ai.stats` | view |
-| `recordings.search`, `playback.open` | playback |
+| `recordings.search`, `playback.open`; with `source: "computer"` the recordings on the Hub's own computer (its recording folder, disk or NAS) instead of the recorder's. Only when `caps` has `computer-recordings`: an older Hub ignores `source` and answers for the recorder. The track ends at the first gap in the files (`x`); open again at the next recording. | playback |
 | `ptz.move`, `ptz.stop`, `ptz.preset.goto` | ptz |
 | `talk.open`, `talk.data`, `talk.close` | talk |
 | `access.list`, `access.revoke` | admin |

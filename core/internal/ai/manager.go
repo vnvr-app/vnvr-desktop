@@ -35,6 +35,7 @@ import (
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/rules"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/zone"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/picdir"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/store"
 )
 
@@ -73,6 +74,8 @@ type Options struct {
 	Streams Streams
 	// EventDir is where <event id>.jpg pictures go (empty: no pictures).
 	EventDir string
+	// Folders says where else pictures are kept (nil: nowhere).
+	Folders *picdir.Folders
 	// Notify is called with every stored or updated event (events.new).
 	Notify func(model.Event)
 	// Violation, when set, stores a rule's finding once
@@ -1197,16 +1200,7 @@ func (c *channelEvents) savePicture(ctx context.Context, e *model.Event, jpg []b
 	if dir == "" || e.ID <= 0 || len(jpg) < 3 || jpg[0] != 0xFF || jpg[1] != 0xD8 {
 		return false
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return false
-	}
-	path := filepath.Join(dir, fmt.Sprintf("%d.jpg", e.ID))
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, jpg, 0o600); err != nil {
-		return false
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
+	if err := c.m.o.Folders.Write(dir, fmt.Sprintf("%d.jpg", e.ID), jpg); err != nil {
 		return false
 	}
 	// Also when it had one: that may have been cleared meanwhile.

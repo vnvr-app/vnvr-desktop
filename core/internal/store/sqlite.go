@@ -432,6 +432,9 @@ var migrations = []string{
 		PRIMARY KEY (group_id, device_id, channel)
 	) WITHOUT ROWID;
 	CREATE INDEX device_group_channels_device ON device_group_channels (device_id);`,
+	// 26: the plate log lists and counts the plates of every camera by time
+	// (Log in ai/plate).
+	`CREATE INDEX IF NOT EXISTS ai_plates_first ON ai_plates (first, text)`,
 }
 
 // SQLite is a Store backed by a SQLite file.

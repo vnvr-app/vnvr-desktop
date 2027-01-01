@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, clampView, dayStart, seekTarget, spans, ticks, zoomView, DAY_MS, MIN_VIEW_MS } from './timeline.ts';
+import { addDays, clampView, dayStart, seekTarget, spans, ticks, zoomView, DAY_MS, MIN_VIEW_MS, afterStop } from './timeline.ts';
 
 const day = dayStart('2026-12-17');
 const iso = (h: number) => new Date(day + h * 3600e3).toISOString();
@@ -47,5 +47,23 @@ describe('timeline', () => {
     const s = spans(recs, day + 2 * 3600e3, 4 * 3600e3);
     expect(s[0]).toEqual({ left: 0, width: 0.25, event: false });
     expect(s[1].left).toBeCloseTo(0.5);
+  });
+});
+
+describe('afterStop', () => {
+  const min = 60_000;
+  const rec = (a: number, b: number) => ({ start: new Date(a * min).toISOString(), end: new Date(b * min).toISOString(), event: false });
+  const recs = [rec(0, 5), rec(5, 10), rec(20, 25)];
+  it('goes on after a gap, from the start of the next recording', () => {
+    expect(afterStop(recs, 2 * min, 10 * min)).toBe(20 * min);
+    expect(afterStop(recs, 2 * min, 10 * min - 4000)).toBe(20 * min);
+  });
+  it('goes back to where it broke off inside a recording', () => {
+    expect(afterStop(recs, 2 * min, 7 * min)).toBe(7 * min);
+    expect(afterStop(recs, 20 * min, 21 * min)).toBe(21 * min);
+  });
+  it('stops after the last one', () => {
+    expect(afterStop(recs, 21 * min, 25 * min)).toBeNull();
+    expect(afterStop([], 0, 0)).toBeNull();
   });
 });

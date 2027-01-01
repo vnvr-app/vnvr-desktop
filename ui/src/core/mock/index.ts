@@ -201,6 +201,8 @@ export class MockCore implements Transport {
   });
   readonly plates: MockPlates = new MockPlates({
     emit: () => this.emitLater({ method: 'ai.plates.changed', params: {} }),
+    fleet: () => this.gates.fleet,
+    cameras: () => this.devices.flatMap((d) => d.channels.slice(0, 2).map((c) => ({ deviceId: d.id, channel: c.index }))),
     channelOk: (id, ch) => {
       try {
         this.channel(id, ch);
@@ -663,6 +665,11 @@ export class MockCore implements Transport {
         const from = Date.parse(p.from);
         const to = Math.min(Date.parse(p.to), Date.now());
         if (!(to > from)) return { recordings: [] };
+        // The Hub's computer recorded the working day, with a break at noon.
+        if (p.source === 'computer') {
+          const part = (a: number, b: number) => ({ start: new Date(from + a * 3600e3).toISOString(), end: new Date(Math.min(from + b * 3600e3, to)).toISOString(), event: false });
+          return { recordings: [[6, 12], [13, 18]].filter(([a]) => from + a * 3600e3 < to).map(([a, b]) => part(a, b)) };
+        }
         // Continuous recording with a gap at 03:00–04:00 and a few event clips.
         const recs: Recording[] = [];
         const gapStart = from + 3 * 3600e3;

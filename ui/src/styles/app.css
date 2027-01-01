@@ -275,7 +275,7 @@ html, body { overflow: hidden; }
 .app-page .vn-tabs { padding: 0; }
 .app-setting { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) 0; border-top: 1px solid var(--line-100); }
 .app-setting:first-child { border-top: 0; padding-top: 0; }
-.app-setting:last-child { padding-bottom: 0; }
+.app-setting:last-child, .app-setting:has(+ dialog:last-child) { padding-bottom: 0; }
 .app-setting__label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .app-setting__label b { font-size: 14px; font-weight: 500; }
 .app-setting__label span { font-size: 13px; color: var(--ink-muted); }
@@ -382,7 +382,8 @@ html, body { overflow: hidden; }
 .app-pb__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok, #22c55e); flex-shrink: 0; }
 .app-pb__dot--off { background: var(--ink-subtle); }
 .app-pb__main { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); min-width: 0; min-height: 0; }
-.app-pb__toolbar { display: flex; align-items: center; gap: var(--space-3); }
+.app-pb__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.app-pb__toolbar .vn-seg { flex-wrap: nowrap; white-space: nowrap; }
 .app-pb__date { position: relative; display: inline-flex; align-items: center; font-size: 13px; padding: 0 var(--space-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .app-pb__date input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; color-scheme: light dark; }
 .app-pb__date:focus-within { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: var(--radius-sm, 4px); }
@@ -511,8 +512,10 @@ html, body { overflow: hidden; }
 .app-viewers-badge svg { color: var(--warn); flex: none; }
 
 /* Playback: transport bar centred under the video, group grid. */
-.app-pb__controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-3); }
-.app-pb__controls-side { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+/* The day and the zoom stay on one line each; where the row is too narrow, they move below. */
+.app-pb__controls { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-2) var(--space-3); }
+.app-pb__controls-side { flex: 1 1 0; min-width: max-content; display: flex; align-items: center; gap: var(--space-3); white-space: nowrap; }
+.app-pb__controls-side .vn-seg { flex-wrap: nowrap; }
 .app-pb__controls-side--end { justify-content: flex-end; }
 .app-pb__transport { display: inline-flex; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--line-200, var(--line-100)); border-radius: var(--radius-full); background: var(--bg-100); box-shadow: 0 4px 14px rgb(0 0 0 / .18); }
 .app-pb__transport button { height: 32px; min-width: 32px; padding: 0 8px; border: 0; border-radius: var(--radius-full); background: none; color: var(--ink); font: inherit; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-variant-numeric: tabular-nums; }
@@ -1157,29 +1160,19 @@ html[data-chrome] .app-setup__inner { padding-top: 48px; }
 .app-monitor--idle .app-monitor__bar:not(:focus-within) { opacity: 0; pointer-events: none; }
 .app-monitor__title { font-weight: 600; min-width: 0; white-space: normal; }
 
-/* CPU and RAM at the foot of the rail. */
+/* CPU, RAM and GPU at the foot of the rail, or in the top bar (UsageMeters draws them). */
 .app-usage { flex-shrink: 0; margin-bottom: var(--space-1); }
-/* Three level meters, like a volume display; pressing them shows the numbers. */
-.app-usage__btn { font: inherit; box-sizing: border-box; width: 60px; padding: 6px 0; border: 0; border-radius: 12px; background: var(--well); box-shadow: var(--well-shadow); color: var(--ink-muted); cursor: pointer; display: flex; justify-content: center; transition: background .15s, color .15s; }
+.app-usage__btn { font: inherit; box-sizing: border-box; width: 60px; padding: 6px 0; border: 0; border-radius: 12px; background: var(--well); box-shadow: var(--well-shadow); color: var(--ink-muted); cursor: pointer; display: block; transition: background .15s, color .15s; }
 .app-usage__btn:hover, .app-usage__btn[aria-expanded="true"] { background: var(--well-hover); color: var(--ink); }
-.app-usage__stat { width: 17px; display: flex; flex-direction: column; align-items: center; --level: var(--brand); }
-/* No graphics card to measure: two meters, a little further apart. */
-.app-usage__stat:nth-last-child(2):first-child { margin-right: 6px; }
-.app-usage__stat--warn { --level: var(--warn-dot); }
-.app-usage__stat--danger { --level: var(--danger); }
-.app-usage__stat b { font-size: 10px; line-height: 11px; font-weight: 700; letter-spacing: -.04em; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink); }
-.app-usage__stat small { font-size: 8px; line-height: 9px; font-weight: 600; margin-bottom: 3px; }
-.app-usage__stat svg { width: 12px; height: 12px; margin-top: 4px; }
 .app-usage__head { display: inline-flex; align-items: center; gap: 4px; }
 .app-usage__head svg { width: 14px; height: 14px; }
-.app-usage__meter { position: relative; width: 8px; height: 23px; border-radius: 1px; overflow: hidden; background: color-mix(in srgb, var(--ink-subtle) 30%, transparent); -webkit-mask: repeating-linear-gradient(to top, #000 0 2px, transparent 2px 3px); mask: repeating-linear-gradient(to top, #000 0 2px, transparent 2px 3px); }
-.app-usage__meter i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--level); transition: height .4s ease-out; }
-@media (prefers-reduced-motion: reduce) { .app-usage__meter i { transition: none; } }
+.app-usage--top { position: relative; margin: 0; }
+.app-usage--top .app-usage__btn { width: auto; height: 28px; padding: 0 10px; border-radius: var(--radius-full); white-space: nowrap; }
 /* Low windows: tighten the rail so the readout does not push it into scrolling. */
 @media (max-height: 820px) {
   .app-rail { gap: 0; padding: var(--space-1) 0; }
   .app-rail__item { min-height: 44px; padding: 3px 2px; gap: 2px; }
-  .app-usage__btn { padding: 4px 0; }
+  .app-rail .app-usage__btn { padding: 4px 0; }
 }
 /* The smallest windows: every item stays in view. */
 @media (max-height: 680px) {
@@ -1193,3 +1186,5 @@ html[data-chrome] .app-setup__inner { padding-top: 48px; }
 .app-usage__panel td, .app-usage__panel thead th:not(:first-child) { width: 66px; }
 .app-usage__panel tfoot th, .app-usage__panel tfoot td { font-weight: 600; border-top: 1px solid var(--line-100); }
 .app-usage__panel > small { color: var(--ink-muted); }
+.app-usage__change { align-self: flex-start; }
+.app-usage--top .app-usage__panel { position: absolute; left: auto; right: 0; top: 36px; bottom: auto; }

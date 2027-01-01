@@ -72,6 +72,14 @@ func TestAIPlatesSearch(t *testing.T) {
 	if err := call(c, rpc.MethodAIPlatesRecent, rpc.AIPlatesRecentParams{ReadOnly: true, Limit: 1}, &recent); err != nil || len(recent.Plates) != 1 || recent.Plates[0].Plate == "" {
 		t.Fatalf("recent, read only: %v %+v", err, recent)
 	}
+	var log plate.LogPage
+	if err := call(c, rpc.MethodAIPlatesLog, rpc.AIPlatesLogParams{}, &log); err != nil || log.Total != 2 || log.Counts.Total != 2 || log.Counts.Read != 1 || log.Counts.Unread != 1 {
+		t.Fatalf("log: %v %+v", err, log)
+	}
+	if err := call(c, rpc.MethodAIPlatesLog, rpc.AIPlatesLogParams{Text: "1234", DeviceID: dev.Device.ID, Channel: 1, Class: "motorcycle", Status: "read"}, &log); err != nil || log.Total != 1 || len(log.Plates) != 1 || log.Counts.Total != 2 {
+		t.Fatalf("log, filtered: %v %+v", err, log)
+	}
+	wantCode(t, call(c, rpc.MethodAIPlatesLog, rpc.AIPlatesLogParams{FromTime: "25:00"}, nil), rpc.CodeInvalid)
 	q.Plate.Mode = "exact"
 	if err := call(c, rpc.MethodAIPlatesSearch, q, &res); err != nil || len(res.Results) != 0 {
 		t.Fatalf("exact: %v %+v", err, res.Results)

@@ -10,7 +10,8 @@
   import { forgetPictures } from '../lib/event-pictures.ts';
   import { bytesText } from '../lib/cloud.ts';
   import { amount, clearBefore, diskParts, pictureKindLabel, sum, toClear, type DiskPart } from '../lib/storage.ts';
-  import { PICTURE_AGES, PICTURE_KINDS, type PictureKind, type RecordingConfig, type StorageInfo } from '../core/index.ts';
+  import { PICTURE_AGES, PICTURE_KINDS, type PictureFolder as Folder, type PictureKind, type RecordingConfig, type StorageInfo } from '../core/index.ts';
+  import PictureFolder from './PictureFolder.svelte';
   import RecordingFolder from './RecordingFolder.svelte';
   import Dialog from './Dialog.svelte';
   import ChartPie from '@lucide/svelte/icons/chart-pie';
@@ -59,6 +60,13 @@
   $effect(() => {
     if (!app.core) return;
     app.core.getRecordingConfig().then((c) => (rc = c), () => (rc = null));
+  });
+
+  // Where pictures go; none on a service from before they could be moved.
+  let pf = $state.raw<Folder | null>(null);
+  $effect(() => {
+    if (!app.core) return;
+    app.core.pictureFolder().then((f) => (pf = f), () => (pf = null));
   });
 
   function ended(c: NonNullable<StorageInfo['cleared']>) {
@@ -178,6 +186,15 @@
       <div class="vn-section__head"><FolderOpen class="vn-ico--lg" /><h2>{t('Where recordings go')}</h2></div>
       <div class="vn-card">
         <RecordingFolder config={rc} onchange={(c) => { rc = c; void load(true); }} />
+      </div>
+    </section>
+  {/if}
+
+  {#if pf}
+    <section class="vn-section">
+      <div class="vn-section__head"><Images class="vn-ico--lg" /><h2>{t('Where pictures go')}</h2></div>
+      <div class="vn-card">
+        <PictureFolder folder={pf} onchange={(f) => { pf = f; void load(true); }} />
       </div>
     </section>
   {/if}

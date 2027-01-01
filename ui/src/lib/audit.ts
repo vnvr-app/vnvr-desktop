@@ -49,6 +49,8 @@ export function auditKindLabel(kind: string): string {
       return t('Device time synced');
     case 'recording.config':
       return t('Recording on this computer changed');
+    case 'pictures.folder':
+      return t('Picture folder changed');
     case 'pictures.clear':
       return t('Pictures deleted');
     case 'recording.settings':

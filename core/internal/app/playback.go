@@ -115,6 +115,13 @@ func (a *App) recordingsSearch(ctx context.Context, _ *rpc.Session, raw json.Raw
 	if p.From.IsZero() || !p.To.After(p.From) || p.To.Sub(p.From) > maxSearchSpan {
 		return nil, invalid("Invalid parameters")
 	}
+	switch p.Source {
+	case "", rpc.SourceRecorder:
+	case rpc.SourceComputer:
+		return a.computerRecordings(ctx, p)
+	default:
+		return nil, invalid("Invalid parameters")
+	}
 	_, _, drv, t, err := a.playbackDriver(ctx, p.DeviceID, p.Channel)
 	if err != nil {
 		return nil, err
@@ -176,6 +183,13 @@ func (a *App) playbackOpen(ctx context.Context, s *rpc.Session, raw json.RawMess
 	if p.Start.IsZero() || (p.Stream != model.StreamMain && p.Stream != model.StreamSub) || !validPlaybackSpeed(p.Speed) {
 		return nil, invalid("Invalid parameters")
 	}
+	switch p.Source {
+	case "", rpc.SourceRecorder:
+	case rpc.SourceComputer:
+		return a.computerPlayback(ctx, s, p)
+	default:
+		return nil, invalid("Invalid parameters")
+	}
 	if p.Speed > 1 && a.d.Speed == nil {
 		return nil, errUnsupported
 	}
@@ -231,11 +245,7 @@ func (a *App) playbackOpen(ctx context.Context, s *rpc.Session, raw json.RawMess
 	}
 	ref.refs++
 	a.tracks[ticket.TrackID] = &track{id: ticket.TrackID, stream: name, device: d.ID, channel: p.Channel, session: s, playback: true}
-	if !a.sessions[s.ID] {
-		a.sessions[s.ID] = true
-		sid := s.ID
-		s.OnClose(func() { a.closeSessionTracks(sid) })
-	}
+	a.ownTracksLocked(s)
 	a.streamMu.Unlock()
 
 	// The codec on record is used, not a probe: probing made go2rtc open the

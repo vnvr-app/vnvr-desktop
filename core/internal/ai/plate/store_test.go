@@ -203,10 +203,10 @@ func TestPrune(t *testing.T) {
 	if n != 1 {
 		t.Fatalf("rows %d", n)
 	}
-	if _, err := os.Stat(s.picPath(old, t0.Add(-40*24*time.Hour), "p")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(s.Dir, picRel(old, t0.Add(-40*24*time.Hour), "p"))); !os.IsNotExist(err) {
 		t.Errorf("old picture kept: %v", err)
 	}
-	if _, err := os.Stat(s.picPath(cur, t0, "p")); err != nil {
+	if _, err := os.Stat(filepath.Join(s.Dir, picRel(cur, t0, "p"))); err != nil {
 		t.Errorf("new picture gone: %v", err)
 	}
 }

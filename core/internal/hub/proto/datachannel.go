@@ -91,6 +91,9 @@ const (
 	// CapPhoneCamera: a phone with PermDevices can send its own camera to the
 	// Hub (phonecam.*).
 	CapPhoneCamera = "phone-camera"
+	// CapComputerRecordings: recordings.search and playback.open take
+	// source "computer", what the Hub itself recorded on its disk or NAS.
+	CapComputerRecordings = "computer-recordings"
 )
 
 // Remote notifications sent by the Hub on the rpc channel, besides the

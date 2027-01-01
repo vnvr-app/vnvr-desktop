@@ -1,4 +1,7 @@
 <script lang="ts">
+  import UsageStatus from './UsageStatus.svelte';
+  import { innerWidth } from 'svelte/reactivity/window';
+  import { usageLook, usagePlace } from '../lib/usage-style.svelte.ts';
   // One compact 48px row: brand, where you are, wall layout, role and icons.
   import { t, LANGUAGES } from '../lib/i18n.svelte.ts';
   import { app, settingsTabLabel } from '../lib/app.svelte.ts';
@@ -176,6 +179,8 @@
     </div>
     <span class="vn-topbar__sep"></span>
   {/if}
+
+  {#if usagePlace(usageLook.style, innerWidth.current ?? 0).top}<UsageStatus look="top" />{/if}
 
   {#if app.recording?.enabled && (app.recording.keepAwake || app.recording.paused || app.recording.offline)}
     {@const warn = app.recording.paused || app.recording.offline}

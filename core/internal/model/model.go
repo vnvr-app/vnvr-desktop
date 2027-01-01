@@ -232,6 +232,9 @@ const (
 	CapTalk     = "talk"
 	// CapSpeed: playback.open accepts speed 2, 4 and 8.
 	CapSpeed = "speed"
+	// CapComputerRecordings: a Hub's device whose recordings on the Hub's
+	// computer can be searched and played too (source "computer").
+	CapComputerRecordings = "computer-recordings"
 )
 
 // EventKind is what a device reported. Vendors' many codes are folded into

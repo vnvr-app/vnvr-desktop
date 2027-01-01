@@ -39,6 +39,8 @@
   import Warehouse from '@lucide/svelte/icons/warehouse';
   import CirclePause from '@lucide/svelte/icons/circle-pause';
   import CirclePlay from '@lucide/svelte/icons/circle-play';
+  import PlateLog from './PlateLog.svelte';
+  import ScanSearch from '@lucide/svelte/icons/scan-search';
   import ScanEye from '@lucide/svelte/icons/scan-eye';
   import Server from '@lucide/svelte/icons/server';
   import VideoOff from '@lucide/svelte/icons/video-off';
@@ -71,6 +73,7 @@
   const TABS: { id: AITab; label: () => string; icon: typeof ScanEye; badge?: () => string }[] = [
     { id: 'overview', label: () => t('Overview'), icon: LayoutDashboard },
     { id: 'cameras', label: () => t('Cameras'), icon: Server },
+    { id: 'plates', label: () => t('Plate lookup'), icon: ScanSearch },
     { id: 'vehicles', label: () => t('Vehicle management'), icon: CarFront },
     { id: 'people', label: () => t('People'), icon: Users, badge: () => (peopleReview ? `${peopleReview}` : '') },
   ];
@@ -519,6 +522,8 @@
         {/each}
       </section>
         {/if}
+      {:else if app.aiTab === 'plates'}
+        <PlateLog />
       {:else if app.aiTab === 'people'}
         {#if status}<ModuleSwitches modules={['people', 'person']} {status} onstatus={(s) => (status = s)} />{/if}
         <AIPeople {status} />

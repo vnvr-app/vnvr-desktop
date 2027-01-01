@@ -18,6 +18,8 @@
   import HardHat from '@lucide/svelte/icons/hard-hat';
   import AccountMenu from './AccountMenu.svelte';
   import UsageStatus from './UsageStatus.svelte';
+  import { innerWidth } from 'svelte/reactivity/window';
+  import { usageLook, usagePlace } from '../lib/usage-style.svelte.ts';
   import type { AIState } from '../core/index.ts';
   import { flows } from '../lib/flows/flows.svelte.ts';
   import { aiStateLabel } from '../lib/ai-text.ts';
@@ -61,6 +63,8 @@
     }
   });
 
+  const usage = $derived(usagePlace(usageLook.style, innerWidth.current ?? 0));
+
   const items: { page: Page; icon: Component<any>; label: () => string }[] = [
     { page: 'home', icon: House, label: () => t('Home') },
     { page: 'live', icon: LayoutGrid, label: () => t('Live', { context: 'navigation' }) },
@@ -85,6 +89,6 @@
     </button>
   {/each}
   <span class="app-spacer"></span>
-  <UsageStatus />
+  {#if usage.rail}<UsageStatus look={usage.rail} />{/if}
   <AccountMenu />
 </nav>

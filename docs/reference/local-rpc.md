@@ -45,8 +45,8 @@ Times are RFC 3339; `data` fields are base64; channels start at 1.
 | `live.open` | `{deviceId, channel, stream: "main"\|"sub", check?, again?}` → `{trackId, webrtcUrl, mseUrl, token, expiresAt, codec, quality?}` |
 | `live.close` | `{trackId}` |
 | `snapshot.get` | `{deviceId, channel}` → `{mime, data}` |
-| `recordings.search` | `{deviceId, channel, from, to}` (≤ 8 days) → `{recordings: [{start, end, event}]}` |
-| `playback.open` | `{deviceId, channel, start, stream, speed?, check?}` (`check` first looks whether the recording is encrypted: `1105`; `speed` 1, 2, 4, 8) → as `live.open` |
+| `recordings.search` | `{deviceId, channel, from, to, source?}` (≤ 8 days) → `{recordings: [{start, end, event}]}`; `source: "computer"`: this computer's own recordings |
+| `playback.open` | `{deviceId, channel, start, stream, speed?, source?, check?}` (`check` first looks whether the recording is encrypted: `1105`; `speed` 1, 2, 4, 8) → as `live.open`; `source: "computer"` plays this computer's files and ends at the first gap |
 | `clip.start` / `clip.stop` | `{trackId, boxes?}` → `{clipId, path}` / `{clipId}` → `{path, bytes, sha256}`; MP4 in `Movies/VNVR` or `Videos/VNVR`, at most 2 hours |
 | `clip.boxes.cancel` | `{clipId}`. With `boxes` (live only: `{people, vehicles, others, zones?, trimMs?, labels?, glyphs?, plates?, icons?, badge?, brand?}`), a second file `…-AI.mp4` is made after the clip stops; the clip itself is unaltered. `clip.stop` then answers `boxes: true` and `clip.boxes` notices follow: `{clipId, state, progress, path?, bytes?}` |
 | `image.save` | `{deviceId, channel, data}` (JPEG/PNG ≤ 10 MB) → `{path, sha256}` in `Pictures/VNVR` |
@@ -109,6 +109,7 @@ Playback in the webview: MSE over `mseUrl?token=…` (go2rtc `/api/ws` protocol)
 | `ai.counts.adjust` | `{deviceId, channel, from, vehicle?, person?, clear?}` |
 | `ai.plates.search` | `{channels (1–64), from, to (≤ 31 days), plate: {text, mode: "exact"\|"prefix"\|"fuzzy"\|"pattern", maxDistance? (≤ 2, default 1)}, confidence?, classes?, colors?, limit? (50, max 200)}`; `mode: "all"` with `classes` or `colors` |
 | `ai.plates.recent` | `{before? (id), readOnly?, limit? (50, max 200)}` → `{plates, more}`: vehicles read live, newest first; notification `ai.plates.changed` when there is a new one |
+| `ai.plates.log` | `{text?, near?, status?: "read"\|"unread", deviceId?, channel?, class?, from?, to?, fromTime?, toTime? ("HH:MM"), list?: "yes"\|"no", group?, offset?, limit? (50, max 200)}` → `{plates, total, counts: {total, today, read, unread, listed}}`: every vehicle kept (30 days) on all cameras, newest first. `text` is any part of the plate or a pattern with `?` and `*`; `near` adds nearly equal plates; `fromTime` later than `toTime` runs over midnight; `list` and `group` match the vehicle list. `counts` ignore the filters. This computer only |
 | `ai.plates.classes.get` / `set` | — / `{scheme: "off"\|"vn"\|"custom", classes?}`; ≤ 16 classes, id `[a-z0-9_-]{1,24}`, name ≤ 40 |
 | `ai.rules.types` | → `{types: [{type, group, zone, classes, choices?, params, ready}]}` |
 | `ai.violations.list` | `{channels? (≤ 64), from?, to?, status?: "new"\|"confirmed"\|"dismissed", types?, before?, limit? (≤ 200)}` → `{violations, unreviewed}` |
@@ -174,6 +175,9 @@ Notification `ai.gates.changed`. Visits are kept 400 days. Gate webhook: [webhoo
 | `recording.list` | `{deviceId, channel, from, to}` (≤ 31 days) → `{files: [{id, start, end, size, stream, trigger}]}` |
 | `recording.open` | `{id}` → `{url, mime}`, valid 1 hour, supports Range |
 | `storage.get` | `{refresh?}` → `{measuring, measuredAt?, error?, pictures: [{kind, count, bytes, kept, ages: [{days, count, bytes}]}], recordings: [{trigger, count, bytes}], saved, disk: {free, total}, recordingDisk?, clearing?, cleared?}`; measured in the background, ask again while `measuring` |
+| `storage.folder.get` | — → `{dir, defaultDir, inUse, offline?, network?, free, total, away?}`: where automatic pictures go; `away`: earlier folders that do not answer |
+| `storage.folder.set` | `{dir, login?}` → as `get`; `dir: ""` is the default. New pictures go to `VNVR-pictures-<id>` in it, or to the default folder while it is offline. Nothing is moved. Audited as `pictures.folder` |
+| `storage.folder.check` | `{dir, login?}` → as `recording.folder.check` |
 | `storage.pictures.clear` | `{kinds, before}` → as `storage.get`; runs in the background. Kinds: `events`, `objects`, `plates`, `violations`, `scan`, `people`. Records stay without a picture; confirmed violations, faces waiting for an answer and enrolled faces keep theirs. This computer only; the web interface asks for the password again. Audited as `pictures.clear` |
 
 - Off by default. Defaults: `main`, `continuous`, pre 5 s, post 10 s.

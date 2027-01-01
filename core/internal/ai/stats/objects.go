@@ -3,7 +3,6 @@ package stats
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -243,23 +242,19 @@ func (s *Store) List(ctx context.Context, q ObjectQuery) (ObjectPage, error) {
 }
 
 // Thumbs live in ThumbDir/<UTC day>/<id>.jpg: a whole day is pruned at once.
-func (s *Store) thumbPath(id int64, first time.Time) string {
-	return filepath.Join(s.ThumbDir, first.UTC().Format("20060102"), fmt.Sprintf("%d.jpg", id))
+func thumbRel(id int64, first time.Time) string {
+	return filepath.Join(first.UTC().Format("20060102"), fmt.Sprintf("%d.jpg", id))
 }
 
 func (s *Store) writeThumb(id int64, first time.Time, b []byte) error {
-	p := s.thumbPath(id, first)
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-		return err
-	}
-	return os.WriteFile(p, b, 0o600)
+	return s.Folders.Write(s.ThumbDir, thumbRel(id, first), b)
 }
 
 func (s *Store) readThumb(id int64, first time.Time) []byte {
 	if s.ThumbDir == "" {
 		return nil
 	}
-	b, err := os.ReadFile(s.thumbPath(id, first))
+	b, err := s.Folders.Read(s.ThumbDir, thumbRel(id, first))
 	if err != nil {
 		return nil
 	}
@@ -272,14 +267,10 @@ func (s *Store) pruneThumbs(before time.Time) {
 		return
 	}
 	keep := before.UTC().Format("20060102")
-	ents, err := os.ReadDir(s.ThumbDir)
-	if err != nil {
-		return
-	}
-	for _, e := range ents {
-		if n := e.Name(); e.IsDir() && len(n) == 8 && n < keep {
+	for _, n := range s.Folders.Days(s.ThumbDir) {
+		if len(n) == 8 && n < keep {
 			if _, err := strconv.Atoi(n); err == nil {
-				_ = os.RemoveAll(filepath.Join(s.ThumbDir, n))
+				s.Folders.Remove(s.ThumbDir, n)
 			}
 		}
 	}
