@@ -80,10 +80,14 @@ Playback in the webview: MSE over `mseUrl?token=…` (go2rtc `/api/ws` protocol)
 | `notifications.list` | `{limit?}` (100, max 200) → `{items, unread}` |
 | `notifications.add` | `{kind, level: "info"\|"ok"\|"warn"\|"error", params?, link?, key?}` → `{item}` |
 | `notifications.markRead` / `clear` | `{ids?}` / — → `{unread}` |
+| `outages.get` | → `{config, status}`. `config`: `{enabled, waitSec (60–3600), send, to: [account id or "webhook"] (empty: all), quietStart?, quietEnd?, offDevices, offCameras: [{deviceId, channel}]}`. `status`: `{checked?, devices: [{id, name, state, since?, unstable?, refused?, cameras}], other}`; `state`: `ok`, `failing` (not long enough to tell), `lost`, `unknown`, `off`, `skipped` |
+| `outages.history` | `{before? (id), limit? (≤ 200)}` → `{items: [{id, kind, deviceId?, channel?, device?, camera?, cameras?, start, end?, reason?}], more}`; `kind`: `device`, `camera`, `recording`, `diskFull`, `diskAway`, `vnvr`. Kept 365 days |
+| `outages.config.set` | `config` → as `outages.get` |
 
 - An alert goes to every ready provider outside its quiet hours. One alert per channel and part (camera, AI) within `cooldownSec` (0 → 60, max 86400). Events older than 5 minutes are dropped; the send queue holds 32; network and 5xx errors are retried (up to 4 attempts).
 - Webhook body and signature: [webhooks-and-files.md](webhooks-and-files.md).
-- The 200 newest notifications are kept. Kinds: `update.available`, `update.installed`, `update.failed`, `update.rolledBack`, `recording.paused`, `recording.offline`, `recording.online`, `ai.failed`, `relay.disconnected`, `hub.pairRequest`.
+- The 200 newest notifications are kept. Kinds: `update.available`, `update.installed`, `update.failed`, `update.rolledBack`, `recording.paused`, `recording.offline`, `recording.online`, `ai.failed`, `relay.disconnected`, `hub.pairRequest`, `outage.lost`, `outage.back`, `outage.unstable`, `outage.steady`.
+- Lost connections: a round every 30 s opens one TCP port per device; recorders with several channels are asked for the state of their cameras once a minute (linked devices every 2 minutes). A refused login is not tried again for 1 hour. `outages.changed` (no params) says that the answer of `outages.get` changed.
 
 ## AI
 

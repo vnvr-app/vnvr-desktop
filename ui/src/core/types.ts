@@ -517,6 +517,60 @@ export interface AlertCheck {
   result: AlertResult;
 }
 
+/** What was lost (docs/reference/local-rpc.md, outages.*). */
+export type OutageKind = 'device' | 'camera' | 'recording' | 'diskFull' | 'diskAway' | 'vnvr';
+/** ok; failing: lost, not for long enough yet; lost; unknown; off: not watched; skipped: cannot be watched, or not now. */
+export type OutageState = 'ok' | 'failing' | 'lost' | 'unknown' | 'off' | 'skipped';
+export interface OutageCamera {
+  channel: number;
+  name: string;
+  state: OutageState;
+  since?: string;
+  unstable?: boolean;
+}
+export interface OutageDevice {
+  id: string;
+  name: string;
+  state: OutageState;
+  since?: string;
+  unstable?: boolean;
+  /** It answers, but this login may not read its cameras. */
+  refused?: boolean;
+  /** Empty for a single camera. */
+  cameras: OutageCamera[];
+}
+/** One line of the history; no end: still lost. */
+export interface Outage {
+  id: number;
+  kind: OutageKind;
+  deviceId?: string;
+  channel?: number;
+  /** Names as they were then. */
+  device?: string;
+  camera?: string;
+  cameras?: number;
+  start: string;
+  end?: string;
+  /** Why it ended without coming back (removed, off), or why VNVR did not run (stopped, sleep). */
+  reason?: 'removed' | 'off' | 'stopped' | 'sleep';
+}
+export interface OutageConfig {
+  enabled: boolean;
+  /** 60 to 3600. */
+  waitSec: number;
+  send: boolean;
+  /** Account ids, or "webhook"; empty: all that are on. */
+  to: string[];
+  quietStart?: string;
+  quietEnd?: string;
+  offDevices: string[];
+  offCameras: { deviceId: string; channel: number }[];
+}
+export interface Outages {
+  config: OutageConfig;
+  status: { checked?: string; devices: OutageDevice[]; other: Outage[] };
+}
+
 /** State of VNVR's own detection on this computer (docs/reference/ai-detectors.md). */
 export type AIState = 'off' | 'missing' | 'downloading' | 'starting' | 'running' | 'failed' | 'paused';
 /** ai.status, and the ai.status notification whenever it changes. */
@@ -1275,6 +1329,9 @@ export interface Methods {
   'alerts.rules.list': [Record<string, never>, { rules: StoredAlertRule[] }];
   'alerts.rules.set': [{ deviceId: string; channel: number; scope: AlertScope; part: AlertPart | null }, { rules: StoredAlertRule[] }];
   'alerts.recent': [{ limit?: number }, { items: AlertCheck[] }];
+  'outages.get': [Record<string, never>, Outages];
+  'outages.history': [{ before?: number; limit?: number }, { items: Outage[]; more: boolean }];
+  'outages.config.set': [OutageConfig, Outages];
   'hub.status': [Record<string, never>, HubStatus];
   'hub.config.set': [HubConfigSet, HubStatus];
   'hub.pair.start': [{ role: HubRole; channels?: HubChan[] }, PairingState];
@@ -1568,6 +1625,7 @@ export interface Notifications {
   'devices.follow': FollowState;
   notification: { item: NoticeItem; unread: number };
   'notifications.changed': { unread: number };
+  'outages.changed': undefined;
 }
 export type Notification =
   | { method: 'devices.changed'; params?: undefined }
@@ -1593,6 +1651,7 @@ export type Notification =
   | { method: 'devices.follow'; params: FollowState }
   | { method: 'notification'; params: { item: NoticeItem; unread: number } }
   | { method: 'notifications.changed'; params: { unread: number } }
+  | { method: 'outages.changed'; params?: undefined }
   | { method: 'ai.result'; params: { jobId: string; appearance: Appearance } }
   | { method: 'ai.scan.progress'; params: ScanProgress }
   | { method: 'ai.lab.progress'; params: AILabStatus }

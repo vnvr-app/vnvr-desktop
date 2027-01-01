@@ -124,7 +124,10 @@ class Notices {
     if (!to) return;
     this.open = false;
     if (to.tab === 'people') app.openPeople();
-    else if (to.tab === 'vehicles') {
+    else if (to.tab === 'outages') {
+      app.goto('events');
+      app.eventsTab = 'outages';
+    } else if (to.tab === 'vehicles') {
       app.aiVehicleTab = 'history';
       app.openAI('vehicles');
     }

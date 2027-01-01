@@ -52,6 +52,7 @@ func init() {
 		notify.signin.status notify.signin.cancel notify.threads
 		alerts.rules.list alerts.rules.set alerts.recent
 		notifications.list notifications.add notifications.markRead notifications.clear
+		outages.get outages.history outages.config.set
 		audit.list audit.verify audit.export
 		backup.get backup.run backup.inspect
 		hub.status hub.config.set hub.pair.cancel hub.pair.confirm hub.clients.list hub.clients.revoke

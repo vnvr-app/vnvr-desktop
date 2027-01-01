@@ -140,6 +140,9 @@ Kiểu Go ở `core/internal/rpc` và `core/internal/model`; kiểu TypeScript �
 | `notifications.add` | `{kind, level, params?, link?, key?}` | `{item}` — thêm một thông báo (vỏ Tauri dùng cho cập nhật). `kind` dạng `a.b` chữ thường, `level` thuộc `info`/`ok`/`warn`/`error`, `params` tối đa 16 cặp chuỗi ngắn, `link` là tên trang (`settings/about`, `hub`…), không phải URL. Có `key` và thông báo cùng `key` còn chưa đọc thì thay nó (đưa lên đầu) thay vì thêm mới. Sai thì `1200` |
 | `notifications.markRead` | `{ids?}` | `{unread}` — đánh dấu đã đọc các `ids`, hoặc tất cả khi không có `ids` |
 | `notifications.clear` | `{}` | `{unread: 0}` — xoá hết |
+| `outages.get` | `{}` | `{config, status}` — theo dõi mất kết nối. `config`: `{enabled, waitSec (60–3600), send, to: [id tài khoản hoặc "webhook"] (trống là tất cả), quietStart?, quietEnd?, offDevices, offCameras: [{deviceId, channel}]}`. `status`: `{checked?, devices: [{id, name, state, since?, unstable?, refused?, cameras}], other}`; `state`: `ok`, `failing` (chưa đủ lâu để báo), `lost`, `unknown`, `off`, `skipped` |
+| `outages.history` | `{before? (id), limit? (≤ 200)}` | `{items: [{id, kind, deviceId?, channel?, device?, camera?, cameras?, start, end?, reason?}], more}`; `kind`: `device`, `camera`, `recording`, `diskFull`, `diskAway`, `vnvr`. Giữ 365 ngày |
+| `outages.config.set` | `config` | Như `outages.get` |
 | `system.info` | `{}` | `{coreVersion, go2rtcVersion?, clipBoxes?}` — phiên bản core và go2rtc (vắng khi go2rtc chưa chạy); `clipBoxes`: máy này vẽ được khung AI lên clip |
 
 PTZ chỉ áp dụng cho kênh có `hasPtz: true`. Driver không hỗ trợ thì trả `1104`.
@@ -178,6 +181,9 @@ Notification thêm: `installer.changed` (`InstallerStatus`), `installer.bulk` (`
 | `ai.failed` | `error` | `error` | `ai` | Core: sidecar AI báo lỗi liên tục 1 phút |
 | `relay.disconnected` | `warn` | `error` | `hub` | Core: máy là Hub, có relay, mất kết nối relay 2 phút |
 | `hub.pairRequest` | `info` | `name`, `platform` | `hub` | Core: có thiết bị xin ghép đôi với Hub |
+| `outage.lost` | `error` | `what`, `name`, `camera`, `count`, `all?` | `events/outages` | Core: mất thiết bị, camera hoặc bản ghi lâu hơn `waitSec` |
+| `outage.back` | `ok` | như trên, `for` (giây) | `events/outages` | Core: đã có lại |
+| `outage.unstable` / `outage.steady` | `warn` / `ok` | như trên | `events/outages` | Core: mất 3 lần trong 1 giờ / đã ổn định 30 phút |
 Mỗi tình trạng của core chỉ báo một lần cho mỗi đợt (hết rồi lặp lại mới báo lại); kiểm tra mỗi 20 s. Sự kiện chuyển động từ NVR không đi vào đây (đã có trang Sự kiện và Telegram). Các phương thức `notifications.*` và `system.info` chỉ dùng trong máy: phiên từ xa qua Hub không gọi được và không nhận các notification này.
 
 `password` chỉ đi một chiều vào core rồi vào vault; không phương thức nào trả lại mật khẩu hay URL nguồn có mật khẩu.

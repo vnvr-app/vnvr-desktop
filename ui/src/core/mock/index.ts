@@ -20,6 +20,7 @@ import { mcpHandlers } from './mcp.ts';
 import { MockFlows } from './flows.ts';
 import { MockLab } from './lab.ts';
 import { MockBackup } from './backup.ts';
+import { MockOutages } from './outages.ts';
 import { MockSpeed } from './speed.ts';
 import { receiveHandlers } from './handover.ts';
 import { siteHandlers } from './site.ts';
@@ -70,6 +71,7 @@ import {
   type ToolsActivateParams,
   type ToolsActivateResult,
   type ToolsConnectResult,
+  type OutageConfig,
 } from '../types.ts';
 import { makeChannel, seedDevices, seedEvents, seedFound, seedHosts } from './fixtures.ts';
 import { MockHub } from './hub.ts';
@@ -260,6 +262,7 @@ export class MockCore implements Transport {
   /** The AI video lab (ai.lab.*). */
   readonly lab: MockLab;
   readonly backup: MockBackup;
+  readonly outages: MockOutages;
   readonly speed: MockSpeed;
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
 
@@ -302,6 +305,7 @@ export class MockCore implements Transport {
       },
     });
 
+    this.outages = new MockOutages(() => this.devices, () => this.emit({ method: 'outages.changed' }));
     this.backup = new MockBackup({ emit: (n) => this.emit(n), devices: () => this.devices.length });
     this.speed = new MockSpeed({ emit: (n) => this.emit(n) });
     this.lab = new MockLab({ emit: (n) => this.emit(n), videoUrl: opts.videoUrl ?? '', sample: opts.labSample });
@@ -726,6 +730,9 @@ export class MockCore implements Transport {
         this.closeTrack(p.trackId);
         return {};
       },
+      'outages.get': () => this.outages.get(),
+      'outages.history': (p: { before?: number; limit?: number }) => this.outages.history(p),
+      'outages.config.set': (p: OutageConfig) => this.outages.set(p),
       'notifications.list': (p: { limit?: number }) => {
         const items = [...this.notices].reverse().slice(0, p?.limit && p.limit > 0 ? p.limit : 100);
         return { items: structuredClone(items), unread: this.unreadNotices() };

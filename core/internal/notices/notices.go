@@ -43,6 +43,14 @@ const (
 	KindScenarioWell   = "scenario.well"
 	// KindIdentityLost: Telegram or Zalo no longer takes an account (params name, provider).
 	KindIdentityLost = "identity.lost"
+	// KindOutageLost: devices, cameras or recording lost together (params
+	// what, name, count, all). KindOutageBack: they are back (also for, in
+	// seconds). KindOutageUnstable: one keeps dropping; KindOutageSteady: no
+	// longer.
+	KindOutageLost     = "outage.lost"
+	KindOutageBack     = "outage.back"
+	KindOutageUnstable = "outage.unstable"
+	KindOutageSteady   = "outage.steady"
 	// KindAgent: a program with a key says something (params text, name, at).
 	KindAgent            = "agent"
 	KindUpdateAvailable  = "update.available"
