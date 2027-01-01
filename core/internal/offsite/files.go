@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -88,13 +89,13 @@ func (s *Service) Scan(ctx context.Context) (int, error) {
 	var fresh []File
 	seen := map[string]bool{}
 	started := s.o.Now()
-	keys := s.keys()
+	ids := identities(s.keys())
 	err = o.Walk(ctx, "", func(x remote.Object) error {
 		seen[x.Path] = true
 		if f, ok := parse(x.Path); ok && !known[x.Path] {
 			f.RemoteID, f.Size, f.SentAt = x.ID, x.Size, x.Modified
-			if k := keys[f.Install].Identity; f.Encrypted && k != "" {
-				named(&f, k)
+			if f.Encrypted {
+				named(&f, ids...)
 			}
 			fresh = append(fresh, f)
 		}
@@ -155,7 +156,8 @@ func (s *Service) Fetch(ctx context.Context, id int64) (string, File, error) {
 		return "", f, err
 	}
 	dir := s.dir("view")
-	final := filepath.Join(dir, strconv.FormatInt(id, 10)+".mp4")
+	// A restored database gives numbers this computer used for other files.
+	final := filepath.Join(dir, fmt.Sprintf("%d-%s.mp4", id, mark(tgt, f.Path, f.RemoteID, f.Size)))
 	if _, err := os.Stat(final); err == nil {
 		now := time.Now()
 		_ = os.Chtimes(final, now, now)
@@ -165,9 +167,14 @@ func (s *Service) Fetch(ctx context.Context, id int64) (string, File, error) {
 	if err := s.o.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM offsite_files WHERE id = ? AND target = ?`, id, tgt).Scan(&onTarget); err != nil || onTarget == 0 {
 		return "", f, errors.Join(err, sql.ErrNoRows)
 	}
-	var identity *age.X25519Identity
+	var keys []age.Identity
 	if f.Encrypted {
-		if identity, err = age.ParseX25519Identity(s.keys()[f.Install].Identity); err != nil {
+		for _, k := range identities(s.keys()) {
+			if id, err := age.ParseX25519Identity(k); err == nil {
+				keys = append(keys, id)
+			}
+		}
+		if len(keys) == 0 || !named(&File{Path: f.Path}, identities(s.keys())...) {
 			return "", f, ErrLocked
 		}
 	}
@@ -211,8 +218,8 @@ func (s *Service) Fetch(ctx context.Context, id int64) (string, File, error) {
 			}
 		}
 	}
-	if identity != nil {
-		r, n, err := age.DecryptReaderAt(out, f.Size, identity)
+	if f.Encrypted {
+		r, n, err := age.DecryptReaderAt(out, f.Size, keys...)
 		if err != nil {
 			return "", f, ErrLocked
 		}

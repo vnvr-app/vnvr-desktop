@@ -7,6 +7,8 @@
 
 Events are kept for 30 days.
 
+A camera or recorder that lost its connection is on the **Lost connections** tab of the same page. See [Alerts for lost connections](lost-connections.md).
+
 ## The Events page
 
 - Filter by **Device**, **Channel**, **Event type** and **Day** (previous / next day arrows, or pick a date).
@@ -43,6 +45,17 @@ If the graphics card fails while the AI is running, VNVR moves to the CPU and ke
 The **Cameras** tab shows the **fps** (frames per second) and the time per frame of each camera. If the fps drops a lot when you turn on more cameras, turn AI off where you need it least.
 
 To detect other things, or use other models per camera and per zone, see [Choose the AI for each camera](ai-models.md).
+
+## Plate lookup
+
+**Monitor › Plate lookup** searches every vehicle seen by the cameras that read plates, on all recorders.
+
+- Any part of a plate will do, such as `51F` or `123.45`. Tick **Also plates that are nearly the same** to include plates where the AI may have misread a character, such as 1 for 7 or 8 for B.
+- Hours can run over midnight: choose 22:00 to 05:00 for vehicles at night.
+- **Vehicle list** keeps vehicles that are or are not in the list, or those of one group. To follow vehicles that need attention, put them in a group of their own and filter by it.
+- **Auto refresh** reads the first page again every 10 seconds. **Clear filters** starts over.
+
+Vehicles are kept for 30 days. Plates are read by the computer and may be wrong: watch the video before drawing conclusions. A camera appears in the results only after you turn on plate reading in its AI settings.
 
 ## Rules: told when it matters
 

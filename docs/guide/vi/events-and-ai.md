@@ -7,6 +7,8 @@
 
 Sự kiện được giữ 30 ngày.
 
+Để xem camera và đầu ghi mất kết nối, mở tab **Mất kết nối** trong trang này. Xem [Cảnh báo mất kết nối](lost-connections.md).
+
 ## Trang Sự kiện
 
 - Lọc theo **Thiết bị**, **Kênh**, **Loại sự kiện** và **Ngày** (mũi tên ngày trước / ngày sau, hoặc chọn trong lịch).
@@ -43,6 +45,17 @@ Nếu card đồ họa gặp lỗi khi đang chạy, VNVR tự chuyển sang CPU
 Thẻ **Camera** ghi số **fps** (khung mỗi giây) và thời gian xử lý mỗi khung của từng camera. Nếu số fps giảm nhiều khi bật thêm camera, hãy tắt AI ở camera ít cần.
 
 Muốn nhận diện thứ khác, hoặc dùng model khác cho từng camera và từng vùng: xem [Chọn AI cho từng camera](ai-models.md).
+
+## Tra cứu biển số
+
+**Giám sát › Tra cứu biển số** tìm trong mọi xe mà các camera có đọc biển số đã ghi nhận, trên tất cả đầu ghi.
+
+- Nhập một phần bất kỳ của biển cũng được, ví dụ `51F` hoặc `123.45`. Đánh dấu **Cả biển gần giống** để tìm cả biển mà AI có thể đọc nhầm một ký tự, như 1 với 7 hoặc 8 với B.
+- Khung giờ có thể qua nửa đêm: chọn từ 22:00 đến 05:00 để xem xe đi ban đêm.
+- **Danh sách xe** lọc xe có hoặc không có trong danh sách, hoặc theo từng nhóm. Muốn theo dõi xe cần chú ý, hãy tạo một nhóm riêng cho các xe đó rồi lọc theo nhóm.
+- **Tự làm mới** cập nhật trang đầu mỗi 10 giây. **Xóa bộ lọc** để bắt đầu lại.
+
+Dữ liệu xe được giữ 30 ngày. Biển số do máy đọc nên có thể sai: hãy xem lại video trước khi kết luận. Camera chỉ có trong kết quả sau khi bạn bật đọc biển số trong cài đặt AI của camera đó.
 
 ## Quy tắc: báo khi có điều cần chú ý
 

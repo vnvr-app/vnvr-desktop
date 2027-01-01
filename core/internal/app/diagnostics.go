@@ -101,6 +101,7 @@ func userKind(name string) string {
 
 func hideLogin(s *diag.Scrubber, c model.Credentials) {
 	s.Hide(c.Password, "[password]")
+	s.Hide(c.VideoKey, "[password]")
 	if userKind(c.Username) == "other" {
 		s.Hide(c.Username, "[user]")
 	}

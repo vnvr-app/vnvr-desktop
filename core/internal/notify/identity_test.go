@@ -43,7 +43,7 @@ func TestOldBotsBecomeIdentities(t *testing.T) {
 		!slices.Equal(i.Chats, []notify.Chat{{ID: "1001"}, {ID: "-100200", Name: "Gia đình"}}) {
 		t.Fatalf("%+v", i)
 	}
-	if err := n.Direct(ctx, notify.Telegram, "telegram", nil, "hi", nil); err != nil || len(api.Messages()) != 2 {
+	if err := n.Direct(ctx, notify.Telegram, "telegram", []string{"1001", "-100200"}, "hi", nil); err != nil || len(api.Messages()) != 2 {
 		t.Fatal(err, api.Messages())
 	}
 	// Once only: a bot removed stays removed.
@@ -56,7 +56,7 @@ func TestOldBotsBecomeIdentities(t *testing.T) {
 	if _, err := v.Get("notify/telegram/token"); err == nil {
 		t.Fatal("token kept")
 	}
-	if err := n.Direct(ctx, notify.Telegram, "telegram", nil, "hi", nil); !errors.Is(err, notify.ErrNoIdentity) {
+	if err := n.Direct(ctx, notify.Telegram, "telegram", []string{"1001", "-100200"}, "hi", nil); !errors.Is(err, notify.ErrNoIdentity) {
 		t.Fatal(err)
 	}
 }
@@ -101,7 +101,10 @@ func TestSeveralIdentitiesOfOneProvider(t *testing.T) {
 	if got := []string{m[0].ChatID, m[1].ChatID}; !slices.Contains(got, "1001") || !slices.Contains(got, "-100200") {
 		t.Fatal(got)
 	}
-	if err := e.n.Direct(ctx, notify.Telegram, b.ID, nil, "only b", nil); err != nil {
+	if err := e.n.Direct(ctx, notify.Telegram, b.ID, []string{"-100200"}, "only b", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.n.Direct(ctx, notify.Telegram, b.ID, nil, "nobody chosen", nil); !errors.Is(err, notify.ErrNoChats) {
 		t.Fatal(err)
 	}
 	if err := e.n.Direct(ctx, notify.Telegram, b.ID, []string{"1001"}, "a chat of a", nil); !errors.Is(err, notify.ErrNoChats) {
@@ -118,7 +121,7 @@ func TestSeveralIdentitiesOfOneProvider(t *testing.T) {
 	if _, err := e.n.SetIdentity(ctx, b, nil); err != nil || !slices.Equal(e.n.Ready(ctx), []string{a.ID}) {
 		t.Fatal(err, e.n.Ready(ctx))
 	}
-	if err := e.n.Direct(ctx, notify.Telegram, b.ID, nil, "still", nil); err != nil {
+	if err := e.n.Direct(ctx, notify.Telegram, b.ID, []string{"-100200"}, "still", nil); err != nil {
 		t.Fatal(err)
 	}
 	// What the caller says about the account itself does not count.
@@ -150,11 +153,11 @@ func TestLostToken(t *testing.T) {
 	_, _ = e.n.SetIdentity(ctx, i, nil)
 	for range 2 {
 		e.api.Fail(fakes.TelegramFailure{Status: 401, Description: "Unauthorized"})
-		if err := e.n.Direct(ctx, notify.Telegram, i.ID, nil, "x", nil); !errors.Is(err, notify.ErrBadToken) {
+		if err := e.n.Direct(ctx, notify.Telegram, i.ID, []string{"1001"}, "x", nil); !errors.Is(err, notify.ErrBadToken) {
 			t.Fatal(err)
 		}
 	}
-	if err := e.n.Direct(ctx, notify.Telegram, i.ID, nil, "x", nil); err != nil {
+	if err := e.n.Direct(ctx, notify.Telegram, i.ID, []string{"1001"}, "x", nil); err != nil {
 		t.Fatal(err)
 	}
 	mu.Lock()
@@ -276,7 +279,7 @@ func TestZaloChatSignInEnds(t *testing.T) {
 	i := x.signIn(t, "")
 	i.Chats = []notify.Chat{{ID: "user:1001"}}
 	_, _ = x.n.SetIdentity(ctx, i, nil)
-	send := func() error { return x.n.Direct(ctx, notify.ZaloChat, i.ID, nil, "x", nil) }
+	send := func() error { return x.n.Direct(ctx, notify.ZaloChat, i.ID, []string{"user:1001"}, "x", nil) }
 
 	// Refused once, the sign-in being good: not lost, and not opened again for every refusal.
 	x.z.Set(func(z *fakes.Zalo) { z.Refuse = 114 })

@@ -13,13 +13,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/proto"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/picdir"
 )
 
 // Review states.
@@ -116,6 +115,8 @@ type Store struct {
 	DB *sql.DB
 	// Dir keeps one picture per violation (<id>.jpg); empty: none.
 	Dir string
+	// Folders says where else pictures are kept (nil: nowhere).
+	Folders *picdir.Folders
 	// Now is the clock (tests); nil: time.Now.
 	Now func() time.Time
 
@@ -163,24 +164,13 @@ func (s *Store) Record(ctx context.Context, v Violation, jpeg []byte) (int64, er
 	return id, nil
 }
 
-func (s *Store) picturePath(id int64) string { return filepath.Join(s.Dir, fmt.Sprintf("%d.jpg", id)) }
+func pictureName(id int64) string { return fmt.Sprintf("%d.jpg", id) }
 
 func (s *Store) savePicture(id int64, jpg []byte) bool {
 	if s.Dir == "" || len(jpg) < 3 || jpg[0] != 0xFF || jpg[1] != 0xD8 {
 		return false
 	}
-	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
-		return false
-	}
-	path := s.picturePath(id)
-	if err := os.WriteFile(path+".tmp", jpg, 0o600); err != nil {
-		return false
-	}
-	if err := os.Rename(path+".tmp", path); err != nil {
-		_ = os.Remove(path + ".tmp")
-		return false
-	}
-	return true
+	return s.Folders.Write(s.Dir, pictureName(id), jpg) == nil
 }
 
 // Picture returns the whole-frame picture of a violation.
@@ -192,7 +182,7 @@ func (s *Store) Picture(ctx context.Context, id int64) ([]byte, error) {
 	if v.Pictures&PicScene == 0 || s.Dir == "" {
 		return nil, ErrNotFound
 	}
-	b, err := os.ReadFile(s.picturePath(id))
+	b, err := s.Folders.Read(s.Dir, pictureName(id))
 	if err != nil {
 		return nil, ErrNotFound
 	}
@@ -387,7 +377,7 @@ func (s *Store) Prune(ctx context.Context, now time.Time) (int, error) {
 	}
 	if s.Dir != "" {
 		for _, id := range ids {
-			_ = os.Remove(s.picturePath(id))
+			s.Folders.Remove(s.Dir, pictureName(id))
 		}
 	}
 	return len(ids), nil

@@ -3,6 +3,7 @@
   import Lock from '@lucide/svelte/icons/lock';
   import { quotaReached } from '../lib/cloud.ts';
   import CardArt from './CardArt.svelte';
+  import OwnTurnCard from './OwnTurnCard.svelte';
   // Hub page (left rail): this computer's Hub (turn on, relay, pairing, paired
   // devices, who is watching) and, on its own tab, connecting to another Hub.
   import { t, currentLanguage } from '../lib/i18n.svelte.ts';
@@ -60,7 +61,9 @@
     app.cloudSignInWanted = true; // the Account page starts it and shows the code
     app.goto('account');
   }
-  const usedUp = $derived(!signedOut && hub?.role === 'hub' && quotaReached(cloud));
+  // With the owner's own TURN key nothing depends on that allowance.
+  const ownTurnWorks = $derived(!!hub?.ownTurn && (hub.ownTurn.state ?? 'ok') === 'ok');
+  const usedUp = $derived(!ownTurnWorks && !signedOut && hub?.role === 'hub' && quotaReached(cloud));
   async function setRole(r: Role) {
     if (r === hub?.role) return;
     await config({ role: r });
@@ -540,6 +543,8 @@
         {/if}
       </div>
     </section>
+
+    <OwnTurnCard />
   {/if}
 
   {#if app.hubTab === 'connect'}

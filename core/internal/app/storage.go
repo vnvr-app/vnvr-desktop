@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/vnvr-app/vnvr-desktop/core/internal/audit"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/picdir"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/pictures"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/recorder"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/rpc"
@@ -40,6 +41,9 @@ func (a *App) SetPictures(s *pictures.Store) { a.storage.store = s }
 func (a *App) registerStorage(s *rpc.Server) {
 	s.Handle(rpc.MethodStorageGet, a.storageGet)
 	s.Handle(rpc.MethodStoragePicturesClear, a.storagePicturesClear)
+	s.Handle(rpc.MethodStorageFolderGet, a.storageFolderGet)
+	s.Handle(rpc.MethodStorageFolderSet, a.storageFolderSet)
+	s.Handle(rpc.MethodStorageFolderCheck, a.storageFolderCheck)
 }
 
 var errNoStorage = rpc.NewError(rpc.CodeUnsupported, "Storage is not available")
@@ -138,7 +142,14 @@ func (a *App) measureStorage(ctx context.Context) (rpc.StorageInfo, error) {
 	}
 	rows.Close() // one connection: free it before the recorder's settings are read
 
-	info.Disk.Free, info.Disk.Total, _ = recorder.DiskFree(ps.EventDir)
+	picsAt, picsNet := ps.EventDir, false
+	if f := a.d.Pictures; f != nil {
+		at := f.Status()
+		picsAt, picsNet = at.InUse, at.Network
+		info.Disk = rpc.StorageDisk{Free: at.Free, Total: at.Total, Network: at.Network}
+	} else {
+		info.Disk.Free, info.Disk.Total, _ = recorder.DiskFree(picsAt)
+	}
 	recDir := ""
 	if a.rec != nil {
 		if c, err := a.rec.GetConfig(ctx); err == nil {
@@ -152,7 +163,12 @@ func (a *App) measureStorage(ctx context.Context) (rpc.StorageInfo, error) {
 			if d.Fallback != "" {
 				inUse = d.Fallback
 			}
-			if d.Network || !recorder.SameDisk(ps.EventDir, inUse) {
+			// Two folders of a NAS are the same disk when it says so of both.
+			same := d.Network && picsNet && d.Free == info.Disk.Free && d.Total == info.Disk.Total
+			if !d.Network && !picsNet {
+				same = recorder.SameDisk(picsAt, inUse)
+			}
+			if !same {
 				info.RecordingDisk = &rpc.StorageDisk{Free: d.Free, Total: d.Total, Network: d.Network}
 			}
 		}
@@ -185,7 +201,7 @@ func (a *App) savedMedia(ctx context.Context, recDir string) (pictures.Total, er
 			case err != nil:
 				return nil
 			case d.IsDir():
-				if p == recDir || p == filepath.Join(dir, "Recordings") {
+				if p == recDir || p == filepath.Join(dir, "Recordings") || strings.HasPrefix(d.Name(), picdir.Prefix) {
 					return filepath.SkipDir
 				}
 				return nil

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"path"
@@ -94,6 +95,15 @@ func OpenObjects(k Kind, s Saved, save func(Saved) error) (Objects, error) {
 	return nil, ErrNotSetUp
 }
 
+// KeepOne removes the other files of x's path. Only Google Drive has them: it
+// never replaces a file.
+func KeepOne(ctx context.Context, o Objects, x Object) error {
+	if d, ok := o.(*driveObjects); ok {
+		return d.keepOne(ctx, x)
+	}
+	return nil
+}
+
 // retryAfter reads a Retry-After header given in seconds.
 func retryAfter(res *http.Response) time.Duration {
 	n, err := strconv.Atoi(strings.TrimSpace(res.Header.Get("Retry-After")))
@@ -132,8 +142,13 @@ func setRange(req *http.Request, off int64) {
 }
 
 // Offline reports whether err came from the line and not from the service:
-// no answer, or one cut short.
+// no answer, or one cut short. A file of this computer that cannot be read is
+// neither, though its error looks like a net.Error.
 func Offline(err error) bool {
+	var local *fs.PathError
+	if errors.As(err, &local) {
+		return false
+	}
 	var n net.Error
 	return errors.As(err, &n) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF) ||
 		errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE)

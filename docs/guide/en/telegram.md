@@ -39,6 +39,7 @@ Zalo may sign the account out at any time, for example when you open Zalo Web el
 - **Send alerts here**: every camera and AI alert goes through all accounts with this on. Which events alert is chosen on each camera.
 - **Quiet hours**: no alerts between the times you set, by this computer's clock.
 - **Scenarios** send from the account you choose in the block, also when its alerts are off. See [Scenarios](scenarios.md).
+- **Lost connections** have their own settings, quiet hours included. See [Alerts for lost connections](lost-connections.md).
 - When you remove an account in use, VNVR names the scenarios that will no longer send.
 
 ## Notifications in VNVR

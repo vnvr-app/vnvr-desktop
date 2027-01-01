@@ -31,9 +31,11 @@ const (
 	// KindDeviceExport: a device's login drawn as an export code.
 	KindDeviceExport      = "device.export"
 	KindDeviceCredentials = "device.credentials"
+	KindDeviceVideoKey    = "device.videokey" // the password itself is never in it
 	KindDeviceTimeSync    = "device.timeSync"
 	KindRecordingConfig   = "recording.config"
 	KindRecordingSettings = "recording.settings"
+	KindPicturesFolder    = "pictures.folder"
 	KindHubConfig         = "hub.config"
 	KindHubPair           = "hub.pair"
 	KindHubClientUpdate   = "hub.clientUpdate"

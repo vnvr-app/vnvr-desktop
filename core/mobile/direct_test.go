@@ -676,3 +676,48 @@ func TestRememberP2P(t *testing.T) {
 	}
 	d.RememberP2P(path)
 }
+
+// A camera added by its rtsp:// link: the login in it is used, never kept in
+// what the app gets back, and its video plays.
+func TestDirectStreamAddress(t *testing.T) {
+	d, s := newDirect(t)
+	port := fakeRTSP(t)
+	link := fmt.Sprintf("rtsp://admin:p%%40ss-word@127.0.0.1:%d/Streaming/Channels/101?a=b", port)
+	out, err := d.Add(addJSON(map[string]any{"id": "r1", "link": "address", "vendor": "rtsp", "rtspUrl": link, "name": "Gate"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dev model.Device
+	if err := json.Unmarshal([]byte(out), &dev); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out, "ss-word") || dev.RTSPURL != fmt.Sprintf("rtsp://127.0.0.1:%d/Streaming/Channels/101?a=b", port) ||
+		dev.Host != "127.0.0.1" || dev.Port != port || len(dev.Channels) != 1 || dev.Channels[0].Name != "Gate" || len(dev.Capabilities) != 0 {
+		t.Fatalf("device: %s", out)
+	}
+	if c := d.devices["r1"].creds; c.Username != "admin" || c.Password != "p@ss-word" {
+		t.Errorf("login not taken from the link")
+	}
+	id, err := d.LiveOpen("r1", 1, "sub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	until := time.Now().Add(10 * time.Second)
+	for len(s.get(id)) < 3 && time.Now().Before(until) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if len(s.get(id)) < 3 {
+		t.Fatal("no video")
+	}
+
+	// A login given beside the link wins; bad links are refused without repeating them.
+	dd, err := normalize(&directInput{Vendor: "rtsp", RTSPURL: link, User: "me", Password: "mine"})
+	if err != nil || dd.creds.Username != "me" || dd.creds.Password != "mine" {
+		t.Errorf("login beside the link: %v", err)
+	}
+	for _, in := range []directInput{{Vendor: "rtsp"}, {Vendor: "rtsp", RTSPURL: "http://a:secret@h/x"}, {Vendor: "onvif", Host: "h", RTSPURL: link}} {
+		if _, err := normalize(&in); !errors.Is(err, ErrInvalid) || strings.Contains(err.Error(), "secret") {
+			t.Errorf("%+v: %v", in, err)
+		}
+	}
+}

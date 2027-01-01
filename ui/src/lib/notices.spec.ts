@@ -6,6 +6,7 @@ describe('noticeTarget', () => {
     expect(noticeTarget('settings/about')).toEqual({ page: 'settings', tab: 'about' });
     expect(noticeTarget('settings/recording')).toEqual({ page: 'settings', tab: 'recording' });
     expect(noticeTarget('settings/nope')).toEqual({ page: 'settings', tab: 'general' });
+    expect(noticeTarget('events/outages')).toEqual({ page: 'events', tab: 'outages' });
     expect(noticeTarget('hub')).toEqual({ page: 'hub' });
     expect(noticeTarget('ai')).toEqual({ page: 'ai' });
     expect(noticeTarget('https://example.com')).toBeNull();
@@ -26,6 +27,11 @@ describe('noticeText', () => {
     expect(noticeText({ kind: 'hub.pairRequest', params: { name: 'Phone' } }).title).toBe('Phone asks to connect to this Hub');
     expect(noticeText({ kind: 'hub.pairRequest', params: {} }).title).toBe('A device asks to connect to this Hub');
     expect(noticeText({ kind: 'scenario.failed', params: { scenario: 'Gate', block: 'http', camera: 'Yard', error: 'The other system could not be reached.', more: '3' } })).toEqual({ title: 'Scenario “Gate” failed at: Call an API', body: 'The other system could not be reached. · Yard · 3 more since the last notice' });
+    expect(noticeText({ kind: 'outage.lost', params: { what: 'camera', name: 'Shop', camera: 'Gate', count: '1' } }).title).toBe('Connection lost: Gate (Shop)');
+    expect(noticeText({ kind: 'outage.lost', params: { what: 'mixed', name: 'Shop', count: '4', all: '1' } })).toEqual({ title: '4 connections lost at the same time', body: 'No device answers. Check this computer’s network, the router and the switch.' });
+    expect(noticeText({ kind: 'outage.back', params: { what: 'device', name: 'Shop', count: '1', for: '3900' } })).toEqual({ title: 'Connected again: Shop', body: 'Away for 1 h 5 min' });
+    expect(noticeText({ kind: 'outage.back', params: { what: 'vnvr', name: 'PC', count: '1', for: '600' } }).title).toBe('VNVR is running again');
+    expect(noticeText({ kind: 'outage.unstable', params: { what: 'device', name: 'Shop', count: '1' } }).title).toBe('Keeps dropping: Shop');
     expect(noticeText({ kind: 'something.new', params: {} }).title).toBe('Notification');
   });
 });

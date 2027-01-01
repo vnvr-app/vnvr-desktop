@@ -432,11 +432,34 @@ var migrations = []string{
 		PRIMARY KEY (group_id, device_id, channel)
 	) WITHOUT ROWID;
 	CREATE INDEX device_group_channels_device ON device_group_channels (device_id);`,
-	// 26: clips and recordings sent to the user's own storage (package
+	// 26: the plate log lists and counts the plates of every camera by time
+	// (Log in ai/plate).
+	`CREATE INDEX IF NOT EXISTS ai_plates_first ON ai_plates (first, text)`,
+	// 27: when devices, cameras and recording were lost (package outage). No
+	// foreign key: the history outlives a removed device. Times are Unix
+	// milliseconds, end_ms 0 while it lasts.
+	`CREATE TABLE outages (
+		id        INTEGER PRIMARY KEY AUTOINCREMENT,
+		kind      TEXT NOT NULL,
+		device_id TEXT NOT NULL DEFAULT '',
+		channel   INTEGER NOT NULL DEFAULT 0,
+		device    TEXT NOT NULL DEFAULT '',
+		camera    TEXT NOT NULL DEFAULT '',
+		cameras   INTEGER NOT NULL DEFAULT 0,
+		start_ms  INTEGER NOT NULL,
+		end_ms    INTEGER NOT NULL DEFAULT 0,
+		reason    TEXT NOT NULL DEFAULT '',
+		muted     INTEGER NOT NULL DEFAULT 0,
+		noticed   INTEGER NOT NULL DEFAULT 0,
+		sent      INTEGER NOT NULL DEFAULT 0
+	);
+	CREATE INDEX outages_start ON outages (start_ms);`,
+	// 28: clips and recordings sent to the user's own storage (package
 	// offsite): what waits, and what is there. install is the installation
-	// that made the file; only its own files are ever deleted.
+	// that made the file; only its own files are ever deleted. Numbers are
+	// never used again: files on this computer are named after them.
 	`CREATE TABLE offsite_files (
-		id         INTEGER PRIMARY KEY,
+		id         INTEGER PRIMARY KEY AUTOINCREMENT,
 		install    TEXT NOT NULL,
 		target     TEXT NOT NULL,
 		kind       TEXT NOT NULL,

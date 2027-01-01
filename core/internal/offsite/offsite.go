@@ -190,6 +190,7 @@ type Service struct {
 	wctx    context.Context
 	block   blocked
 	sending map[string]*Progress
+	unsaved map[string]sentFile // by kind: sent, and not yet written down
 	space   *remote.Space
 	spaceAt time.Time
 	told    time.Time
@@ -200,6 +201,8 @@ type Service struct {
 	planMu   sync.Mutex
 	cleanMu  sync.Mutex
 	viewMu   sync.Mutex
+	shareMu  sync.Mutex
+	keySeen  time.Time // the key was on the storage; guarded by shareMu
 	rate     limiter
 }
 
@@ -263,7 +266,7 @@ func New(o Options) *Service {
 	if o.Watched == nil {
 		o.Watched = func() bool { return false }
 	}
-	s := &Service{o: o, log: o.Logger, wake: make(chan struct{}, 1), work: make(chan struct{}), sending: map[string]*Progress{}}
+	s := &Service{o: o, log: o.Logger, wake: make(chan struct{}, 1), work: make(chan struct{}), sending: map[string]*Progress{}, unsaved: map[string]sentFile{}}
 	s.wctx, s.cancel = context.WithCancel(context.Background())
 	s.rate.slow = o.Watched
 	return s
@@ -357,6 +360,7 @@ func (s *Service) poke() {
 
 // Run plans and sends until ctx ends.
 func (s *Service) Run(ctx context.Context) {
+	s.sweep(ctx)
 	var wg sync.WaitGroup
 	for _, lane := range []string{KindClip, KindRecording} {
 		wg.Go(func() { s.lane(ctx, lane) })

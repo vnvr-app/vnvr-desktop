@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AIChannelConfig, Flow, FlowNeed, NotifyIdentity } from '../../core/types.ts';
-import { accountOf, defaultsOf, detailOf, noChat, noData, shown, stored, story, thingsOf, type FlowData } from './blocks.ts';
+import { accountOf, defaultsOf, detailOf, isSender, noChat, noData, shown, stored, story, thingsOf, type FlowData } from './blocks.ts';
 import { callUrl } from './call.ts';
 import { flows } from './flows.svelte.ts';
 import { asksByClock, build, badJson, usesPlate, closeBranches, connect, insertInto, isFirst, newId, nodeOf, portsOf, problems, ranEdges, removeNode, sendsOf, spread, startOf, tidy, widthOf } from './graph.ts';
@@ -14,10 +14,13 @@ const errors = (f: Flow) => problems(f).filter((p) => !p.warning).map((p) => `${
 const byType = (f: Flow, type: string) => f.nodes.find((n) => n.type === type)!;
 
 describe('samples', () => {
-  for (const x of templates()) it(`${x.id} is complete once a camera and a service are chosen`, () => {
+  for (const x of templates()) it(`${x.id} is complete once a camera, a service and who gets messages are chosen`, () => {
     const f = x.make();
     startOf(f).cfg.cams = [{ device: 'a', channel: 1 }];
     for (const n of f.nodes) if (n.type === 'ask') n.cfg.service = 's1';
+    const sends = f.nodes.filter((n) => isSender(n.type));
+    expect(problems(f).map((p) => p.field)).toEqual(sends.map(() => 'chats'));
+    for (const n of sends) n.cfg.chats = ['1'];
     expect(problems(f)).toEqual([]);
     expect(story(f, noData()).length).toBeGreaterThan(0);
   });
@@ -180,6 +183,24 @@ describe('accounts to send from', () => {
     expect(accountOf('tele', undefined, { ...d, identities: d.identities.slice(0, 1) })).toBeUndefined();
     expect(detailOf(block({ identity: 'i1', chats: ['1'] }), d)).toBe('Shop · Family');
   });
+  it('sends to nobody unless chosen', () => {
+    const d = { ...noData(), identities: [account('i1', 'telegram', 'Shop')] };
+    expect(detailOf(block({ identity: 'i1' }), d)).toBe('Shop · Nobody chosen to send to');
+    flows.data = d;
+    flows.open(blankFlow());
+    flows.add('tele', { text: 'x' }, { from: startOf(flows.flow!).id, port: 'out' });
+    const n = byType(flows.flow!, 'tele'), missing = (id: string) => problems(flows.flow!).find((p) => p.node === id && p.code === 'empty')?.field;
+    expect(n.cfg.identity).toBe('i1');
+    expect(n.cfg.chats).toBeUndefined();
+    expect(missing(n.id)).toBe('chats');
+    n.cfg.chats = ['1'];
+    expect(missing(n.id)).toBeUndefined();
+    const s = startOf(flows.flow!);
+    expect(missing(s.id)).toBeUndefined();
+    s.cfg.alarm = 'tele';
+    expect(missing(s.id)).toBe('chats');
+    flows.data = noData();
+  });
   it('says why nothing can be sent', () => {
     const d = (x: Partial<NotifyIdentity>) => ({ ...noData(), identities: [account('i1', 'telegram', 'Shop', x)] });
     expect(noChat(block(), noData())).toContain('no Telegram account yet');
@@ -187,6 +208,8 @@ describe('accounts to send from', () => {
     expect(noChat(block({ identity: 'i1' }), d({ state: 'lost' }))).toContain('no longer accepted');
     expect(noChat(block({ identity: 'i1' }), d({ state: 'chats', chats: [] }))).toContain('No chat');
     expect(noChat(block({ identity: 'i1' }), d({}))).toBe('');
+    expect(noChat(block({ identity: 'i1', chats: ['1', 'old'] }), d({}))).toBe('');
+    expect(noChat(block({ identity: 'i1', chats: ['old'] }), d({}))).toContain('no longer linked');
   });
   it('fills in the only account, and leaves the choice when there are more', () => {
     const f = () => ({ ...templates().find((x) => x.make().nodes.some((n) => n.type === 'zalo'))!.make() });
@@ -245,6 +268,7 @@ describe('switches and runs', () => {
     const f = templates()[0]!.make();
     startOf(f).cfg.cams = [{ device: 'a', channel: 1 }];
     for (const n of f.nodes) if (n.type === 'ask') n.cfg.service = 's1';
+    for (const n of f.nodes) if (isSender(n.type)) n.cfg.chats = ['1'];
     return f;
   };
   it('a block that is off needs nothing and sends nothing', () => {

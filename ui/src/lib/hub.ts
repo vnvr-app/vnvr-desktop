@@ -128,6 +128,9 @@ export const hubMessages = () => [
   t('The pairing link is wrong, used or expired'), t('Pairing was rejected on the Hub'),
   t('Pairing was not confirmed on the Hub in time'), t('Another device is pairing with the Hub'),
   t("The Hub's key does not match the link"), t('Cannot reach the Hub on the local network'),
+  t('This is not a Cloudflare TURN key ID (32 letters and digits)'), t('This is not a Cloudflare TURN API token'),
+  t('Cloudflare did not accept this key. Check the key ID and the API token'),
+  t('Cannot reach Cloudflare. Check the internet connection and try again'),
   // RemoteHub.error and relayError from the core.
   t('This computer was removed from the Hub; pair again'), t('Connection to the Hub lost'), t('Remote access is off on the Hub'),
   t('The clocks of the two computers differ by more than 60 seconds'), t('The Hub is offline'),

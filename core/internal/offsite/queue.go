@@ -109,9 +109,9 @@ func (s *Service) adopt(ctx context.Context, me, tgt string) error {
 	return errors.Join(err1, err2)
 }
 
-func (s *Service) markSent(ctx context.Context, f File) error {
-	_, err := s.o.DB.ExecContext(ctx, `UPDATE offsite_files SET state = ?, path = ?, remote_id = ?, size = ?, encrypted = ?, sent_ms = ?, start_ms = ?, end_ms = ?, error = '' WHERE id = ?`,
-		FileSent, f.Path, f.RemoteID, f.Size, f.Encrypted, s.o.Now().UnixMilli(), f.Start.UnixMilli(), f.End.UnixMilli(), f.ID)
+func (s *Service) markSent(ctx context.Context, f File, tgt string) error {
+	_, err := s.o.DB.ExecContext(ctx, `UPDATE offsite_files SET state = ?, path = ?, remote_id = ?, size = ?, encrypted = ?, sent_ms = ?, start_ms = ?, end_ms = ?, error = '' WHERE id = ? AND install = ? AND target = ?`,
+		FileSent, f.Path, f.RemoteID, f.Size, f.Encrypted, s.o.Now().UnixMilli(), f.Start.UnixMilli(), f.End.UnixMilli(), f.ID, f.Install, tgt)
 	return err
 }
 
@@ -125,6 +125,7 @@ func (s *Service) markFailed(ctx context.Context, f File, state, msg string, ret
 }
 
 func (s *Service) forget(ctx context.Context, id int64) error {
+	removeOf(s.dir("view"), id, "")
 	_, err := s.o.DB.ExecContext(ctx, `DELETE FROM offsite_files WHERE id = ?`, id)
 	return err
 }
@@ -211,12 +212,12 @@ func (s *Service) Files(ctx context.Context, q Query) ([]File, error) {
 	if err != nil {
 		return nil, err
 	}
-	keys := s.keys()
+	ids := identities(s.keys())
 	for i := range l {
 		f := &l[i]
 		f.Mine = f.Install == me
 		f.Computer, _, _ = cutInstall(strings.SplitN(f.Path, "/", 2)[0])
-		f.Locked = f.Encrypted && keys[f.Install].Identity == ""
+		f.Locked = f.Encrypted && !named(&File{Path: f.Path}, ids...)
 	}
 	return l, nil
 }

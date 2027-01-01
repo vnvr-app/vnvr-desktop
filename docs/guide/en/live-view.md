@@ -101,9 +101,22 @@ To watch on a second display, press **Second screen** in the toolbar. VNVR opens
 
 ## CPU, RAM and GPU in use
 
-The foot of the left bar has small meters, like volume meters, for how much of the computer's **CPU**, **RAM** and **GPU** VNVR is using. The higher, the more: yellow from 70%, red from 90%. The number above each is what is in use. Press them for the parts: **App window**, **VNVR service**, **Video and AI helpers** and **Total**. CPU is the share of the whole computer; other apps are not counted.
+The foot of the left bar shows how much of the computer's **CPU**, **RAM** and **GPU** VNVR is using, a line for each with a thin bar. The longer the bar, the more: yellow from 70%, red from 90%. Press it for the parts: **App window**, **VNVR service**, **Video and AI helpers** and **Total**. CPU is the share of the whole computer; other apps are not counted.
 
-The **GPU** meter is there only on a computer with a graphics card or chip. On Windows it is the share of the busiest part of the graphics card, such as 3D or video decoding. On a Mac it is the share of the graphics chip, without AI on the Apple Neural Engine and video decoding. If GPU is not there, the computer does not report it.
+The **GPU** line is there only on a computer with a graphics card or chip. On Windows it is the share of the busiest part of the graphics card, such as 3D or video decoding. On a Mac it is the share of the graphics chip, without AI on the Apple Neural Engine and video decoding. If GPU is not there, the computer does not report it.
+
+### Change how it looks, or turn it off
+
+Open **Settings › General › Appearance**, **CPU, RAM and GPU used by VNVR**, and click a look. It changes at once. The button **Change the look or turn it off** in the details opens it too.
+
+- **Text and bars** (the default): one number a line, such as CPU 5%, RAM 0.8GB, GPU 3%, with a thin bar.
+- **Text only**: the same without the bar.
+- **Columns**: three upright columns, like volume meters, with a number and an icon.
+- **Bars only**: three small bars without numbers, the most compact.
+- **In the top bar**: one line beside the icons at the top. In a narrow window it moves to the left bar as text.
+- **Off**: not shown and not measured.
+
+Every look can be pressed for the parts, and turns yellow or red when much is in use. The choice is remembered on each computer.
 
 ## Sound and two-way talk
 

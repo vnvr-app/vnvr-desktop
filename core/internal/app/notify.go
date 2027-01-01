@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"time"
@@ -31,14 +30,6 @@ func (a *App) publishEvent(e model.Event) {
 	if o := a.offsite.Load(); o != nil {
 		o.Observe(e)
 	}
-}
-
-// eventPicture reads the stored picture of event id.
-func (a *App) eventPicture(id int64) ([]byte, error) {
-	if a.d.EventDir == "" {
-		return nil, os.ErrNotExist
-	}
-	return os.ReadFile(a.eventSnapshotPath(id))
 }
 
 func (a *App) registerNotify(s *rpc.Server) {

@@ -1,7 +1,8 @@
 <script lang="ts" module>
   /** login: the device refused the stored user name or password; locked: it
-   *  locked the account after failed logins. Both retry slowly. */
-  export type SurfaceStatus = 'connecting' | 'playing' | 'reconnecting' | 'offline' | 'login' | 'locked';
+   *  locked the account after failed logins; sealed: the video is encrypted and
+   *  its password is missing or wrong. All retry slowly. */
+  export type SurfaceStatus = 'connecting' | 'playing' | 'reconnecting' | 'offline' | 'login' | 'locked' | 'sealed';
 </script>
 
 <script lang="ts">
@@ -12,13 +13,14 @@
   import { onDestroy, untrack } from 'svelte';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import VideoOff from '@lucide/svelte/icons/video-off';
+  import KeyRound from '@lucide/svelte/icons/key-round';
   import { canPlayHevc, plan } from '../lib/video/codec.ts';
   import { addReport } from '../lib/video/reports.ts';
   import { decoding } from '../lib/video/decoding.svelte.ts';
   import { toast } from '../lib/toast.svelte.ts';
   import { keyOf } from '../lib/wall.ts';
   import { t } from '../lib/i18n.svelte.ts';
-  import { errorText } from '../lib/errors.ts';
+  import { errorText, isSealed } from '../lib/errors.ts';
   import { OPEN_TIMEOUT_MS, quickReopen, retryDelay, STEADY_MS, type RetryKind } from '../lib/video/retry.ts';
   import { app } from '../lib/app.svelte.ts';
   import { createPlayer, type Player } from '../lib/video/player.ts';
@@ -53,6 +55,11 @@
     aspect?: number;
     /** Set to replay recordings from this RFC 3339 instant instead of live. */
     playbackStart?: string;
+    /** 'computer': replay what the Hub's computer recorded, not the recorder. */
+    from?: 'computer';
+    /** A replay from the Hub's computer stopped after it had played: its files
+     *  end at every gap. The parent goes on; nothing is opened again here. */
+    onended?: () => void;
     /** Replay speed (1, 2, 4, 8). */
     speed?: number;
     /** Live only: store the first frame as this channel's last picture. */
@@ -83,7 +90,7 @@
     /** The page can be opened behind this surface: H.265 may play in the app's own player, under it. */
     under?: boolean;
   }
-  let { deviceId, channel, stream, status = $bindable('connecting'), codec = $bindable(''), quality = $bindable(''), kbps = $bindable(0), fit = 'fill', aspect, playbackStart, speed = 1, thumbKey, track = $bindable(null), shown = $bindable(false), zoom, failed = $bindable(false), notice = true, held = $bindable(false), sound = false, hasSound = $bindable(false), report = $bindable(null), fallback = $bindable(''), refused = $bindable(0), silent = $bindable(false), under = false }: Props = $props();
+  let { deviceId, channel, stream, status = $bindable('connecting'), codec = $bindable(''), quality = $bindable(''), kbps = $bindable(0), fit = 'fill', aspect, playbackStart, from, onended, speed = 1, thumbKey, track = $bindable(null), shown = $bindable(false), zoom, failed = $bindable(false), notice = true, held = $bindable(false), sound = false, hasSound = $bindable(false), report = $bindable(null), fallback = $bindable(''), refused = $bindable(0), silent = $bindable(false), under = false }: Props = $props();
 
   /** The frame on screen as a full-size JPEG (base64, no data: prefix), or null before the first frame. */
   export function frameJpeg(): string | null {
@@ -133,8 +140,9 @@
   const WORKS_MS = 10_000;
   /** Give up on a track that has not started playing after this long. */
   const START_TIMEOUT_MS = 15000;
-  /** Converting is tried with the graphics hardware, then without (transcode.go). */
-  const CONVERT_TIMEOUT_MS = 40_000;
+  /** Converting is tried with the graphics hardware, then without, and each
+   *  time the camera may take long to send a first picture (transcode.go). */
+  const CONVERT_TIMEOUT_MS = 90_000;
   /** This many short-lived videos in a row offer the report, picture or not. */
   const UNSTABLE = 3;
 
@@ -154,6 +162,8 @@
   let reason = $state('');
   /** Set once a start has failed: the next live.open checks the login. */
   let check = false;
+  /** The same for the next start: the video could not be decoded, it may be encrypted. */
+  let doubt = false;
   /** Why the video is opened again, for the core's log. */
   let again = '';
   let generation = 0;
@@ -258,7 +268,7 @@
 
   // A video that says it is offline has given up for now: no need to wait.
   $effect(() => {
-    const due = !shown && !failed && (fallback !== 'none' || !playbackStart) && status !== 'login' && status !== 'locked' && (stuck || status === 'offline');
+    const due = !shown && !failed && (fallback !== 'none' || !playbackStart) && status !== 'login' && status !== 'locked' && status !== 'sealed' && (stuck || status === 'offline');
     report = due || restarts >= UNSTABLE ? reportText : null;
   });
 
@@ -323,7 +333,9 @@
   }
 
   /** The player or the core says the H.265 of the open stream does not get through. */
-  function failedH265(): void {
+  function failedH265(why = ''): void {
+    check = true;
+    if (why) note(why);
     if (converting || h265.has(used)) tellChoiceFailed();
     if (converting || h265.has(used)) unconverted.add(used);
     h265.add(used);
@@ -365,6 +377,7 @@
 
   /** Opens the H.265 that does not decode here converted instead. */
   function convertInstead(why: string): void {
+    check = true;
     if (decoding.repair(key, used)) {
       note(`${why}; repaired by the core next`);
       playingSince = 0;
@@ -396,6 +409,7 @@
   function goCompat(why: string): boolean {
     if (compatMode || !decoding.useCompat(key, stream)) return false;
     note(`${why}; compatibility mode next`);
+    doubt = true;
     playingSince = 0;
     // The effect below opens again, as pictures.
     if (decoding.tellCompat(key)) toast(t('{name}: shown in compatibility mode, without sound.', { name: app.lookup(key).channel?.name ?? '' }), { ms: 12_000 });
@@ -404,7 +418,7 @@
 
   /** The player broke off: whether this computer keeps failing to show the video. */
   function blind(p: Player, msg: string, why: string): boolean {
-    if (compatMode || how !== 'auto') return false;
+    if (compatMode || how === 'direct') return false;
     const now = decoding.broke(key, used, {
       converting,
       step: p.step?.() ?? 'format',
@@ -424,6 +438,8 @@
     silences = 0;
     silent = false;
   });
+  /** Times in a row that pictures (compatibility mode) could not be made. */
+  let compatFailed = 0;
   /** Times in a row that no way of playing the stream worked. */
   let deadEnds = 0;
   /** The last conversion was turned down only for want of room. */
@@ -540,7 +556,7 @@
     tries++;
     try {
       const opening = playbackStart
-        ? core.openPlayback({ deviceId, channel, stream: used, start: playbackStart, ...transcode, ...(speed > 1 ? { speed } : {}) })
+        ? core.openPlayback({ deviceId, channel, stream: used, start: playbackStart, ...(from ? { source: from } : {}), ...transcode, ...(check ? { check } : {}), ...(speed > 1 ? { speed } : {}) })
         : core.openLive({ deviceId, channel, stream: used, ...transcode, ...(check ? { check } : {}), ...(again ? { again } : {}) });
       const ticket = await within(opening, OPEN_TIMEOUT_MS);
       if (ticket === 'timeout') {
@@ -580,12 +596,23 @@
         // video is not what it said (ONVIF cannot say H.265).
         if (converting && msg.includes('stream: convert:')) {
           crowded = msg.includes('too many videos');
-          return failedH265();
+          return failedH265(msg);
+        }
+        // The repair did not even start: asking for the same again is no use.
+        if (repairing && msg.includes('stream: convert:') && !msg.includes('too many videos')) {
+          if (goCompat(msg)) return;
+          // Not to be had: as it is again, once no repair is left.
+          decoding.unrepaired(key, used);
         }
         if (!converting && !compatMode && (msg.includes('H265') || msg === NO_VIDEO) && !playsHevc(used)) return failedH265();
         if (ticket.compat && msg.includes('stream: compat:')) {
           if (msg.includes('too many videos')) fallback = 'full';
           if (how === 'compat') tellChoiceFailed();
+          // Not a way out either: video again, until the user chooses.
+          else if (!msg.includes('too many videos') && ++compatFailed >= 2) {
+            note(msg);
+            return decoding.noCompat(key, stream);
+          }
         }
         const why = p.detail ? `${msg} (${p.detail()})` : msg;
         // Without a decoder the gateway has nothing to send: the choice cannot work.
@@ -635,6 +662,7 @@
         reopen(err.code === ErrorCode.DeviceAuth ? 'login' : 'locked', errorText(e));
         return;
       }
+      if (isSealed(e)) return reopen('sealed', errorText(e), err.message);
       const offline = err.code === ErrorCode.Unreachable || err.code === ErrorCode.NotFound;
       // The player's own errors reach errorText as "cannot reach the service":
       // the log keeps what really failed.
@@ -662,7 +690,7 @@
   }
 
   function playing(): void {
-    refused = deadEnds = 0;
+    refused = deadEnds = compatFailed = 0;
     fallback = planned;
     status = 'playing';
     check = false;
@@ -708,6 +736,11 @@
     silent = silences >= SILENT_TRIES;
     note(played ? `${log || next} (played ${Math.round(played / 1000)} s)` : log || next);
     playingSince = 0;
+    if (from && onended && played && shown) {
+      teardown();
+      status = 'offline';
+      return onended();
+    }
     const quick = quickReopen(!!playbackStart, next, played);
     const wait = retryDelay(!!playbackStart, next, attempt++);
     const delay = quick ? 0 : wait;
@@ -794,15 +827,28 @@
     unconverted.clear();
     told = false;
     choice.reset();
-    deadEnds = silences = 0;
+    deadEnds = silences = compatFailed = 0;
     silent = false;
     unrepairable = false;
     fallback = '';
     reason = '';
-    check = false;
+    check = doubt;
+    doubt = false;
     again = '';
     void open(generation);
   }
+
+  // The password was entered, or the encryption turned off: no need to wait.
+  const device = $derived(app.device(deviceId));
+  const lock = $derived(device?.info.videoLock ?? '');
+  $effect(() => {
+    if (lock === '' || lock === 'open') untrack(() => {
+      if (status !== 'sealed' || playbackStart) return;
+      teardown();
+      status = 'connecting';
+      start();
+    });
+  });
 
   function retry(e: Event): void {
     e.stopPropagation(); // the tile under the button has its own click
@@ -842,6 +888,9 @@
     {:else}
       <span>{t('Could not play this recording.')}</span>
       {#if reason}<small>{reason}</small>{/if}
+      {#if status === 'sealed' && lock !== 'foreign' && device && app.canEditDevice(device)}
+        <button class="vn-btn vn-btn--sm" onclick={(e) => { e.stopPropagation(); app.openEditDevice(deviceId); }} ondblclick={(e) => e.stopPropagation()}><KeyRound size={14} />{t('Enter password')}</button>
+      {/if}
       <button class="vn-btn vn-btn--sm" onclick={retry} ondblclick={(e) => e.stopPropagation()}><RotateCcw size={14} />{t('Try again')}</button>
     {/if}
   </div>

@@ -70,3 +70,25 @@ describe('mock plate classes', () => {
     expect(m.setClasses({ scheme: 'off' }).effective).toEqual([]);
   });
 });
+
+describe('plate log', () => {
+  const p = new MockPlates({ channelOk: () => true, cameras: () => [{ deviceId: 'a', channel: 1 }, { deviceId: 'b', channel: 2 }], fleet: () => [{ plate: '30E23510', name: 'Boss', group: 'Office' }] });
+  const log = (f = {}) => p.log({ limit: 200, ...f });
+  it('pages everything, newest first, and counts it', () => {
+    const all = log();
+    expect(all.counts).toMatchObject({ total: all.total, read: all.total - all.counts.unread });
+    expect(all.plates.map((h) => h.first)).toEqual(all.plates.map((h) => h.first).sort().reverse());
+    expect(log({ limit: 10, offset: 10 }).plates[0].id).toBe(all.plates[10].id);
+  });
+  it('filters', () => {
+    expect(log({ text: '1234' }).plates.every((h) => h.plate.includes('1234'))).toBe(true);
+    expect(log({ text: '51F12341', near: true }).total).toBeGreaterThan(log({ text: '51F12341' }).total);
+    expect(log({ status: 'unread' }).total).toBe(log().counts.unread);
+    expect(log({ deviceId: 'b' }).plates.every((h) => h.deviceId === 'b')).toBe(true);
+    expect(log({ group: 'Office' }).total).toBe(log().counts.listed);
+    expect(log({ list: 'yes' }).total + log({ list: 'no' }).total + log().counts.unread).toBe(log().total);
+    const night = log({ fromTime: '22:00', toTime: '05:00' }).total;
+    expect(night + log({ fromTime: '05:01', toTime: '21:59' }).total).toBe(log().total);
+    expect(() => log({ fromTime: '25:00' })).toThrow();
+  });
+});

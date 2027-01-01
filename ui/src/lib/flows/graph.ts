@@ -320,6 +320,7 @@ export function missingField(n: FlowNode): string {
   if (t === 'ask' && blank(c.question)) return 'question';
   if (t === 'hours' && (!c.from || !c.to)) return 'from';
   if (t === 'zchat' && blank(c.identity)) return 'identity';
+  if ((t === 'zalo' || t === 'tele' || t === 'zchat' || (t === 'start' && c.alarm)) && !c.chats?.length) return 'chats';
   if ((t === 'zalo' || t === 'tele' || t === 'zchat' || t === 'notice' || t === 'speak') && blank(c.text)) return 'text';
   if ((t === 'hook' || t === 'http' || (t === 'speak' && c.where === 'remote')) && blank(c.url)) return 'url';
   if (t === 'python' && blank(c.code)) return 'code';
@@ -376,6 +377,8 @@ export function problems(g: Graph): FlowProblem[] {
   walk(s.id);
   const cams = s.cfg.cams?.length ?? 0;
   if (!cams) res.push({ node: s.id, code: 'no_camera' });
+  const told = missingField(s);
+  if (told) res.push({ node: s.id, code: 'empty', field: told });
   const firsts = from(g, s.id).map((e) => nodeOf(g, e.to)!);
   if (!firsts.length) res.push({ node: s.id, code: 'no_event' });
   else if (firsts.every((n) => n.off)) res.push({ node: firsts[0]!.id, code: 'event_off' });

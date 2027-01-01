@@ -19,6 +19,7 @@
 | `vnvr.person` | `person {id, name, deviceId, deviceName, channel, camera, at, test?}` |
 | `vnvr.vehicle` | `vehicle {event: "in"\|"out"\|"overstay", unknown?, gate, plate, name?, deviceId, deviceName, channel, camera, at}` |
 | `vnvr.scenario` | `scenario {id, name, deviceId, channel, camera, at, speak?, volume?}`; `speak: true` asks the receiver to read `text` aloud at `volume` percent |
+| `vnvr.outage` | `outage {state: "lost"\|"back"\|"unstable"\|"steady", items: [{kind, deviceId?, deviceName?, channel?, camera?, start, end?}]}`; `kind` as in `outages.history` |
 | `vnvr.test` | none |
 
 ## Gate webhook (vehicle log)

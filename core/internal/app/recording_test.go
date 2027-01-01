@@ -119,6 +119,35 @@ func TestRecordingRPC(t *testing.T) {
 		t.Fatalf("served %v", e.gateway.Files)
 	}
 	wantCode(t, call(c, rpc.MethodRecordingOpen, rpc.RecordingOpenParams{ID: id + 100}, nil), rpc.CodeNotFound)
+
+	// The same files as recordings to search and play, as the Hub's viewers do.
+	video, err := os.ReadFile(filepath.Join("..", "recorder", "testdata", "frag.mp4"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(p, video, 0o640)
+	find := rpc.RecordingsSearchParams{DeviceID: d.ID, Channel: 1, From: now.Add(-time.Hour), To: now.Add(time.Hour), Source: rpc.SourceComputer}
+	var found rpc.RecordingsSearchResult
+	if err := call(c, rpc.MethodRecordingsFind, find, &found); err != nil || len(found.Recordings) != 2 || found.Recordings[0].Event || !found.Recordings[1].Event {
+		t.Fatalf("found %+v %v", found, err)
+	}
+	find.Source = "cloud"
+	wantCode(t, call(c, rpc.MethodRecordingsFind, find, nil), rpc.CodeInvalid)
+	play := rpc.PlaybackOpenParams{DeviceID: d.ID, Channel: 1, Start: now.Add(-time.Minute), Source: rpc.SourceComputer}
+	var tr rpc.LiveOpenResult
+	if err := call(c, rpc.MethodPlaybackOpen, play, &tr); err != nil || tr.TrackID == "" || tr.Codec == "" {
+		t.Fatalf("play %+v %v", tr, err)
+	}
+	if ti, ok := e.app.Track(tr.TrackID); !ok || ti.Open == nil || !ti.Playback {
+		t.Fatalf("track %+v", ti)
+	}
+	if err := call(c, "live.close", rpc.LiveCloseParams{TrackID: tr.TrackID}, nil); err != nil {
+		t.Fatal(err)
+	}
+	play.Start = now.Add(-30 * time.Minute)
+	wantCode(t, call(c, rpc.MethodPlaybackOpen, play, nil), rpc.CodeNotFound)
+	play.Channel = 99
+	wantCode(t, call(c, rpc.MethodPlaybackOpen, play, nil), rpc.CodeNotFound)
 }
 
 type fakeBackground struct{ on bool }

@@ -396,11 +396,14 @@ func TestBrokenCopyIsNotCounted(t *testing.T) {
 	e.oneClip(t0.Add(time.Minute))
 	e.add(5 * time.Minute)
 	e.plan()
-	for range maxTries {
-		e.until("refused", func(st Status) bool { return st.State == StateRetry || st.Failed == 1 })
+	for n := range maxTries {
+		e.until("refused", func(st Status) bool {
+			e.o.mu.Lock()
+			defer e.o.mu.Unlock()
+			return len(e.o.puts) == n+1 && (st.State == StateRetry || st.Failed == 1) && len(st.Sending) == 0
+		})
 		e.add(2 * time.Hour)
 		e.s.newWork()
-		time.Sleep(30 * time.Millisecond)
 	}
 	st := e.until("failed", func(st Status) bool { return st.Failed == 1 })
 	if st.Sent != 0 || st.FailedMsg == "" {
@@ -588,7 +591,7 @@ func TestRestoredComputer(t *testing.T) {
 	e.add(5 * time.Minute)
 	e.plan()
 	e.until("sent", func(st Status) bool { return st.Sent == 1 })
-	if !slices.Contains(o.list(), "May nhà-99999999/"+keyFile) {
+	if !slices.Contains(o.list(), "May nhà-99999999/"+keyName(e.s.keys()[""].Identity)) {
 		t.Fatalf("%q", o.list())
 	}
 }
@@ -697,5 +700,192 @@ func TestCheck(t *testing.T) {
 	}
 	if c := DefaultConfig(); c.Check() != nil || c.Enabled || c.Encrypt {
 		t.Error("defaults")
+	}
+}
+
+// fetched is the content of f, as viewed.
+func (e *env) fetched(f File) []byte {
+	e.t.Helper()
+	p, _, err := e.s.Fetch(context.Background(), f.ID)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return b
+}
+
+// What was viewed of a deleted file is not shown for the next one.
+func TestNumbersAreNotUsedAgain(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, t.TempDir(), newShelf(), "1a2b3c4d")
+	e.device()
+	e.set(nil, "")
+	e.oneClip(t0.Add(time.Minute))
+	e.add(5 * time.Minute)
+	e.plan()
+	e.until("sent", func(st Status) bool { return st.Sent == 1 })
+	first := e.files()[0]
+	e.fetched(first)
+	if _, err := e.s.Delete(context.Background(), []int64{first.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := os.ReadDir(e.s.dir("view")); len(l) != 0 {
+		t.Fatal("still here:", l)
+	}
+	e.oneClip(e.now())
+	e.add(5 * time.Minute)
+	e.plan()
+	e.until("second", func(st Status) bool { return st.Sent == 1 })
+	second := e.files()[0]
+	if second.ID == first.ID {
+		t.Fatal("the number was used again")
+	}
+	// A restored database does give it again, for another file.
+	e.fetched(second)
+	e.o.files["May nhà-1a2b3c4d/other"] = []byte("another video")
+	if _, err := e.db.DB().Exec(`UPDATE offsite_files SET path = 'May nhà-1a2b3c4d/other', size = 13 WHERE id = ?`, second.ID); err != nil {
+		t.Fatal(err)
+	}
+	if b := e.fetched(second); string(b) != "another video" {
+		t.Fatal("showed the earlier file")
+	}
+}
+
+// A computer restored with the key of another one still opens what it sent
+// before, and so does a new computer with either password.
+func TestRestoreKeepsTheKeysOfThisComputer(t *testing.T) {
+	t.Parallel()
+	o := newShelf()
+	old := newEnv(t, t.TempDir(), o, "aaaaaaaa")
+	old.set(func(c *Config) { c.Encrypt = true }, "mat khau cu")
+	restored, err := old.v.Get(VaultKeys)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	e := newEnv(t, t.TempDir(), o, "1a2b3c4d")
+	e.device()
+	e.set(func(c *Config) { c.Encrypt = true }, "mat khau moi")
+	e.oneClip(t0.Add(time.Minute))
+	e.add(5 * time.Minute)
+	e.plan()
+	e.until("sent", func(st Status) bool { return st.Sent == 1 })
+	e.stop()
+	current, _ := e.v.Get(VaultKeys)
+	_ = e.v.Put(VaultKeys, MergeKeys(current, restored))
+	e.start()
+	e.oneClip(e.now())
+	e.add(5 * time.Minute)
+	e.plan()
+	e.until("second", func(st Status) bool { return st.Sent == 2 })
+	for _, f := range e.files() {
+		if f.Locked || !bytes.HasPrefix(e.fetched(f)[4:], []byte("ftyp")) {
+			t.Fatalf("lost: %+v", f)
+		}
+	}
+	n := newEnv(t, t.TempDir(), o, "99999999")
+	n.set(nil, "")
+	if c, err := n.s.Scan(context.Background()); err != nil || c != 2 {
+		t.Fatal(c, err)
+	}
+	for _, pass := range []string{"mat khau moi", "mat khau cu"} {
+		if c, err := n.s.Unlock(context.Background(), pass); err != nil || c != 1 {
+			t.Fatal(pass, c, err)
+		}
+	}
+	for _, f := range n.files() {
+		if f.Locked || !bytes.HasPrefix(n.fetched(f)[4:], []byte("ftyp")) {
+			t.Fatalf("not opened: %+v", f)
+		}
+	}
+	if string(MergeKeys([]byte("broken"), restored)) != string(restored) || string(MergeKeys(current, []byte("broken"))) != string(current) {
+		t.Fatal("damaged keys")
+	}
+}
+
+// Somebody cleared the storage: the key goes there again with the next file.
+func TestKeyIsPutBack(t *testing.T) {
+	t.Parallel()
+	o := newShelf()
+	e := newEnv(t, t.TempDir(), o, "1a2b3c4d")
+	e.device()
+	e.set(func(c *Config) { c.Encrypt = true }, "mat khau dai")
+	e.oneClip(t0.Add(time.Minute))
+	e.add(5 * time.Minute)
+	e.plan()
+	e.until("sent", func(st Status) bool { return st.Sent == 1 })
+	o.set(func() { clear(o.files) })
+	e.add(2 * keyCheck)
+	e.oneClip(e.now())
+	e.add(5 * time.Minute)
+	e.plan()
+	e.until("second", func(st Status) bool { return st.Sent == 2 })
+	if k := "May nhà-1a2b3c4d/" + keyName(e.s.keys()[""].Identity); !slices.Contains(o.list(), k) {
+		t.Fatalf("%q", o.list())
+	}
+}
+
+// A recording that cannot be read is given up; the ones after it go.
+func TestUnreadableRecordingHoldsNothingUp(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, t.TempDir(), newShelf(), "1a2b3c4d")
+	e.device()
+	e.set(func(c *Config) { c.Groups, c.Everyday = nil, true }, "")
+	bad := e.record(1, t0.Add(time.Minute))
+	// A folder opens and cannot be read, for every user and system.
+	if err := os.Remove(bad.Path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(bad.Path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	e.record(1, t0.Add(2*time.Minute))
+	e.add(time.Hour)
+	e.plan()
+	st := e.until("the next one", func(st Status) bool { return st.Sent == 1 })
+	if st.State == StateRetry {
+		t.Fatalf("blamed on the line: %+v", st)
+	}
+	e.until("given up", func(st Status) bool {
+		e.add(time.Hour)
+		e.s.newWork()
+		return st.Failed+st.Missing == 1 && st.Waiting == 0
+	})
+}
+
+// The database cannot be written after an upload: the file is not sent again.
+func TestSentIsWrittenDownLater(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, t.TempDir(), newShelf(), "1a2b3c4d")
+	e.device()
+	e.set(nil, "")
+	if _, err := e.db.DB().Exec(`CREATE TRIGGER full BEFORE UPDATE ON offsite_files BEGIN SELECT RAISE(ABORT, 'disk full'); END`); err != nil {
+		t.Fatal(err)
+	}
+	e.oneClip(t0.Add(time.Minute))
+	e.add(5 * time.Minute)
+	e.plan()
+	e.until("blocked", func(st Status) bool { return st.State == StateRetry })
+	for range 5 {
+		e.add(time.Hour)
+		e.s.newWork()
+		time.Sleep(20 * time.Millisecond)
+	}
+	if n := len(e.o.list()); n != 1 || len(e.o.puts) != 1 {
+		t.Fatalf("sent %d times", len(e.o.puts))
+	}
+	if _, err := e.db.DB().Exec(`DROP TRIGGER full`); err != nil {
+		t.Fatal(err)
+	}
+	e.until("written down", func(st Status) bool {
+		e.add(time.Hour)
+		e.s.newWork()
+		return st.Sent == 1
+	})
+	if len(e.o.puts) != 1 {
+		t.Fatalf("sent %d times", len(e.o.puts))
 	}
 }

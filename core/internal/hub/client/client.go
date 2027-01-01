@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -355,6 +356,9 @@ func (c *Client) refreshDevices(ctx context.Context, s *session.Session) {
 	ref := c.hubRef(s)
 	for i := range r.Devices {
 		localDevice(&r.Devices[i], ref)
+		if slices.Contains(c.hello.Caps, proto.CapComputerRecordings) && slices.Contains(c.hello.Perms, proto.PermPlayback) {
+			r.Devices[i].Capabilities = append(r.Devices[i].Capabilities, model.CapComputerRecordings)
+		}
 	}
 	c.devices = r.Devices
 	c.mu.Unlock()

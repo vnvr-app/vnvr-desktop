@@ -313,7 +313,7 @@ export function onlyAccount(type: FlowNodeType, d: FlowData): string | undefined
 /** Names of the chats a block sends to. */
 export function chatsText(n: Pick<FlowNode, 'type' | 'cfg'>, d: FlowData): string {
   const i = isSender(n.type) ? accountOf(n.type, n.cfg.identity, d) : undefined;
-  return n.cfg.chats?.length ? n.cfg.chats.map((x) => i?.chats.find((c) => c.id === x)?.name || x).join(', ') : t('Every linked chat');
+  return n.cfg.chats?.length ? n.cfg.chats.map((x) => i?.chats.find((c) => c.id === x)?.name || x).join(', ') : t('Nobody chosen to send to');
 }
 const low = (s: string) => s.charAt(0).toLocaleLowerCase() + s.slice(1);
 const quote = (s: string) => `“${s}”`;
@@ -449,7 +449,8 @@ export function noChat(n: Pick<FlowNode, 'type' | 'cfg'>, d: FlowData): string {
   if (!i) return accountsOf(n.type, d).length ? t('No {provider} account is chosen.', { provider }) : t('There is no {provider} account yet.', { provider });
   if (i.state === 'lost') return n.type === 'zchat' ? t('{name} is signed out.', { name: i.name }) : t('The token of {name} is no longer accepted.', { name: i.name });
   if (i.state === 'token') return t('{name} has no token.', { name: i.name });
-  return i.chats.length ? '' : t('No chat is linked to {name} yet.', { name: i.name });
+  if (!i.chats.length) return t('No chat is linked to {name} yet.', { name: i.name });
+  return n.cfg.chats?.length && !n.cfg.chats.some((x) => i.chats.some((y) => y.id === x)) ? t('Those you chose are no longer linked to {name}. Choose again.', { name: i.name }) : '';
 }
 /** The address may hold a secret: only its host is shown. */
 export function host(url: string | undefined): string {
@@ -539,6 +540,9 @@ export function problemText(g: Graph, p: FlowProblem, d: FlowData): string {
       return t('{name}: switched off, so nothing can start the scenario', { name });
     case 'no_action':
       return t('Nothing is done yet: add a block of “Do something”');
+    case 'empty':
+      if (p.field === 'chats') return n?.type === 'start' ? t('{name}: choose who is told when a step fails', { name }) : t('{name}: choose at least one person or group to send to', { name });
+      return t('{name}: fill in “{field}”', { name, field: fieldLabel(p.field ?? '') });
     case 'open_branch':
       return t('{name}: nothing follows “{port}”', { name, port: n ? portText(n, p.port ?? '') || t('next') : '' });
     default:

@@ -67,4 +67,15 @@ describe('storage', () => {
   it('names an empty kind', () => {
     expect(amount({ count: 0, bytes: 0 })).toBe('No pictures');
   });
+
+  it('moves the picture folder and back', () => {
+    const { s } = make();
+    const h = s.handlers;
+    expect(h['storage.folder.get']()).toMatchObject({ dir: '', inUse: h['storage.folder.get']().defaultDir });
+    expect(h['storage.folder.check']({ dir: '\\\\nas\\cam' }).network).toBe(true);
+    expect(h['storage.folder.get']().dir).toBe('');
+    expect(h['storage.folder.set']({ dir: '/Volumes/nas' })).toMatchObject({ dir: '/Volumes/nas', network: true });
+    expect(() => h['storage.folder.set']({ dir: 'x' })).toThrow();
+    expect(h['storage.folder.set']({ dir: '' }).dir).toBe('');
+  });
 });

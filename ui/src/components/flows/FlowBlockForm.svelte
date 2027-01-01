@@ -82,7 +82,7 @@
   const alarm = $derived(c.alarm ? `${c.alarm}:${account?.id ?? ''}` : '');
   function setAlarm(v: string) {
     const [by, ...rest] = v.split(':');
-    set({ alarm: (by || undefined) as FlowSender | undefined, identity: rest.join(':') || undefined });
+    set({ alarm: (by || undefined) as FlowSender | undefined, identity: rest.join(':') || undefined, chats: undefined });
   }
   let area = $state<HTMLTextAreaElement>();
   function addToken(k: string, path = '') {
@@ -116,6 +116,26 @@
   }
 </script>
 
+{#snippet recipients(by: FlowSender)}
+  {#if account}
+    {@const why = noChat({ type: by, cfg: c }, d)}
+    <div class="vn-field">
+      <span class="ff-label">{t('Send to')}</span>
+      {#if account.chats.length}
+        {#if why}<p class="ff-note ff-warn">{why}</p>{/if}
+        <ul class="ff-cams">
+          {#each [...account.chats, ...(c.chats ?? []).filter((x) => !account.chats.some((y) => y.id === x)).map((x) => ({ id: x, name: t('Removed chat') }))] as x (x.id)}
+            <li><label><input type="checkbox" checked={!!c.chats?.includes(x.id)} onchange={() => { const l = toggle(c.chats, x.id); set({ chats: l.length ? l : undefined }); }} /><span>{x.name || x.id}{#if x.name && by !== 'zchat'}<small>{x.id}</small>{/if}</span></label></li>
+          {/each}
+        </ul>
+        {#if !c.chats?.length}<p class="ff-note ff-warn">{t('Choose at least one person or group to send to.')}</p>{/if}
+      {:else}
+        <p class="ff-note">{why}</p>
+      {/if}
+      <button type="button" class="vn-btn vn-btn--soft ff-start" onclick={() => (going = { provider: account.provider, id: account.id, again: account.state === 'lost' && by === 'zchat' })}>{#if account.state === 'lost' && by === 'zchat'}<QrCode />{t('Sign in again', { context: 'button' })}{:else}<Settings2 />{t('Change the chats')}{/if}</button>
+    </div>
+  {/if}
+{/snippet}
 {#snippet help(s: string)}<span class="vn-field__help">{s}</span>{/snippet}
 {#snippet select(k: string, label: string, value: string, options: [string, string][], change: (v: string) => void, hint = '')}
   <div class="vn-field">
@@ -199,7 +219,7 @@
     {@render span('rest', t('Rest between two runs'), c.rest ?? 0, 0, spans([0, 60, 300, 1800], t('No rest')), (rest) => set({ rest }), t('On each camera. Keeps somebody who stands there for long from sending message after message.'))}
     {@render select('busy', t('Something new while it runs'), c.busy ?? 'skip', [['skip', t('Ignore it')], ['queue', t('Wait, then run')], ['both', t('Run side by side')]], (v) => set({ busy: v as 'skip' }))}
     {@render select('alarm', t('When a step fails'), alarm, [['', t('Tell me in VNVR')], ...(c.alarm && !account ? [[alarm, t('Removed account')] as [string, string]] : []), ...alarms], setAlarm, `${t('Told at once, then at most once an hour while it goes on failing, and again when it works.')}${alarms.length ? '' : ` ${t('Add an account in Settings, Notifications to be told there too.')}`}`)}
-    {#if c.alarm && noChat({ type: c.alarm, cfg: c }, d)}<p class="ff-note ff-warn">{noChat({ type: c.alarm, cfg: c }, d)}</p>{/if}
+    {#if c.alarm}{#if account}{@render recipients(c.alarm)}{:else}<p class="ff-note ff-warn">{noChat({ type: c.alarm, cfg: c }, d)}</p>{/if}{/if}
   {:else if node.type === 'see'}
     {@render select('class', t('What to detect', { context: 'scenario' }), c.class ?? '', [...(things.some((x) => x.cls === c.class) || !c.class ? [] : [[c.class, thingLabel(c.class)] as [string, string]]), ...things.map((x): [string, string] => [x.cls, `${thingLabel(x.cls)} (${x.model.name})`])], (v) => set({ class: v }), t('This list grows when you add a model on the AI page.'))}
     {@render zone()}
@@ -290,23 +310,7 @@
       <div class="vn-field"><span class="ff-label">{t('Send as')}</span><p class="ff-note">{noChat(node, d)}</p></div>
     {/if}
     <button type="button" class="vn-btn vn-btn--soft ff-start" onclick={addAccount}>{#if node.type === 'zchat'}<QrCode />{accounts.length ? t('Sign in to another account') : t('Sign in to Zalo Chat')}{:else}<Plus />{node.type === 'tele' ? t('Add a Telegram bot') : t('Add a Zalo bot')}{/if}</button>
-    {#if account}
-      <div class="vn-field">
-        <span class="ff-label">{t('Send to')}</span>
-        {#if account.state === 'lost'}<p class="ff-note ff-warn">{noChat(node, d)}</p>{/if}
-        {#if account.chats.length}
-          <ul class="ff-cams">
-            <li><label><input type="checkbox" checked={!c.chats?.length} onchange={() => set({ chats: undefined })} /><span>{t('Every linked chat')}</span></label></li>
-            {#each [...account.chats, ...(c.chats ?? []).filter((x) => !account.chats.some((y) => y.id === x)).map((x) => ({ id: x, name: t('Removed chat') }))] as x (x.id)}
-              <li><label><input type="checkbox" checked={!!c.chats?.includes(x.id)} onchange={() => { const l = toggle(c.chats, x.id); set({ chats: l.length ? l : undefined }); }} /><span>{x.name || x.id}{#if x.name && node.type !== 'zchat'}<small>{x.id}</small>{/if}</span></label></li>
-            {/each}
-          </ul>
-        {:else}
-          <p class="ff-note">{noChat(node, d)}</p>
-        {/if}
-        <button type="button" class="vn-btn vn-btn--soft ff-start" onclick={() => (going = { provider: account.provider, id: account.id, again: account.state === 'lost' && node.type === 'zchat' })}>{#if account.state === 'lost' && node.type === 'zchat'}<QrCode />{t('Sign in again', { context: 'button' })}{:else}<Settings2 />{t('Change the chats')}{/if}</button>
-      </div>
-    {/if}
+    {@render recipients(node.type)}
     {@render words(t('Message'))}
     <label class="ff-check"><input type="checkbox" checked={!!c.picture} onchange={(e) => set({ picture: e.currentTarget.checked || undefined })} /><span>{t('Send the picture with it')}</span></label>
   {:else if node.type === 'notice'}

@@ -38,13 +38,14 @@ Read the message on the tile, or when adding the device:
 | Message | What to do |
 |---|---|
 | **Signal lost** | The camera or channel is offline on the recorder. Check the camera on the recorder. |
+| **This device encrypts its video.** | It uses a password of its own for the video. Click **Enter password**. See [Devices that encrypt their video](adding-devices.md#devices-that-encrypt-their-video). |
 | **Reconnecting…** | VNVR is retrying on its own; usually an unstable network. |
 | **The device sends no video.** | The device did not answer, or closed the video connection, several times in a row: it is overloaded, out of connections, or badly reached over the network. Close other apps that watch it, switch to **SD**, then restart the recorder or camera if that does not help. VNVR keeps trying. |
 | Wrong user name or password. | Enter the device account again (remove and add the device again). |
 | The device has locked this account. | Wait a few minutes and try again; many devices lock after a few wrong passwords. |
 | The device is not taking sign-ins through P2P at the moment. | The password may well be right. Wait a minute without trying again and again, then try once more. If it stays, add the device over the local network when you are on it, or send the report. |
 | Cannot connect to the device. | Check the address, the port, and that the computer is on the same network as the device. |
-| Only 1 camera of a recorder was found | VNVR could not read the list of channels, because the HTTP port did not answer. Look up the HTTP port in the network settings of the recorder (not port 37777), then open **Edit camera** and enter it in **Port**. |
+| Only 1 camera of a recorder was found | VNVR could not read the list of channels, because the HTTP port did not answer. Look up the HTTP port in the network settings of the recorder (not port 37777), then open **Edit camera** and enter it in **Port**. A recorder added **through the vendor cloud (P2P)** has no such field: turn off the redirect from HTTP to HTTPS in its network settings, then remove it and add it again. |
 | This device is not supported yet. | Try adding it as ONVIF, or by RTSP stream address. |
 
 More things to try:

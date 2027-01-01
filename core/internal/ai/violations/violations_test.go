@@ -143,7 +143,7 @@ func TestPrune(t *testing.T) {
 	if _, err := s.Get(ctx, a); !errors.Is(err, ErrNotFound) {
 		t.Fatal("old one kept")
 	}
-	if _, err := os.Stat(s.picturePath(a)); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(s.Dir, pictureName(a))); !os.IsNotExist(err) {
 		t.Fatal("old picture kept")
 	}
 	for _, id := range []int64{b, c} {

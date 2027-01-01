@@ -29,7 +29,7 @@ export interface GroupDialogTarget {
   /** Called with the new group's id (the edit form selects it). */
   oncreated?: (groupId: string) => void;
 }
-export type LiveStatus = 'connecting' | 'playing' | 'reconnecting' | 'offline' | 'login' | 'locked';
+export type LiveStatus = 'connecting' | 'playing' | 'reconnecting' | 'offline' | 'login' | 'locked' | 'sealed';
 export type SettingsTab = 'general' | 'devices' | 'recording' | 'storage' | 'notifications' | 'backup' | 'mcp' | 'installer' | 'audit' | 'about';
 
 export function settingsTabLabel(tab: SettingsTab): string {
@@ -60,7 +60,7 @@ export function settingsTabLabel(tab: SettingsTab): string {
 export type PlaybackSearch = 'objects' | 'color' | 'plate';
 export type HubTab = 'hub' | 'connect';
 /** AI page tabs. */
-export type AITab = 'overview' | 'cameras' | 'vehicles' | 'people';
+export type AITab = 'overview' | 'cameras' | 'plates' | 'vehicles' | 'people';
 /** Tabs of the AI page: models, the library, AI providers, what is encrypted. */
 export type ModelsTab = 'models' | 'library' | 'providers' | 'vault';
 export type AIPeopleTab = 'people' | 'review' | 'history' | 'cameras';
@@ -88,10 +88,11 @@ export interface Place {
   modelsTab: ModelsTab;
   maximized: ChannelKey | null;
   events: EventsView | null;
+  eventsTab: 'events' | 'outages';
   scroll: number;
 }
 
-const placeKey = (p: Place) => (p.page === 'ai' ? `ai/${p.aiTab}/${p.aiVehicleTab}/${p.aiPeopleTab}/${p.aiCamTab}` : p.page === 'models' ? `models/${p.modelsTab}` : p.page);
+const placeKey = (p: Place) => (p.page === 'ai' ? `ai/${p.aiTab}/${p.aiVehicleTab}/${p.aiPeopleTab}/${p.aiCamTab}` : p.page === 'models' ? `models/${p.modelsTab}` : p.page === 'events' ? `events/${p.eventsTab}` : p.page);
 
 class AppState {
   core: CoreClient | null = null;
@@ -205,6 +206,8 @@ class AppState {
   trail = $state.raw<Place[]>([]);
   /** The Events page's filter, kept so that Back shows the same list. */
   eventsView: EventsView | null = null;
+  /** The Events page: what cameras saw, or what was lost. */
+  eventsTab = $state<'events' | 'outages'>('events');
   /** Scroll position the page returned to should take (lib/keep-scroll.ts). */
   restoreScroll = 0;
 
@@ -219,6 +222,7 @@ class AppState {
       modelsTab: this.modelsTab,
       maximized: this.maximized,
       events: this.eventsView,
+      eventsTab: this.eventsTab,
       scroll: typeof document === 'undefined' ? 0 : (document.querySelector('[data-keep-scroll]')?.scrollTop ?? 0),
     };
   }
@@ -237,6 +241,7 @@ class AppState {
   goto(page: Page): void {
     this.trail = [];
     this.eventsView = null;
+    this.eventsTab = 'events';
     this.restoreScroll = 0;
     this.page = page;
   }
@@ -254,6 +259,7 @@ class AppState {
     this.modelsTab = p.modelsTab;
     this.maximized = p.maximized;
     this.eventsView = p.events;
+    this.eventsTab = p.eventsTab;
     this.restoreScroll = p.scroll;
     this.playbackAt = null;
     this.page = p.page;
@@ -1012,7 +1018,12 @@ class AppState {
   /** Opens the edit form of a device (Live list, tile, Settings). */
   openEditDevice(deviceId: string): void {
     const d = this.device(deviceId);
-    if (d && (!d.remote || !hubManageBlock(this.hub))) this.editDeviceId = deviceId;
+    if (d && this.canEditDevice(d)) this.editDeviceId = deviceId;
+  }
+
+  /** A device of a Hub is edited there, by who may manage it. */
+  canEditDevice(d: Device): boolean {
+    return !d.remote || !hubManageBlock(this.hub);
   }
 
   /** Opens the camera group dialog: rename a group, or make one (moving these cameras in). */

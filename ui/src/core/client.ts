@@ -48,6 +48,9 @@ import {
   type AISettings,
   type AISettingsPatch,
   type AlertCheck,
+  type Outage,
+  type OutageConfig,
+  type Outages,
   type AlertPart,
   type AlertScope,
   type StoredAlertRule,
@@ -102,6 +105,9 @@ import {
   type SeenRecentParams,
   type SeenScene,
   type AIPlatesRecentParams,
+  type PlateLogParams,
+  type PlateLogPage,
+  type PictureFolder,
   type AIPlatesRecentResult,
   type AIPlatesSearchParams,
   type AIPlateClassesResult,
@@ -494,6 +500,11 @@ export class CoreClient {
     return this.call('ai.plates.search', p);
   }
 
+  /** The plate log: every vehicle kept, of all cameras, filtered, newest first. */
+  plateLog(p: PlateLogParams): Promise<PlateLogPage> {
+    return this.call('ai.plates.log', p);
+  }
+
   /** Vehicles whose plates were read last, newest first. */
   recentPlates(p: AIPlatesRecentParams): Promise<AIPlatesRecentResult> {
     return this.call('ai.plates.recent', p);
@@ -698,6 +709,26 @@ export class CoreClient {
   /** The latest alert checks, newest first. */
   async alertsRecent(limit?: number): Promise<AlertCheck[]> {
     return (await this.call('alerts.recent', limit ? { limit } : {})).items ?? [];
+  }
+
+  /** What is lost now, and how it is watched. */
+  outages(): Promise<Outages> {
+    return this.call('outages.get', {});
+  }
+
+  /** A page of past outages, newest first. */
+  outageHistory(before?: number, limit = 50): Promise<{ items: Outage[]; more: boolean }> {
+    return this.call('outages.history', { limit, ...(before ? { before } : {}) });
+  }
+
+  setOutageConfig(c: OutageConfig): Promise<Outages> {
+    return this.call('outages.config.set', c);
+  }
+
+  onOutages(fn: () => void): () => void {
+    return this.transport.subscribe((n) => {
+      if (n.method === 'outages.changed') fn();
+    });
   }
 
   /** Starts (or retries) the one-time download of the AI files. */
@@ -1166,6 +1197,21 @@ export class CoreClient {
     return this.call('recording.folder.check', login ? { dir, login } : { dir });
   }
 
+  /** Where the pictures VNVR takes by itself go. */
+  pictureFolder(): Promise<PictureFolder> {
+    return this.call('storage.folder.get', {});
+  }
+
+  /** Chooses it; '' is the default folder. Pictures there already stay and are still shown. */
+  setPictureFolder(dir: string, login?: RecordingLogin): Promise<PictureFolder> {
+    return this.call('storage.folder.set', login ? { dir, login } : { dir });
+  }
+
+  /** Tries a folder for pictures; chooses nothing. */
+  checkPictureFolder(dir: string, login?: RecordingLogin): Promise<RecordingFolderCheck> {
+    return this.call('storage.folder.check', login ? { dir, login } : { dir });
+  }
+
   /** What pictures and recordings take; ask again while `measuring` or `clearing`. */
   storage(refresh = false): Promise<StorageInfo> {
     return this.call('storage.get', refresh ? { refresh } : {});
@@ -1314,6 +1360,11 @@ export class CoreClient {
   /** Changes the role of this computer, the relay or the Hub's name. */
   hubConfig(p: HubConfigSet): Promise<HubStatus> {
     return this.call('hub.config.set', p);
+  }
+
+  /** Tries and saves the owner's own Cloudflare TURN key; both '' remove it. */
+  setOwnTurn(keyId: string, token: string): Promise<HubStatus> {
+    return this.call('hub.turn.set', { keyId, token });
   }
 
   /** Opens pairing for one device; empty channels means every channel. */

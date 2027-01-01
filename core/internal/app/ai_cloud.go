@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"time"
 
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai"
@@ -68,11 +67,8 @@ func (a *App) beginCloudEvent(ctx context.Context, c ask.Check, jpg []byte, at t
 	if c.Zone != "" {
 		e.Zones = []string{c.Zone}
 	}
-	if a.d.EventDir != "" && os.MkdirAll(a.d.EventDir, 0o700) == nil {
-		path := a.eventSnapshotPath(e.ID)
-		if os.WriteFile(path+".tmp", jpg, 0o600) == nil && os.Rename(path+".tmp", path) == nil {
-			e.Snapshot = a.d.Store.SetEventSnapshot(ctx, e.ID) == nil
-		}
+	if a.d.EventDir != "" && a.writeEventPicture(e.ID, jpg) == nil {
+		e.Snapshot = a.d.Store.SetEventSnapshot(ctx, e.ID) == nil
 	}
 	a.publishEvent(e)
 	return e.ID

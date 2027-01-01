@@ -17,7 +17,7 @@
   import { app } from '../lib/app.svelte.ts';
   import { errorText } from '../lib/errors.ts';
   import { fitCells, keyOf, parseKey } from '../lib/wall.ts';
-  import { addDays, clampView, clock, dateOf, dayStart, DAY_MS, hhmm, seekTarget, spans, ticks, zoomView, type View } from '../lib/timeline.ts';
+  import { addDays, afterStop, clampView, clock, dateOf, dayStart, DAY_MS, hhmm, seekTarget, spans, ticks, zoomView, type View } from '../lib/timeline.ts';
   import { elapsed, savePicture, startClip as startClipFor, stopClip as stopClipHandle, type ClipHandle } from '../lib/snapshot.ts';
   import type { Channel, Codec, Device, DeviceEvent, LocalRecording, Recording, StreamKind } from '../core/index.ts';
   import { kindLabel } from '../lib/event-labels.ts';
@@ -62,7 +62,7 @@
       () => (localAvailable = true),
       () => {
         localAvailable = false;
-        if (source === 'local') source = 'nvr';
+        if (source === 'local' && !app.devices.some(hubFiles)) source = 'nvr';
       },
     );
   });
@@ -71,7 +71,9 @@
   $effect(() => {
     if (!localOnce) app.playbackSource = source;
   });
-  const canPick = (d: Device | undefined) => source === 'local' || canReplay(d);
+  /** Recordings on the computer of the Hub the device is seen through. */
+  const hubFiles = (d: Device | undefined) => !!d?.capabilities?.includes('computer-recordings');
+  const canPick = (d: Device | undefined) => (source === 'local' ? !d?.remote || hubFiles(d) : canReplay(d));
 
   /** The camera on screen cannot be replayed: said on its own black picture, never swapped for another camera. */
   const unsupported = (k: string) => !canPick(app.lookup(k).device);
@@ -98,6 +100,8 @@
   let active = $state<string | null>(first);
   let date = $state(dateOf(openAt ?? Date.now()));
   let pendingAt: number | null = openAt;
+  /** The moment on screen when the source is switched: played from the other one too, if it has it. */
+  let keepAt: number | null = null;
   /** The moment last asked for on a camera that could not play it. */
   let askedAt: number | null = null;
   let stream = $state<StreamKind>('main');
@@ -154,6 +158,8 @@
     report?: (() => string) | null;
     fallback?: '' | 'converted' | 'repaired' | 'sub' | 'compat' | 'none' | 'busy' | 'full';
     surface?: { frameJpeg(): string | null };
+    /** The Hub's files ran out for this camera (a gap, or the last one). */
+    ended?: boolean;
     /** Real position of a local file player. */
     pos?: number | null;
     /** The frame on screen when playback was paused (base64 JPEG): shown, still, while paused. */
@@ -163,6 +169,9 @@
   let tiles = $state<Record<string, TileState>>({});
 
   const group = $derived(keys.length > 1);
+  /** The cameras on screen belong to another Hub: its computer's files come as a video from there. */
+  const viaHub = $derived(keys.length > 0 && !!app.lookup(keys[0]).device?.remote);
+  const sourceChoice = $derived(viaHub ? keys.some((k) => hubFiles(app.lookup(k).device)) : localAvailable);
   const start = $derived(dayStart(date));
   const target = $derived(active ? parseKey(active) : null);
   const activeTile = $derived(active ? tiles[active] : undefined);
@@ -186,7 +195,7 @@
   let barW = $state(0);
   const marks = $derived(ticks(view));
   const zoomed = $derived(view.len < DAY_MS);
-  const localPos = $derived(source === 'local' ? (tiles[focus ?? active ?? keys[0] ?? '']?.pos ?? null) : null);
+  const localPos = $derived(source === 'local' && !viaHub ? (tiles[focus ?? active ?? keys[0] ?? '']?.pos ?? null) : null);
   const position = $derived(playStart ? (localPos ?? Date.parse(playStart) + (anyShown && playingSince ? (now - playingSince) * speed : 0)) : pausedAt);
   const isToday = $derived(date === dateOf(now));
   const speedOk = $derived(source === 'local' || keys.every((k) => canSpeed(app.lookup(k).device)));
@@ -215,6 +224,7 @@
 
   function pickSource(s: Source) {
     localOnce = false;
+    if (s !== source) keepAt = position;
     source = s;
   }
 
@@ -289,11 +299,16 @@
       ks.map((k) => {
         const tg = parseKey(k);
         // Not on a recorder, but this computer may have recorded it.
+        const remote = !!app.lookup(k).device?.remote;
+        const fromHub = () => app.core!.searchRecordings({ deviceId: tg.deviceId, channel: tg.channel, from: fromIso, to: toIso, source: 'computer' });
         const lookHere = () =>
-          app.core!.listLocalRecordings(tg.deviceId, tg.channel, fromIso, toIso).then((fs) => {
+          remote ? (hubFiles(app.lookup(k).device) ? fromHub().then((r) => { if (!cancelled && r.length) hasLocal = true; }, () => undefined) : Promise.resolve())
+          : app.core!.listLocalRecordings(tg.deviceId, tg.channel, fromIso, toIso).then((fs) => {
             if (!cancelled && fs.length) hasLocal = true;
           }, () => undefined);
         if (src === 'nvr' && unsupported(k)) return lookHere().then(() => [k, [] as Recording[]] as const);
+        if (src === 'local' && unsupported(k)) return Promise.resolve([k, [] as Recording[]] as const);
+        if (src === 'local' && remote) return fromHub().then((r) => [k, r] as const);
         if (src === 'local') {
           return app.core!.listLocalRecordings(tg.deviceId, tg.channel, fromIso, toIso).then((fs) => {
             files[k] = fs;
@@ -334,6 +349,12 @@
         }
         pendingAt = null;
         askedAt = null;
+        const same = keepAt;
+        keepAt = null;
+        if (same !== null && same >= from && same < from + DAY_MS && seekTarget([...all].sort((a, b) => Date.parse(a.start) - Date.parse(b.start)), same) !== null) {
+          play(same);
+          return;
+        }
         // Start near the end of what was recorded: the last minutes of the day.
         const last = all.reduce<number>((m, r) => Math.max(m, Date.parse(r.end)), 0);
         if (last) {
@@ -349,6 +370,15 @@
     };
   });
 
+  /** A video from the Hub's files stopped: at a gap the rest goes on after it, once no camera on screen plays. */
+  function onEnded(k: string) {
+    if (tiles[k]) tiles[k].ended = true;
+    if (!playStart || keys.some((x) => tiles[x]?.shown && !tiles[x].ended)) return;
+    const next = afterStop(allRecordings, Date.parse(playStart), position ?? 0);
+    if (next !== null) play(next);
+    else togglePause();
+  }
+
   function play(at: number) {
     const s = seekTarget(allRecordings.length ? allRecordings : recordings, at);
     if (s === null) return;
@@ -358,6 +388,7 @@
     pausedAt = null;
     for (const k of keys) if (tiles[k]) {
       tiles[k].shown = false;
+      tiles[k].ended = false;
       tiles[k].pos = null;
       tiles[k].still = null;
     }
@@ -474,7 +505,7 @@
     if (tg && data) await savePicture(tg.deviceId, tg.channel, data);
   }
   async function startClip() {
-    if (source === 'local') return; // already recorded here
+    if (source === 'local' && !viaHub) return; // already recorded here
     const tr = activeTile?.track;
     if (!tr || clip) return;
     clip = await startClipFor(tr);
@@ -590,10 +621,10 @@
       <span class="app-spacer"></span>
       <button class="vn-btn vn-btn--sm" class:vn-btn--primary={aiOpen} aria-pressed={aiOpen} onclick={() => (aiOpen = !aiOpen)} title={t('Find people and vehicles in the recordings')}><ScanSearch size={14} />{t('Search with AI')}</button>
       {#if position !== null}<span class="app-pb__clock">{clock(position)}{#if speed > 1}<em> ×{speed}</em>{/if}</span>{/if}
-      {#if localAvailable}
+      {#if sourceChoice}
         <div class="vn-seg" role="group" aria-label={t('Recordings from')}>
           <button aria-pressed={source === 'nvr'} onclick={() => pickSource('nvr')} title={t('Recordings kept by the recorder')}>{t('Recorder')}</button>
-          <button aria-pressed={source === 'local'} onclick={() => pickSource('local')} title={t('Recordings kept on this computer')}>{t('This computer')}</button>
+          <button aria-pressed={source === 'local'} onclick={() => pickSource('local')} title={viaHub ? t('Recordings kept on the computer of the Hub') : t('Recordings kept on this computer')}>{t('This computer')}</button>
         </div>
       {/if}
       {#if source === 'nvr'}
@@ -627,7 +658,7 @@
               >
                 {#if !playStart}
                   {#if ts.still}<img class="app-pb__still" style:transform={ts.zoom.css} src="data:image/jpeg;base64,{ts.still}" alt="" />{/if}
-                {:else if source === 'local'}
+                {:else if source === 'local' && !viaHub}
                   {#key playStart}
                     <LocalVideo zoom={ts.zoom} bind:this={ts.surface} files={localFiles[k] ?? []} startAt={playStart} {speed} bind:status={ts.status} bind:shown={ts.shown} bind:position={ts.pos} />
                   {/key}
@@ -635,7 +666,7 @@
                   <div data-theme="dark" class="vn-tile__state">{@render unsupportedNote(k)}</div>
                 {:else}
                   {#key `${playStart}|${stream}|${speed}`}
-                    <VideoSurface zoom={ts.zoom} bind:this={ts.surface} deviceId={tg.deviceId} channel={tg.channel} {stream} {speed} playbackStart={playStart} bind:status={ts.status} bind:codec={ts.codec} bind:kbps={ts.kbps} bind:track={ts.track} bind:shown={ts.shown} bind:failed={ts.failed} bind:report={ts.report} bind:fallback={ts.fallback} />
+                    <VideoSurface zoom={ts.zoom} bind:this={ts.surface} deviceId={tg.deviceId} channel={tg.channel} {stream} {speed} playbackStart={playStart} from={source === 'local' ? 'computer' : undefined} onended={() => onEnded(k)} bind:status={ts.status} bind:codec={ts.codec} bind:kbps={ts.kbps} bind:track={ts.track} bind:shown={ts.shown} bind:failed={ts.failed} bind:report={ts.report} bind:fallback={ts.fallback} />
                   {/key}
                 {/if}
                 {#if playStart && !ts.shown && !ts.failed && !unsupported(k)}
@@ -697,7 +728,7 @@
         {#if clip}
           <button class="app-pb__btn--rec" onclick={stopClip} title={t('Stop recording')} aria-label={t('Stop recording')}><Square /></button>
         {:else}
-          <button class="app-pb__btn--record" onclick={startClip} disabled={source === 'local' || !activeTile?.track || !activeTile?.shown} title={source === 'local' ? t('Already recorded on this computer') : t('Record from here')} aria-label={t('Record from here')}><Circle /></button>
+          <button class="app-pb__btn--record" onclick={startClip} disabled={(source === 'local' && !viaHub) || !activeTile?.track || !activeTile?.shown} title={source === 'local' && !viaHub ? t('Already recorded on this computer') : t('Record from here')} aria-label={t('Record from here')}><Circle /></button>
         {/if}
         {#if clip}<span class="app-pb__rec-chip"><span class="app-pb__rec-dot"></span>{elapsed(now - clip.at)}</span>{/if}
       </div>

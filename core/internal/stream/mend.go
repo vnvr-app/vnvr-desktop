@@ -5,7 +5,9 @@ package stream
 //   - the slices of a picture glued into one NAL unit with Annex B start codes
 //     between them, which go2rtc passes on as one unit;
 //   - no SPS and PPS when the connection is set up. go2rtc then declares made-up
-//     ones, and the real ones come with the first picture only.
+//     ones, and the real ones come with the first picture only;
+//   - a good SPS when the connection is set up, and an unreadable one with
+//     every picture, which then takes the place of the good one.
 //
 // The decoder in a graphics chip, and with it a webview or the AI's ffmpeg,
 // gives no picture at all. Both are faults of the packing, not of the video:
@@ -16,6 +18,7 @@ import (
 	"context"
 	"encoding/binary"
 	"io"
+	"iter"
 	"slices"
 	"sync/atomic"
 )
@@ -36,6 +39,10 @@ type mender struct {
 	head  []byte   // the init segment, waiting for the first picture
 	queue [][]byte // what came after it
 	moof  []byte
+	// declared: the init segment has real parameters of the camera's.
+	declared bool
+	// broken: the last SPS beside a picture was unreadable.
+	broken bool
 	// found: there was something to put right.
 	found atomic.Bool
 }
@@ -50,6 +57,7 @@ func (m *mender) box(b []byte) [][]byte {
 		return nil
 	case "moov":
 		m.video = h264Track(x)
+		m.declared = declaresReal(x)
 		init := slices.Concat(m.ftyp, b)
 		m.ftyp = nil
 		if m.video == 0 {
@@ -67,6 +75,7 @@ func (m *mender) box(b []byte) [][]byte {
 		video := m.video != 0 && len(moof) >= 8 && fragmentTrack(moof) == m.video
 		if video {
 			moof, b = m.split(moof, b)
+			moof, b = m.strip(moof, b)
 			if m.head != nil {
 				if h, ok := declare(m.head, b[8:]); ok {
 					m.head = h
@@ -172,6 +181,11 @@ func (m *mender) split(moof, mdat []byte) (_, _ []byte) {
 	if n <= units {
 		return moof, mdat
 	}
+	return m.repacked(moof, mdat, out)
+}
+
+// repacked is the fragment with out as its mdat.
+func (m *mender) repacked(moof, mdat, out []byte) (_, _ []byte) {
 	if len(out) != len(mdat) {
 		var ok bool
 		if moof, ok = resized(moof, uint32(len(mdat)-8), uint32(len(out)-8)); !ok {
@@ -181,6 +195,89 @@ func (m *mender) split(moof, mdat []byte) (_, _ []byte) {
 	}
 	m.found.Store(true)
 	return moof, out
+}
+
+// strip leaves out the parameters beside a picture when their SPS cannot be
+// read and the init segment has good ones: those then stay in force.
+func (m *mender) strip(moof, mdat []byte) (_, _ []byte) {
+	if !m.declared {
+		return moof, mdat
+	}
+	parameters := false
+	for u := range nalUnits(mdat[8:]) {
+		switch u[0] & 0x1f {
+		case nalSPS:
+			parameters = true
+			m.broken = !readableSPS(u)
+		case nalPPS:
+			parameters = true
+		}
+	}
+	if !parameters || !m.broken {
+		return moof, mdat
+	}
+	out := bytes.Clone(mdat[:8])
+	size := 0
+	for u := range nalUnits(mdat[8:]) {
+		size += 4 + len(u)
+		if t := u[0] & 0x1f; t != nalSPS && t != nalPPS {
+			out = binary.BigEndian.AppendUint32(out, uint32(len(u)))
+			out = append(out, u...)
+		}
+	}
+	// Not whole units to the end, or nothing but parameters: not ours to judge.
+	if size != len(mdat)-8 || len(out) == 8 {
+		return moof, mdat
+	}
+	return m.repacked(moof, mdat, out)
+}
+
+// nalUnits goes through the units of a sample, as far as they are whole.
+func nalUnits(sample []byte) iter.Seq[[]byte] {
+	return func(yield func([]byte) bool) {
+		for len(sample) > 4 {
+			n := int(binary.BigEndian.Uint32(sample))
+			if n <= 0 || n > len(sample)-4 || !yield(sample[4:4+n]) {
+				return
+			}
+			sample = sample[4+n:]
+		}
+	}
+}
+
+// The H.264 profiles there are; a webview refuses a stream with another one
+// ("Unrecognized video codec profile").
+var profiles = []byte{66, 77, 88, 100, 110, 122, 244, 118, 128, 83, 86}
+
+func readableSPS(sps []byte) bool {
+	return len(sps) >= 4 && len(sps) <= 1024 && slices.Contains(profiles, sps[1])
+}
+
+// go2rtcSPS is what go2rtc declares for a camera that sent no SPS.
+var go2rtcSPS = []byte{0x67, 0x42, 0x00, 0x0a, 0xf8, 0x41, 0xa2}
+
+// declaresReal: the init segment holds a readable SPS that is the camera's own.
+func declaresReal(moov box) bool {
+	for _, x := range boxes(moov.body()) {
+		if x.typ != "trak" {
+			continue
+		}
+		path := inTrak(x)
+		if path == nil {
+			continue
+		}
+		conf := path[len(path)-1].body()
+		if len(conf) < 8 || conf[5]&0x1f == 0 {
+			return false
+		}
+		n := int(binary.BigEndian.Uint16(conf[6:]))
+		if len(conf) < 8+n+1 || conf[8+n] == 0 { // no PPS
+			return false
+		}
+		sps := conf[8 : 8+n]
+		return readableSPS(sps) && !bytes.Equal(sps, go2rtcSPS)
+	}
+	return false
 }
 
 // nalStart: a header byte that begins a slice, parameters or the like.
@@ -258,21 +355,17 @@ func h264Track(moov box) uint32 {
 // false: they are there already, or the picture has none.
 func declare(init, sample []byte) ([]byte, bool) {
 	var sps, pps []byte
-	for len(sample) > 4 {
-		n := int(binary.BigEndian.Uint32(sample))
-		if n <= 0 || n > len(sample)-4 {
-			break
-		}
-		u := sample[4 : 4+n]
-		sample = sample[4+n:]
+	for u := range nalUnits(sample) {
 		switch u[0] & 0x1f {
 		case nalSPS:
-			sps = u
+			if readableSPS(u) {
+				sps = u
+			}
 		case nalPPS:
 			pps = u
 		}
 	}
-	if len(sps) < 4 || len(sps) > 1024 || len(pps) == 0 || len(pps) > 1024 {
+	if sps == nil || len(pps) == 0 || len(pps) > 1024 {
 		return init, false
 	}
 	conf := []byte{1, sps[1], sps[2], sps[3], 0xff, 0xe1}

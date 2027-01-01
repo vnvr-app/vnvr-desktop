@@ -37,6 +37,9 @@ export interface DeviceInfo {
   noApi?: boolean;
   /** Channels the user removed; the channel list leaves them out. */
   removed?: number[];
+  /** Whether the device encrypts its video: its password fits ('open'), is not
+   *  known, is wrong, or the kind of encryption cannot be opened ('foreign'). */
+  videoLock?: '' | 'open' | 'needed' | 'wrong' | 'foreign';
 }
 
 export interface Device {
@@ -237,6 +240,11 @@ export interface AddDeviceParams {
   groupId?: string;
   /** How the form was filled, for the camera report. */
   source?: 'scan' | 'manual' | 'qr';
+  /** Password of the device's stream encryption. */
+  videoKey?: string;
+  /** Fail with VideoKey when the video is encrypted and videoKey is missing;
+   *  otherwise the device is added and its video stays shut. */
+  askVideoKey?: boolean;
 }
 
 /** webcams.list: the cameras of this computer. */
@@ -361,8 +369,12 @@ export interface RecordingsSearchParams {
   channel: number;
   from: string;
   to: string;
+  /** 'computer': recorded by VNVR on the computer the device is on, not by the recorder. */
+  source?: 'recorder' | 'computer';
 }
 export interface PlaybackOpenParams extends LiveOpenParams {
+  /** As in RecordingsSearchParams. */
+  source?: 'recorder' | 'computer';
   /** RFC 3339 instant to start from. */
   start: string;
   /** 1 (default), 2, 4 or 8; only for devices with the 'speed' capability. */
@@ -515,6 +527,65 @@ export interface AlertCheck {
   kind: EventKind;
   source?: 'ai' | 'device';
   result: AlertResult;
+}
+
+/** What was lost (docs/reference/local-rpc.md, outages.*). */
+export type OutageKind = 'device' | 'camera' | 'recording' | 'diskFull' | 'diskAway' | 'vnvr';
+/** ok; failing: lost, not for long enough yet; lost; unknown; off: not watched; skipped: cannot be watched, or not now. */
+export type OutageState = 'ok' | 'failing' | 'lost' | 'unknown' | 'off' | 'skipped';
+export interface OutageCamera {
+  channel: number;
+  name: string;
+  state: OutageState;
+  since?: string;
+  unstable?: boolean;
+}
+export interface OutageDevice {
+  id: string;
+  name: string;
+  state: OutageState;
+  since?: string;
+  unstable?: boolean;
+  /** It answers, but this login may not read its cameras. */
+  refused?: boolean;
+  /** Empty for a single camera. */
+  cameras: OutageCamera[];
+}
+/** One line of the history; no end: still lost. */
+export interface Outage {
+  id: number;
+  kind: OutageKind;
+  deviceId?: string;
+  channel?: number;
+  /** Names as they were then. */
+  device?: string;
+  camera?: string;
+  cameras?: number;
+  start: string;
+  end?: string;
+  /** Why it ended without coming back (removed, off), or why VNVR did not run (stopped, sleep). */
+  reason?: 'removed' | 'off' | 'stopped' | 'sleep';
+}
+/** A chat linked to an account of Settings, Notifications, or the webhook (account "webhook", no chat). */
+export interface OutageTarget {
+  account: string;
+  chat?: string;
+}
+export interface OutageConfig {
+  enabled: boolean;
+  /** 60 to 3600. */
+  waitSec: number;
+  send: boolean;
+  /** Who gets the messages; at least one while send is on. */
+  to: OutageTarget[];
+  quietStart?: string;
+  quietEnd?: string;
+  offDevices: string[];
+  offCameras: { deviceId: string; channel: number }[];
+}
+export interface Outages {
+  config: OutageConfig;
+  status: { checked?: string; devices: OutageDevice[]; other: Outage[] };
 }
 
 /** State of VNVR's own detection on this computer (docs/reference/ai-detectors.md). */
@@ -842,6 +913,21 @@ export interface StorageClear extends StorageTotal {
   error?: string;
 }
 /** What pictures and recordings take on this computer: the last measurement. */
+/** Where the pictures VNVR takes by itself go. */
+export interface PictureFolder {
+  /** Chosen; empty: defaultDir. */
+  dir: string;
+  defaultDir: string;
+  /** Where new ones go now: defaultDir while `dir` is offline. */
+  inUse: string;
+  offline?: boolean;
+  network?: boolean;
+  free: number;
+  total: number;
+  /** Folders used before that do not answer: their pictures cannot be shown. */
+  away?: string[];
+}
+
 export interface StorageInfo {
   /** Measuring runs on its own: ask again until it is done. */
   measuring: boolean;
@@ -1149,6 +1235,7 @@ export interface Methods {
   'ai.seen.recent': [SeenRecentParams, { seen: SeenObject[]; more?: boolean }];
   'ai.plates.search': [AIPlatesSearchParams, AIPlatesSearchResult];
   'ai.plates.recent': [AIPlatesRecentParams, AIPlatesRecentResult];
+  'ai.plates.log': [PlateLogParams, PlateLogPage];
   'ai.plates.classes.get': [Record<string, never>, AIPlateClassesResult];
   'ai.plates.classes.set': [PlateClasses, AIPlateClassesResult];
   'ai.people.list': [Record<string, never>, PeopleList];
@@ -1264,6 +1351,9 @@ export interface Methods {
   'recording.config.set': [RecordingConfigPatch, RecordingConfig];
   'recording.folder.check': [{ dir: string; login?: RecordingLogin }, RecordingFolderCheck];
   'storage.get': [{ refresh?: boolean }, StorageInfo];
+  'storage.folder.get': [Record<string, never>, PictureFolder];
+  'storage.folder.set': [{ dir: string; login?: RecordingLogin }, PictureFolder];
+  'storage.folder.check': [{ dir: string; login?: RecordingLogin }, RecordingFolderCheck];
   'storage.pictures.clear': [{ kinds: PictureKind[]; before: string }, StorageInfo];
   'recording.settings.get': [{ deviceId: string; channel: number }, LocalRecordingSettings];
   'recording.settings.set': [{ deviceId: string; channel: number; enabled: boolean } & LocalRecordingPatch, LocalRecordingSettings];
@@ -1285,8 +1375,12 @@ export interface Methods {
   'alerts.rules.list': [Record<string, never>, { rules: StoredAlertRule[] }];
   'alerts.rules.set': [{ deviceId: string; channel: number; scope: AlertScope; part: AlertPart | null }, { rules: StoredAlertRule[] }];
   'alerts.recent': [{ limit?: number }, { items: AlertCheck[] }];
+  'outages.get': [Record<string, never>, Outages];
+  'outages.history': [{ before?: number; limit?: number }, { items: Outage[]; more: boolean }];
+  'outages.config.set': [OutageConfig, Outages];
   'hub.status': [Record<string, never>, HubStatus];
   'hub.config.set': [HubConfigSet, HubStatus];
+  'hub.turn.set': [{ keyId: string; token: string }, HubStatus];
   'hub.pair.start': [{ role: HubRole; channels?: HubChan[] }, PairingState];
   'hub.pair.confirm': [{ accept: boolean }, Record<string, never>];
   'hub.pair.cancel': [Record<string, never>, Record<string, never>];
@@ -1579,6 +1673,7 @@ export interface Notifications {
   'devices.follow': FollowState;
   notification: { item: NoticeItem; unread: number };
   'notifications.changed': { unread: number };
+  'outages.changed': undefined;
 }
 export type Notification =
   | { method: 'devices.changed'; params?: undefined }
@@ -1605,6 +1700,7 @@ export type Notification =
   | { method: 'devices.follow'; params: FollowState }
   | { method: 'notification'; params: { item: NoticeItem; unread: number } }
   | { method: 'notifications.changed'; params: { unread: number } }
+  | { method: 'outages.changed'; params?: undefined }
   | { method: 'ai.result'; params: { jobId: string; appearance: Appearance } }
   | { method: 'ai.scan.progress'; params: ScanProgress }
   | { method: 'ai.lab.progress'; params: AILabStatus }
@@ -1625,6 +1721,8 @@ export const ErrorCode = {
   DeviceLocked: 1102,
   Unreachable: 1103,
   Unsupported: 1104,
+  /** The device encrypts its video; the password for it is missing or wrong. */
+  VideoKey: 1105,
   Invalid: 1200,
   /** Not from the core: the UI could not reach it (shell or transport error). */
   CoreUnavailable: -1,
@@ -1668,6 +1766,8 @@ export interface HubStatus {
   remote?: RemoteHub;
   /** Other VNVR on the local network can find this Hub (on unless turned off). */
   discoverable: boolean;
+  /** The owner's own Cloudflare TURN key; its token never comes back from the core. */
+  ownTurn?: OwnTurn;
 }
 
 /** Plan as the relay reports it ('' = unknown: relay offline or older). */
@@ -1717,6 +1817,12 @@ export interface CloudLicence {
   turnSessions: number;
   expires: string;
   status: LicenceStatus;
+}
+
+export interface OwnTurn {
+  keyId: string;
+  /** How the last request to Cloudflare went; absent before the first. */
+  state?: 'ok' | 'refused' | 'unreachable';
 }
 
 export interface HubConfigSet {
@@ -1837,6 +1943,8 @@ export interface DeviceUpdate {
   serial?: string;
   /** Moves a camera into a group; '' takes it out. */
   groupId?: string;
+  /** Password of the device's stream encryption, tried on the video first. */
+  videoKey?: string;
 }
 
 export interface DeviceTime {
@@ -2348,6 +2456,52 @@ export interface AIPlatesRecentParams {
   before?: number;
   readOnly?: boolean;
   limit?: number;
+}
+/** ai.plates.log: every vehicle kept (30 days) of all cameras; each field narrows it. */
+export interface PlateLogFilter {
+  /** Any part of the plate, or a pattern with ? and *. */
+  text?: string;
+  /** Also plates that are nearly the text (look-alike or one wrong character). */
+  near?: boolean;
+  status?: 'read' | 'unread';
+  deviceId?: string;
+  channel?: number;
+  class?: string;
+  from?: string;
+  to?: string;
+  /** "HH:MM", the same part of every day; over midnight when fromTime is later. */
+  fromTime?: string;
+  toTime?: string;
+  /** In the vehicle list, or not. */
+  list?: 'yes' | 'no';
+  /** A group of the vehicle list. */
+  group?: string;
+}
+export interface PlateLogParams extends PlateLogFilter {
+  offset?: number;
+  /** 1–200, default 50. */
+  limit?: number;
+}
+export interface PlateLogHit extends PlateHit {
+  /** Its plate is in the vehicle list, under this name and group. */
+  listed?: boolean;
+  vehicleName?: string;
+  group?: string;
+}
+/** Everything kept, whatever the filters. */
+export interface PlateLogCounts {
+  total: number;
+  today: number;
+  read: number;
+  unread: number;
+  listed: number;
+}
+export interface PlateLogPage {
+  /** Newest first. */
+  plates: PlateLogHit[];
+  /** How many match the filters. */
+  total: number;
+  counts: PlateLogCounts;
 }
 export interface AIPlatesRecentResult {
   plates: PlateHit[];
@@ -3079,7 +3233,7 @@ export interface FlowCfg {
   object?: boolean;
   /** Senders, and alarm of Start: the identity. Empty: the bot an older version had. */
   identity?: string;
-  /** Empty: every linked chat. */
+  /** Who gets the message, or with alarm is told of a failure. Empty: nobody, and the scenario cannot be turned on. */
   chats?: string[];
   /** May hold {camera} {time} {person} {plate} {answer} {reply} {status} {data}. */
   text?: string;

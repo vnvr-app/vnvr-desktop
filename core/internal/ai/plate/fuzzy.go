@@ -143,6 +143,19 @@ type Query struct {
 	MaxDistance float64
 }
 
+// normalizePattern is Normalize that keeps ? and *.
+func normalizePattern(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r == '?' || r == '*' {
+			b.WriteRune(r)
+		} else {
+			b.WriteString(Normalize(string(r)))
+		}
+	}
+	return b.String()
+}
+
 // Check normalises q and fills its defaults; it reports whether q can
 // match anything.
 func (q *Query) Check() bool {
@@ -150,15 +163,7 @@ func (q *Query) Check() bool {
 		q.Mode = ModeFuzzy
 	}
 	if q.Mode == ModePattern {
-		var b strings.Builder
-		for _, r := range q.Text {
-			if r == '?' || r == '*' {
-				b.WriteRune(r)
-			} else {
-				b.WriteString(Normalize(string(r)))
-			}
-		}
-		q.Text = b.String()
+		q.Text = normalizePattern(q.Text)
 	} else {
 		q.Text = Normalize(q.Text)
 	}

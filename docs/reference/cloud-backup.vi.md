@@ -34,7 +34,7 @@ Cài đặt › Sao lưu › Sao lưu bản ghi gửi clip sự kiện và, nế
 - **Hàng đợi:** nằm trong cơ sở dữ liệu nên còn nguyên sau khi khởi động lại. Clip và bản ghi có hàng riêng. Dịch vụ nào cho phép thì tải tiếp từ chỗ dừng; WebDAV gửi lại cả file. Mất kết nối thì chờ từ 10 giây tới 15 phút giữa các lần thử.
 - **Tốc độ:** giới hạn theo Mbps (10 nếu không đổi), giảm thêm khi có người xem qua Hub. Việc ghi hình không bao giờ chờ tải lên.
 - **Dọn file cũ:** theo số ngày, dung lượng hoặc cả hai. Chỉ xóa file của chính bản cài này đã chắc chắn lên kho, sau khi đã kiểm file mới đúng kích thước. Trên Google Drive, file bị xóa hẳn vì thùng rác vẫn chiếm dung lượng.
-- **Mã hóa:** tắt trừ khi người dùng chọn, để app của kho mở được video. Khi bật, file được mã hóa bằng age (`.mp4.age` trong `encrypted/`) theo khóa của bản cài, tên camera trong tên file cũng được mã hóa. Khóa nằm cạnh các file với tên `vnvr-key.age`, khóa bằng mật khẩu của người dùng, và có trong bản sao lưu cấu hình.
+- **Mã hóa:** tắt trừ khi người dùng chọn, để app của kho mở được video. Khi bật, file được mã hóa bằng age (`.mp4.age` trong `encrypted/`) theo khóa của bản cài, tên camera trong tên file cũng được mã hóa. Khóa nằm cạnh các file với tên `vnvr-key-<dấu của khóa>.age`, khóa bằng mật khẩu của người dùng, và có trong bản sao lưu cấu hình. Khi khôi phục, các khóa máy này đã có vẫn được giữ: thư mục khi đó có thể có hai file khóa, mỗi file một mật khẩu.
 - **Máy khác:** kết nối kho rồi bấm *Quét lại kho lưu trữ*. File mã hóa của máy chưa được khôi phục cần mật khẩu của máy đó. File của bản cài khác xem được nhưng không xóa được.
 
 | Dịch vụ | Cách tải lên | Khi bị đứt |

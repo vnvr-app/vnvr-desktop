@@ -20,6 +20,16 @@ export const isCloudMessage = (m: string): boolean => CLOUD_MESSAGES.has(m);
 // The core's other sentences that say more than their code does.
 const RTSP_DIGEST = 'The camera only accepts SHA-256 sign-in for video, which VNVR cannot play yet. In the camera\'s settings, set RTSP authentication to MD5 (digest), then try again.';
 
+/** The video is encrypted in a way no password opens (core app.go). */
+export const VIDEO_FOREIGN = "This device encrypts its video in a way VNVR cannot open. Turn that encryption off in the device's settings.";
+const UNSUPPORTED_MESSAGES = new Set([RTSP_DIGEST, VIDEO_FOREIGN, 'The recorder refused the request for recordings. Check that this account may play back recordings, then try again.']);
+
+/** The device encrypts its video and VNVR cannot open it as things stand. */
+export function isSealed(e: unknown): boolean {
+  const err = RpcError.from(e);
+  return err.code === ErrorCode.VideoKey || err.message === VIDEO_FOREIGN;
+}
+
 // Why a recording folder was refused (core app/recording.go).
 const FOLDER_MESSAGES = new Set([
   'The folder with this recording is not connected.',
@@ -90,7 +100,7 @@ export function errorText(e: unknown): string {
       if (CLOUD_MESSAGES.has(err.message)) return t(err.message);
       return t('Cannot connect to the device. Check the address and that it is on this network.');
     case ErrorCode.Unsupported:
-      if (err.message === RTSP_DIGEST) return t(err.message);
+      if (UNSUPPORTED_MESSAGES.has(err.message)) return t(err.message);
       return t('This device is not supported yet.');
     case ErrorCode.Invalid:
       // "Missing or not valid" would send the person looking for an empty field.

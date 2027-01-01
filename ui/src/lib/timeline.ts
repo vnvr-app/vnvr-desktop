@@ -90,6 +90,24 @@ export function seekTarget(recs: readonly Recording[], at: number): number | nul
   return null;
 }
 
+/** A shorter gap than this between recordings plays through. */
+const JOIN_MS = 2500;
+
+/**
+ * Where to go on when a replay that began at `from` stopped at about `at`:
+ * the start of the next recording, `at` itself when it broke off before the
+ * recording's end, or null at the end of the last one. recs in time order.
+ */
+export function afterStop(recs: readonly Recording[], from: number, at: number): number | null {
+  let end = from;
+  for (const r of recs) {
+    const s = Date.parse(r.start);
+    if (s <= end + JOIN_MS) end = Math.max(end, Date.parse(r.end));
+    else return at < end - 10_000 ? at : s;
+  }
+  return at < end - 10_000 ? at : null;
+}
+
 /** HH:MM of a local time. */
 export function hhmm(ms: number): string {
   const d = new Date(ms);

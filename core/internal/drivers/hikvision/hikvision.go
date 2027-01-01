@@ -290,6 +290,20 @@ type responseStatus struct {
 	UnlockTime    int    `xml:"unlockTime"`
 }
 
+// reason is the device's own word for a refusal, safe to log.
+func (rs responseStatus) reason() string {
+	s := strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {
+			return r
+		}
+		return -1
+	}, rs.SubStatusCode)
+	if s == "" {
+		return "no reason given"
+	}
+	return s[:min(len(s), 40)]
+}
+
 // check maps an ISAPI HTTP status to the driver errors.
 func check(r *httpauth.Response) error {
 	if r.Status >= 200 && r.Status < 300 {
@@ -320,7 +334,7 @@ func check(r *httpauth.Response) error {
 			return drivers.ErrUnsupported
 		}
 	}
-	return fmt.Errorf("hikvision: unexpected HTTP status %d", r.Status)
+	return fmt.Errorf("hikvision: %w: HTTP status %d, %s", drivers.ErrRefused, r.Status, rs.reason())
 }
 
 func isTrue(s string) bool { return strings.EqualFold(strings.TrimSpace(s), "true") }

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -218,9 +217,16 @@ func (a *App) wantsEventSnapshot(e model.Event) bool {
 	return true
 }
 
-// EventSnapshotPath is where the picture of event id is kept.
-func (a *App) eventSnapshotPath(id int64) string {
-	return filepath.Join(a.d.EventDir, fmt.Sprintf("%d.jpg", id))
+func (a *App) writeEventPicture(id int64, jpg []byte) error {
+	return a.d.Pictures.Write(a.d.EventDir, fmt.Sprintf("%d.jpg", id), jpg)
+}
+
+// eventPicture reads the stored picture of event id.
+func (a *App) eventPicture(id int64) ([]byte, error) {
+	if a.d.EventDir == "" {
+		return nil, os.ErrNotExist
+	}
+	return a.d.Pictures.Read(a.d.EventDir, fmt.Sprintf("%d.jpg", id))
 }
 
 // captureEventSnapshot asks the device for a picture of the event's channel
@@ -243,16 +249,7 @@ func (a *App) captureEventSnapshot(e model.Event) {
 		a.log.Debug("events: no picture", "device", e.DeviceID, "channel", e.Channel, "err", errText(err))
 		return
 	}
-	if err := os.MkdirAll(a.d.EventDir, 0o700); err != nil {
-		return
-	}
-	path := a.eventSnapshotPath(e.ID)
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, img, 0o600); err != nil {
-		return
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
+	if err := a.writeEventPicture(e.ID, img); err != nil {
 		return
 	}
 	if err := a.d.Store.SetEventSnapshot(ctx, e.ID); err != nil {
@@ -283,10 +280,10 @@ func (a *App) eventsSnapshot(ctx context.Context, _ *rpc.Session, raw json.RawMe
 	if err != nil {
 		return nil, mapErr(err)
 	}
-	if !e.Snapshot || a.d.EventDir == "" {
+	if !e.Snapshot {
 		return nil, rpc.NewError(rpc.CodeNotFound, "No picture for this event")
 	}
-	img, err := os.ReadFile(a.eventSnapshotPath(e.ID))
+	img, err := a.eventPicture(e.ID)
 	if err != nil {
 		return nil, rpc.NewError(rpc.CodeNotFound, "No picture for this event")
 	}
@@ -302,16 +299,7 @@ func (a *App) pruneEventPictures() {
 	if a.d.EventDir == "" {
 		return
 	}
-	ents, err := os.ReadDir(a.d.EventDir)
-	if err != nil {
-		return
-	}
-	cut := time.Now().Add(-eventRetention - 24*time.Hour)
-	for _, de := range ents {
-		if fi, err := de.Info(); err == nil && fi.ModTime().Before(cut) {
-			_ = os.Remove(filepath.Join(a.d.EventDir, de.Name()))
-		}
-	}
+	a.d.Pictures.RemoveOlder(a.d.EventDir, time.Now().Add(-eventRetention-24*time.Hour))
 }
 
 func (a *App) eventsList(ctx context.Context, _ *rpc.Session, raw json.RawMessage) (any, error) {

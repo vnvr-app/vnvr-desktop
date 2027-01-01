@@ -2,6 +2,8 @@ package offsite
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"time"
 	"unicode"
 
@@ -40,6 +44,18 @@ var (
 	errBadCopy  = errors.New("the uploaded file is missing or incomplete")
 )
 
+// localError is a file of this computer that cannot be read or written. It
+// says nothing about the line or the storage: the next file may go.
+type localError struct{ error }
+
+func (e localError) Unwrap() error { return e.error }
+
+// sentFile is on the storage.
+type sentFile struct {
+	File
+	target string
+}
+
 func seconds(n int) time.Duration { return time.Duration(n) * time.Second }
 
 // lane sends the files of one kind, one at a time. Clips have a lane of
@@ -63,6 +79,14 @@ func (s *Service) lane(ctx context.Context, kind string) {
 			if err != nil {
 				wait = time.Hour // until a connection is made
 				break
+			}
+			s.mu.Lock()
+			done, again := s.unsaved[kind]
+			s.mu.Unlock()
+			if again {
+				if !s.saveSent(context.WithoutCancel(ctx), done) {
+					continue // blocked for a while
+				}
 			}
 			me, err := s.o.Install()
 			if err == nil && adopted != tgt {
@@ -105,15 +129,15 @@ func (s *Service) sendOne(ctx context.Context, c Config, o remote.Objects, me, t
 	s.mu.Lock()
 	delete(s.sending, f.Kind)
 	s.mu.Unlock()
+	bg := context.WithoutCancel(ctx)
+	if err == nil && !s.saveSent(bg, sentFile{f, tgt}) {
+		return
+	}
 	if ctx.Err() != nil {
 		return // the setup changed, or the program ends: the file waits
 	}
-	bg := context.WithoutCancel(ctx)
 	now := s.o.Now()
 	if err == nil {
-		if err := s.markSent(bg, f); err != nil {
-			s.log.Warn("offsite: save", "err", err)
-		}
 		s.setBlock(func(b *blocked) { *b = blocked{} })
 		if err := s.cleanup(ctx); err != nil && ctx.Err() == nil {
 			s.log.Warn("offsite: remove old files", "err", err)
@@ -129,14 +153,20 @@ func (s *Service) sendOne(ctx context.Context, c Config, o remote.Objects, me, t
 			state, retry = FileMissing, time.Time{}
 		}
 		s.log.Info("offsite: no video to send", "kind", f.Kind, "try", f.Tries+1, "start", f.Start, "err", err)
-		_ = s.markFailed(bg, f, state, "", retry)
+		if state == FileMissing {
+			s.clearResume(f.ID)
+		}
+		s.failed(bg, f, state, "", retry)
 		s.changed(true)
 		return
 	}
 	s.log.Warn("offsite: upload", "kind", f.Kind, "err", err)
 	msg := err.Error()
 	var busy *remote.BusyError
+	var local localError
 	switch {
+	case errors.As(err, &local):
+		s.refuse(bg, f, msg, now)
 	case errors.Is(err, remote.ErrReconnect):
 		s.setBlock(func(b *blocked) { *b = blocked{state: StateReconnect, err: msg} })
 	case errors.Is(err, remote.ErrLogin):
@@ -154,15 +184,48 @@ func (s *Service) sendOne(ctx context.Context, c Config, o remote.Objects, me, t
 	case remote.Offline(err), errors.Is(err, errStalled), errors.Is(err, errDiskFull):
 		s.setBlock(func(b *blocked) { b.again(now, 0, msg) })
 	default:
-		state, retry := FileWaiting, now.Add(time.Minute<<min(f.Tries, 6))
-		if f.Tries+1 >= maxTries {
-			state, retry = FileFailed, time.Time{}
-			s.clearResume(f.ID)
-		}
-		_ = s.markFailed(bg, f, state, msg, retry)
+		s.refuse(bg, f, msg, now)
 		s.setBlock(func(b *blocked) { b.again(now, 0, msg) })
 	}
 	s.changed(true)
+}
+
+// refuse counts a try of f, and gives it up after the last one.
+func (s *Service) refuse(ctx context.Context, f File, msg string, now time.Time) {
+	state, retry := FileWaiting, now.Add(time.Minute<<min(f.Tries, 6))
+	if f.Tries+1 >= maxTries {
+		state, retry = FileFailed, time.Time{}
+		s.clearResume(f.ID)
+	}
+	s.failed(ctx, f, state, msg, retry)
+}
+
+// failed writes down a failure. When even that fails, everything waits: the
+// same file would come up again at once.
+func (s *Service) failed(ctx context.Context, f File, state, msg string, retry time.Time) {
+	if err := s.markFailed(ctx, f, state, msg, retry); err != nil {
+		s.log.Warn("offsite: save", "err", err)
+		s.setBlock(func(b *blocked) { b.again(s.o.Now(), 0, err.Error()) })
+	}
+}
+
+// saveSent writes down that a file is on the storage. Until that works
+// nothing more is sent: the file would go again and again.
+func (s *Service) saveSent(ctx context.Context, f sentFile) bool {
+	err := s.markSent(ctx, f.File, f.target)
+	s.mu.Lock()
+	if err == nil {
+		delete(s.unsaved, f.Kind)
+	} else {
+		s.unsaved[f.Kind] = f
+	}
+	s.mu.Unlock()
+	if err != nil {
+		s.log.Warn("offsite: save", "err", err)
+		s.setBlock(func(b *blocked) { b.again(s.o.Now(), 0, err.Error()) })
+		s.changed(true)
+	}
+	return err == nil
 }
 
 func (s *Service) setBlock(change func(*blocked)) {
@@ -182,6 +245,7 @@ func (b *blocked) again(now time.Time, atLeast time.Duration, msg string) {
 type resume struct {
 	Target string `json:"target"`
 	Path   string `json:"path"`
+	Mark   string `json:"mark"` // of the file, and of the key it is encrypted to
 	Size   int64  `json:"size"`
 	State  string `json:"state"`
 }
@@ -214,11 +278,51 @@ func (s *Service) setResume(id int64, r *resume) {
 
 func (s *Service) clearResume(id int64) {
 	s.setResume(id, nil)
-	os.Remove(s.stagePath(id))
+	removeOf(s.dir("staging"), id, "")
 }
 
-func (s *Service) stagePath(id int64) string {
-	return filepath.Join(s.dir("staging"), strconv.FormatInt(id, 10)+".age")
+// mark tells files apart that got the same number, as after a restore.
+func mark(of ...any) string {
+	h := sha256.Sum256(fmt.Append(nil, of...))
+	return hex.EncodeToString(h[:6])
+}
+
+func (f *File) mark(key string) string {
+	return mark(f.Install, "|", f.DeviceID, "|", f.Channel, "|", f.Kind, "|", f.Start.UnixMilli(), "|", key)
+}
+
+// removeOf deletes the files in dir that belong to the file number id, but
+// not the one named keep.
+func removeOf(dir string, id int64, keep string) {
+	l, _ := os.ReadDir(dir)
+	for _, e := range l {
+		if n, _, ok := strings.Cut(e.Name(), "-"); ok && n == strconv.FormatInt(id, 10) && e.Name() != keep {
+			os.Remove(filepath.Join(dir, e.Name()))
+		}
+	}
+}
+
+// sweep removes what belongs to files that no longer wait.
+func (s *Service) sweep(ctx context.Context) {
+	l, err := s.query(ctx, `WHERE state = ?`, FileWaiting)
+	if err != nil {
+		return
+	}
+	waits := map[string]bool{}
+	for _, f := range l {
+		waits[strconv.FormatInt(f.ID, 10)] = true
+	}
+	files, _ := os.ReadDir(s.dir("staging"))
+	for _, e := range files {
+		if n, _, _ := strings.Cut(e.Name(), "-"); !waits[n] {
+			os.Remove(filepath.Join(s.dir("staging"), e.Name()))
+		}
+	}
+	for k := range s.resumes() {
+		if id, err := strconv.ParseInt(k, 10, 64); err == nil && !waits[k] {
+			s.setResume(id, nil)
+		}
+	}
 }
 
 // safeName keeps what every storage accepts in a name.
@@ -290,19 +394,26 @@ func (s *Service) source(ctx context.Context, f File) (*clipfile.File, error) {
 func (s *Service) send(ctx context.Context, c Config, o remote.Objects, me, tgt string, f *File) error {
 	clip, err := s.source(ctx, *f)
 	if err != nil {
-		return err
+		return localError{err}
 	}
 	defer clip.Close()
 	var body io.ReaderAt = clip
 	size := clip.Size()
-	identity := ""
+	identity, same := "", f.mark("")
 	if c.Encrypt {
 		id, err := s.shareKey(ctx, o, tgt, s.folder(me))
 		if err != nil {
 			return err
 		}
 		identity = id.String()
-		enc, n, err := s.stage(f.ID, clip, id)
+		same = f.mark(identity)
+		enc, n, err := s.stage(f.ID, same, clip, id)
+		if errors.Is(err, syscall.ENOSPC) {
+			err = errDiskFull
+		}
+		if err != nil && !errors.Is(err, errDiskFull) {
+			err = localError{err}
+		}
 		if err != nil {
 			return err
 		}
@@ -312,7 +423,7 @@ func (s *Service) send(ctx context.Context, c Config, o remote.Objects, me, tgt 
 	// The name is kept with the upload: an encrypted one is never made twice
 	// the same.
 	r, ok := s.resumes()[strconv.FormatInt(f.ID, 10)]
-	if ok && r.Target == tgt && strings.HasSuffix(r.Path, ".age") == c.Encrypt {
+	if ok && r.Target == tgt && r.Mark == same {
 		f.Path = r.Path
 		if r.Size != size {
 			r.State = ""
@@ -330,7 +441,7 @@ func (s *Service) send(ctx context.Context, c Config, o remote.Objects, me, tgt 
 	s.mu.Unlock()
 	s.changed(false)
 	got, err := o.Put(ctx, f.Path, m, size, r.State, func(state string) {
-		s.setResume(f.ID, &resume{Target: tgt, Path: f.Path, Size: size, State: state})
+		s.setResume(f.ID, &resume{Target: tgt, Path: f.Path, Mark: same, Size: size, State: state})
 	})
 	if err == nil {
 		// Only what the storage itself says counts.
@@ -349,6 +460,10 @@ func (s *Service) send(ctx context.Context, c Config, o remote.Objects, me, tgt 
 		if errors.Is(context.Cause(ctx), errStalled) {
 			return errStalled
 		}
+		// What the upload makes of it may look like a broken line.
+		if bad := m.failed(); bad != nil {
+			return localError{bad}
+		}
 		return err
 	}
 	f.RemoteID, f.Size, f.Encrypted = got.ID, size, c.Encrypt
@@ -358,8 +473,10 @@ func (s *Service) send(ctx context.Context, c Config, o remote.Objects, me, tgt 
 
 // stage writes the encrypted file on this computer first: encrypting twice
 // gives different bytes, and an upload that stopped could not go on.
-func (s *Service) stage(id int64, clip *clipfile.File, to *age.X25519Identity) (*os.File, int64, error) {
-	p := s.stagePath(id)
+func (s *Service) stage(id int64, same string, clip *clipfile.File, to *age.X25519Identity) (*os.File, int64, error) {
+	name := fmt.Sprintf("%d-%s-%d.age", id, same, clip.Size())
+	p := filepath.Join(s.dir("staging"), name)
+	removeOf(s.dir("staging"), id, name)
 	if f, err := os.Open(p); err == nil {
 		if st, err := f.Stat(); err == nil && st.Size() > clip.Size() {
 			return f, st.Size(), nil
@@ -415,6 +532,14 @@ type meter struct {
 	rate  *limiter
 	limit int64
 	timer *time.Timer
+	bad   atomic.Pointer[error] // the file could not be read
+}
+
+func (m *meter) failed() error {
+	if e := m.bad.Load(); e != nil {
+		return *e
+	}
+	return nil
 }
 
 func (m *meter) ReadAt(p []byte, off int64) (int, error) {
@@ -433,7 +558,8 @@ func (m *meter) ReadAt(p []byte, off int64) (int, error) {
 			x.Done = off + int64(done)
 		}
 		m.s.mu.Unlock()
-		if err != nil {
+		if err != nil && !(errors.Is(err, io.EOF) && done == len(p)) {
+			m.bad.Store(&err)
 			return done, err
 		}
 	}

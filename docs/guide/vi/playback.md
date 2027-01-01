@@ -14,6 +14,17 @@ Xem lại bản ghi trên đầu ghi hiện có với thiết bị Hikvision và
 
 Nếu máy này cũng ghi hình (xem [Ghi hình](recording.md)), thanh công cụ có thêm lựa chọn **Nguồn bản ghi**: **Đầu ghi** (bản ghi trên đầu ghi) hoặc **Máy này** (bản ghi trên máy tính này). Với nguồn đầu ghi, chọn **HD** (luồng chính) hoặc **SD** (luồng phụ, nhẹ hơn).
 
+### Xem bản ghi của máy tính khác qua Hub
+
+Khi máy này xem camera qua [Hub](hub.md), nút **Đầu ghi / Máy này** cũng có. Ở đây, **Máy này** là máy tính đang chạy Hub: bản ghi được đọc từ ổ cứng hoặc NAS của máy đó.
+
+- Không cần dựng server, mở port hay dùng tunnel: bản ghi đi qua chính kết nối của Hub.
+- Đổi nguồn thì video vẫn ở đúng thời điểm đang xem, nếu nguồn kia có bản ghi lúc đó.
+- Phát hết một đoạn, VNVR tự chuyển sang bản ghi kế tiếp trong ngày.
+- Camera đang mất kết nối vẫn xem lại được từ máy tính.
+
+Nút này chỉ hiện khi máy chạy Hub đã cập nhật VNVR bản có tính năng này, và bạn được cấp quyền **xem lại**. Trên điện thoại, nút có tên **Đầu ghi / Máy tính**; hãy cập nhật cả app điện thoại.
+
 ## Thanh thời gian
 
 - Các đoạn màu là khoảng có bản ghi; đoạn ghi theo sự kiện và dấu sự kiện được tô khác.

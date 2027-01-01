@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/vnvr-app/vnvr-desktop/core/internal/ai/proto"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/picdir"
 )
 
 // ErrInvalid wraps every query error.
@@ -130,6 +131,8 @@ type Store struct {
 	// ThumbDir keeps the objects' thumbs, one folder per UTC day; empty:
 	// thumbs are not kept.
 	ThumbDir string
+	// Folders says where else pictures are kept (nil: nowhere).
+	Folders *picdir.Folders
 
 	mu       sync.Mutex
 	prunedAt time.Time

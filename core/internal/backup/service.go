@@ -18,6 +18,7 @@ import (
 	_ "modernc.org/sqlite" // reading the restored database's audit head
 
 	"github.com/vnvr-app/vnvr-desktop/core/internal/backup/remote"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/offsite"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/vault"
 )
 
@@ -502,9 +503,16 @@ func ApplyPending(dataDir, dbName, eventDir string, v vault.Vault, now time.Time
 	siteOK := applySite(dataDir, prev, x, v)
 	for k, val := range x.Secrets {
 		// The site key only ever changes together with its book.
-		if k != SiteVaultKey {
-			_ = v.Put(k, val)
+		if k == SiteVaultKey {
+			continue
 		}
+		if k == offsite.VaultKeys {
+			// The keys of this computer open what it has sent already.
+			if cur, err := v.Get(k); err == nil {
+				val = offsite.MergeKeys(cur, val)
+			}
+		}
+		_ = v.Put(k, val)
 	}
 	if !siteOK {
 		a.Error = "the installer's records were not restored; the current ones were kept"

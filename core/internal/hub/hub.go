@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vnvr-app/vnvr-desktop/core/internal/hub/cfturn"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/hub/identity"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/hub/pairing"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/hub/proto"
@@ -152,7 +153,9 @@ type Options struct {
 	Account Account
 	// LoginPoll is how often a waiting sign-in is checked (tests).
 	LoginPoll time.Duration
-	Now       func() time.Time
+	// TURN makes credentials with the owner's own Cloudflare key (tests).
+	TURN *cfturn.Client
+	Now  func() time.Time
 }
 
 // Service is remote access on this machine.
@@ -183,6 +186,11 @@ type Service struct {
 	// discoverable is the setting hub.discoverable (default true).
 	discoverable bool
 	directPort   int // saved port, 0 until chosen
+	// turn is the owner's own TURN key (nil: none), turnState how its last
+	// use went, turnRetry when it is tried again after a failure.
+	turn      *ownTURN
+	turnState string
+	turnRetry time.Time
 }
 
 // New loads the saved configuration; call Start to act on it.
@@ -243,6 +251,10 @@ func New(ctx context.Context, o Options) (*Service, error) {
 	if b, err := o.Vault.Get(keyAccount); err == nil {
 		s.email = string(b)
 	}
+	if s.o.TURN == nil {
+		s.o.TURN = &cfturn.Client{}
+	}
+	s.loadOwnTURN()
 	return s, nil
 }
 
@@ -514,7 +526,7 @@ func nonNil[T any](v []T) []T {
 
 func (s *Service) status() rpc.HubStatus {
 	s.mu.Lock()
-	st := rpc.HubStatus{Role: s.role, Name: s.name, Relay: s.relay, RelayState: "off", Discoverable: s.discoverable}
+	st := rpc.HubStatus{Role: s.role, Name: s.name, Relay: s.relay, RelayState: "off", Discoverable: s.discoverable, OwnTURN: s.ownTURNLocked()}
 	if s.hubKey != nil {
 		st.HubID = proto.ID(s.hubKey.Public().(ed25519.PublicKey))
 	}
@@ -613,6 +625,7 @@ func (s *Service) Register(srv *rpc.Server) {
 		}
 		return struct{}{}, nil
 	})
+	srv.Handle(rpc.MethodHubTURNSet, s.turnSet)
 	s.registerConnect(srv)
 	s.registerCloud(srv)
 	s.registerHandover(srv)

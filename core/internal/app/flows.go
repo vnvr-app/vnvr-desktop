@@ -39,8 +39,10 @@ import (
 // Settings of the scenarios: the list, and per scenario its last runs. Both
 // are encrypted (store.Seal) and written only here.
 const (
-	flowsKey    = "flows.list"
-	flowRunsKey = "flows.runs."
+	flowsKey = "flows.list"
+	// Set once the scenarios name who gets their messages.
+	flowChatsKey = "flows.chats"
+	flowRunsKey  = "flows.runs."
 )
 
 // flowHost keeps the scenarios and runs them.
@@ -74,6 +76,9 @@ func (a *App) StartFlows(ctx context.Context, say *speech.Speaker) (stop func())
 	if v, err := a.d.Store.GetSetting(ctx, flowsKey); err == nil && v != "" {
 		var l []flows.Flow
 		err := json.Unmarshal([]byte(v), &l)
+		if err == nil {
+			a.nameFlowChats(ctx, l)
+		}
 		if err != nil {
 			a.log.Warn("flows: saved scenarios unreadable", "err", err)
 		}
@@ -93,7 +98,9 @@ func (a *App) StartFlows(ctx context.Context, say *speech.Speaker) (stop func())
 			}
 			h.list = append(h.list, f)
 		}
-	} else if err != nil && !errors.Is(err, store.ErrNotFound) {
+	} else if err == nil || errors.Is(err, store.ErrNotFound) {
+		a.nameFlowChats(ctx, nil)
+	} else {
 		a.log.Error("flows: saved scenarios cannot be read", "err", err)
 	}
 	if h.py == nil {
@@ -110,6 +117,52 @@ func (a *App) StartFlows(ctx context.Context, say *speech.Speaker) (stop func())
 	h.listen(ctx)
 	a.flows.Store(h)
 	return func() { a.flows.Store(nil); h.calls.sync(false, 0); h.eng.Close() }
+}
+
+// nameFlowChats runs once. Up to 0.9 a block that named no chats sent to every
+// one linked to its account; now it sends to nobody. Those saved before get the
+// chats linked today written down, so they go on as they were.
+func (a *App) nameFlowChats(ctx context.Context, l []flows.Flow) {
+	if a.alerts == nil || !a.alerts.Loaded(ctx) {
+		return // the accounts cannot be read now: at the next start
+	}
+	if v, err := a.d.Store.GetSetting(ctx, flowChatsKey); v != "" || err != nil && !errors.Is(err, store.ErrNotFound) {
+		return
+	}
+	named := 0
+	for _, f := range l {
+		for i := range f.Nodes {
+			n := &f.Nodes[i]
+			block := n.Type
+			if n.Type == flows.Start {
+				block = n.Cfg.Alarm
+			}
+			to, id := sender(block, n.Cfg.Identity)
+			if to == "" || len(n.Cfg.Chats) > 0 {
+				continue
+			}
+			if by, ok := a.alerts.Identity(ctx, id); ok && by.Provider == to && len(by.Chats) > 0 {
+				for _, c := range by.Chats {
+					n.Cfg.Chats = append(n.Cfg.Chats, c.ID)
+				}
+				named++
+			}
+		}
+	}
+	if named > 0 {
+		b, err := json.Marshal(l)
+		if err == nil {
+			err = a.d.Store.SetSetting(ctx, flowsKey, string(b))
+		}
+		if err != nil {
+			a.log.Warn("flows: who gets the messages not saved yet", "err", err)
+			return
+		}
+		a.log.Info("flows: blocks that sent to every chat now name them", "blocks", named)
+	}
+	if err := a.d.Store.SetSetting(ctx, flowChatsKey, "1"); err != nil {
+		a.log.Warn("flows: not marked as done", "err", err)
+	}
 }
 
 func (a *App) registerFlows(s *rpc.Server) {

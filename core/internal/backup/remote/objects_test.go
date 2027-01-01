@@ -8,14 +8,18 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -381,7 +385,7 @@ func TestObjectsGoogleDrive(t *testing.T) {
 			q := r.URL.Query().Get("q")
 			var l []map[string]any
 			for id, f := range all {
-				if f.done && (!strings.Contains(q, "name=") || strings.Contains(q, "name='"+f.name+"'") && f.folder && (f.parent == "" || strings.Contains(q, "'"+f.parent+"' in parents"))) {
+				if f.done && (!strings.Contains(q, "name=") || strings.Contains(q, "name='"+f.name+"'") && f.folder == strings.Contains(q, "mimeType=") && (f.parent == "" || strings.Contains(q, "'"+f.parent+"' in parents"))) {
 					l = append(l, show(id))
 				}
 			}
@@ -417,6 +421,37 @@ func TestObjectsGoogleDrive(t *testing.T) {
 	}
 	if folders != 5 { // VNVR Recordings, computer, camera, day; khac
 		t.Errorf("%d folders", folders)
+	}
+	// A file sent again is a second one of that name until the first is removed.
+	ctx := context.Background()
+	send := func(p, text string) Object {
+		x, err := o.Put(ctx, p, strings.NewReader(text), int64(len(text)), "", func(string) {})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return x
+	}
+	old, other := send("pc/key.age", "old"), send("pc2/key.age", "other")
+	x := send("pc/key.age", "new")
+	if err := KeepOne(ctx, o, x); err != nil {
+		t.Fatal(err)
+	}
+	if all[old.ID] != nil || all[x.ID] == nil || all[other.ID] == nil {
+		t.Errorf("kept the wrong one: old %v, new %v, other %v", all[old.ID], all[x.ID], all[other.ID])
+	}
+}
+
+func TestOffline(t *testing.T) {
+	_, local := os.ReadFile(filepath.Join(t.TempDir(), "none", "x"))
+	for _, err := range []error{local, &fs.PathError{Op: "read", Path: "x", Err: syscall.EIO}, fmt.Errorf("x: %w", &fs.PathError{Op: "open", Path: "x", Err: syscall.EACCES}), ErrFull} {
+		if Offline(err) {
+			t.Errorf("%v is not the line", err)
+		}
+	}
+	for _, err := range []error{&net.OpError{Op: "dial", Err: syscall.ECONNREFUSED}, &net.DNSError{}, io.ErrUnexpectedEOF} {
+		if !Offline(err) {
+			t.Errorf("%v is the line", err)
+		}
 	}
 }
 

@@ -14,6 +14,7 @@
   import { EVENT_KINDS, type DeviceEvent, type EventKind } from '../core/index.ts';
   import Bell from '@lucide/svelte/icons/bell';
   import DayInput from './DayInput.svelte';
+  import EventsTabs from './EventsTabs.svelte';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
@@ -135,6 +136,7 @@
 </script>
 
 <div class="app-events">
+  <EventsTabs />
   <div class="app-toolbar">
     <div class="app-toolbar__group">
       <select class="vn-input" aria-label={t('Device')} value={deviceId} onchange={(e) => pickDevice(e.currentTarget.value)}>

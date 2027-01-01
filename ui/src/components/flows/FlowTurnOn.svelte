@@ -62,7 +62,7 @@
       }
     });
     const by = go?.mode === 'run' ? undefined : alarmOf(f);
-    if (by) l.push(t('When a step fails, a message to every chat linked to {name}', { name: accountOf(by, startOf(f).cfg.identity, d)?.name ?? providerName(SENDERS[by]) }));
+    if (by) l.push(t('When a step fails, a message through {name}: {to}', { name: accountOf(by, startOf(f).cfg.identity, d)?.name ?? providerName(SENDERS[by]), to: chatsText({ type: by, cfg: startOf(f).cfg }, d) }));
     return [...new Set(l.filter(Boolean))];
   });
   const open = $derived(!!f && go?.mode !== 'run' && callsIn(f).length > 0);

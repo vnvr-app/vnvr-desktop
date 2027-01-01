@@ -298,6 +298,25 @@ func (d *driveObjects) Remove(ctx context.Context, x Object) error {
 	return nil
 }
 
+func (d *driveObjects) keepOne(ctx context.Context, x Object) error {
+	dir, err := d.folder(ctx, path.Dir(x.Path))
+	if err != nil {
+		return err
+	}
+	l, err := d.g.query(ctx, "name="+driveQuote(path.Base(x.Path))+" and '"+dir+"' in parents and trashed=false")
+	if err != nil {
+		return err
+	}
+	for _, f := range l {
+		if f.ID != x.ID {
+			if err := d.Remove(ctx, d.object(x.Path, f)); err != nil && !errors.Is(err, ErrMissing) {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func (d *driveObjects) Space(ctx context.Context) (Space, error) {
 	res, err := d.g.get(ctx, gdriveAPI+"/about?fields=storageQuota")
 	if err != nil {
