@@ -447,6 +447,7 @@ var (
 	errTalkFailed      = rpc.NewError(rpc.CodeUnsupported, "Could not open talk. Check the connection to the camera and try again.")
 	errTalkClosed      = rpc.NewError(rpc.CodeNotFound, "Talk has ended")
 	errUnsupported     = rpc.NewError(rpc.CodeUnsupported, "Not supported by this device")
+	errRefused         = rpc.NewError(rpc.CodeUnsupported, "The recorder refused the request for recordings. Check that this account may play back recordings, then try again.")
 	errRTSPDigest      = rpc.NewError(rpc.CodeUnsupported, "The camera only accepts SHA-256 sign-in for video, which VNVR cannot play yet. In the camera's settings, set RTSP authentication to MD5 (digest), then try again.")
 	errDuplicate       = rpc.NewError(rpc.CodeInvalid, "Device already added")
 	errCloudNotFound   = rpc.NewError(rpc.CodeUnreachable, "The vendor cloud does not know this serial number, or the device is offline. Check the serial number and that P2P is on in the device.")

@@ -2285,6 +2285,7 @@
   "Not seen yet": "Chưa thấy lần nào",
   "Not set up": "Chưa cài đặt",
   "Not signed in": "Chưa đăng nhập",
+  "The recorder refused the request for recordings. Check that this account may play back recordings, then try again.": "Đầu ghi từ chối yêu cầu xem lại. Kiểm tra tài khoản này có quyền xem lại không, rồi thử lại.",
   "Not supported by this device": "Thiết bị này không hỗ trợ",
   "Not tried: an earlier sign-in was refused.": "Không thử: một lần đăng nhập trước đó bị từ chối.",
   "Not verified": "Chưa xác minh",
