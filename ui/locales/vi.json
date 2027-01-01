@@ -5132,7 +5132,7 @@
   "Everything is sent": "Đã tải lên tất cả",
   "Recording backup": "Sao lưu bản ghi",
   "Video from your cameras: alerts, incidents, events and everyday recordings.": "Video từ camera: cảnh báo, sự cố, sự kiện và bản ghi hằng ngày.",
-  "VNVR sends the video from this computer straight to a storage of yours: Google Drive, OneDrive, Dropbox, a NAS or S3. If this computer is stolen or breaks, the clips are still there. Nothing goes through VNVR servers.": "Tự động tải video từ máy này lên kho lưu trữ của bạn: Google Drive, OneDrive, Dropbox, NAS hoặc S3. Nếu máy hỏng hoặc bị mất, video vẫn còn. Dữ liệu không đi qua máy chủ VNVR.",
+  "VNVR sends the video from this computer straight to a storage of yours, such as Google Drive, a NAS or S3. If this computer is stolen or breaks, the clips are still there. Nothing goes through VNVR servers.": "Tự động tải video từ máy này lên kho lưu trữ của bạn, như Google Drive, NAS hoặc S3. Nếu máy hỏng hoặc bị mất, video vẫn còn. Dữ liệu không đi qua máy chủ VNVR.",
   "Try again now": "Thử lại ngay",
   "Errors": "Lỗi",
   "Space on the storage": "Dung lượng kho lưu trữ",

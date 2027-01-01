@@ -2,7 +2,7 @@
 
 With pictures: <https://vnvr.app/guides/recording-backup>
 
-If the computer breaks or is stolen, the recordings on it are gone too. With **Recording backup**, VNVR uploads video to a storage of your own: Google Drive, OneDrive, Dropbox, a NAS (WebDAV) or S3. It goes straight from your computer to that storage, never through a VNVR server.
+If the computer breaks or is stolen, the recordings on it are gone too. With **Recording backup**, VNVR uploads video to a storage of your own: Google Drive, a NAS (WebDAV) or S3. It goes straight from your computer to that storage, never through a VNVR server.
 
 It is free, has no camera limit, and is off until you turn it on. You pay only your storage provider, if it charges.
 

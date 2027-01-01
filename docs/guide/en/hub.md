@@ -59,7 +59,7 @@ Good to know first:
 - **Cost**: Cloudflare gives 1,000 GB a month free, then charges your account about $0.05 per GB. An hour of HD video is about 2 GB. VNVR cannot see or cap this usage.
 - **Privacy**: video stays encrypted end to end. Cloudflare sees the IP addresses of the devices, when they connect and how much they send.
 - **The key**: the API token stays on the Hub computer. Paired devices get only temporary credentials that last 24 hours; revoking a device does not end them sooner.
-- **Version**: the viewing device also needs a VNVR version with this feature. Older ones keep using the relay's TURN server.
+- **Version**: the viewing device also needs VNVR 0.10.0 or later. Older ones keep using the relay's TURN server.
 
 If Cloudflare refuses the key or does not answer, VNVR goes back to the relay's TURN server and says so in this section. **Remove** deletes the key from the Hub computer; delete it in Cloudflare too if you no longer need it.
 

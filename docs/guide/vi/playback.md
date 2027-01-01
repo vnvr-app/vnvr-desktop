@@ -23,7 +23,7 @@ Khi máy này xem camera qua [Hub](hub.md), nút **Đầu ghi / Máy này** cũn
 - Phát hết một đoạn, VNVR tự chuyển sang bản ghi kế tiếp trong ngày.
 - Camera đang mất kết nối vẫn xem lại được từ máy tính.
 
-Nút này chỉ hiện khi máy chạy Hub đã cập nhật VNVR bản có tính năng này, và bạn được cấp quyền **xem lại**. Trên điện thoại, nút có tên **Đầu ghi / Máy tính**; hãy cập nhật cả app điện thoại.
+Nút này chỉ hiện khi máy chạy Hub đã cập nhật lên VNVR 0.10.0 trở lên, và bạn được cấp quyền **xem lại**. Trên điện thoại, nút có tên **Đầu ghi / Máy tính**; hãy cập nhật cả app điện thoại.
 
 ## Thanh thời gian
 

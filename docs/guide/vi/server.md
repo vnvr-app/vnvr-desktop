@@ -91,7 +91,7 @@ Video phát theo khả năng của trình duyệt. Camera nào không hiện hì
 ## Khác gì so với bản máy tính
 
 - Một số thao tác (hiện mã QR thiết bị, ghép điện thoại, đổi mật khẩu camera, sao lưu…) sẽ hỏi lại mật khẩu quản trị.
-- Sao lưu được vào thư mục của máy chủ, WebDAV hoặc S3. **Chưa kết nối được Google Drive, OneDrive và Dropbox từ trình duyệt**, và chưa khôi phục được cấu hình thẳng từ kho lưu trữ: hãy tải file về rồi khôi phục từ file đó.
+- Sao lưu được vào thư mục của máy chủ, WebDAV hoặc S3. **Chưa kết nối được Google Drive từ trình duyệt**, và chưa khôi phục được cấu hình thẳng từ kho lưu trữ: hãy tải file về rồi khôi phục từ file đó.
 - AI nhận diện chạy bằng CPU. Lần đầu bật cần internet để tải mô hình; nên cấp ít nhất 2 nhân, 2 GB RAM và bật thử vài camera trước.
 - **Mật khẩu camera** được mã hóa nhưng khóa nằm trong thư mục dữ liệu của máy chủ. Ai chép được thư mục đó, ổ máy ảo hoặc snapshot thì đọc được mật khẩu, nên hãy giữ kỹ các bản chép.
 

@@ -2,7 +2,7 @@
 
 Bản có ảnh minh hoạ: <https://vnvr.app/vi/guides/recording-backup>
 
-Nếu máy tính hỏng hoặc bị lấy mất, bản ghi trên máy cũng mất theo. Với **Sao lưu bản ghi**, VNVR tự tải video lên kho lưu trữ của chính bạn: Google Drive, OneDrive, Dropbox, NAS (WebDAV) hoặc S3. Video đi thẳng từ máy của bạn lên đó, không qua máy chủ VNVR.
+Nếu máy tính hỏng hoặc bị lấy mất, bản ghi trên máy cũng mất theo. Với **Sao lưu bản ghi**, VNVR tự tải video lên kho lưu trữ của chính bạn: Google Drive, NAS (WebDAV) hoặc S3. Video đi thẳng từ máy của bạn lên đó, không qua máy chủ VNVR.
 
 Tính năng này miễn phí, không giới hạn số camera và mặc định tắt. Bạn chỉ trả tiền cho nhà cung cấp kho lưu trữ, nếu họ có thu phí.
 

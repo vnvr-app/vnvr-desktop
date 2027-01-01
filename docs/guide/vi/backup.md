@@ -39,11 +39,11 @@ Máy không cần cài ứng dụng của ổ đĩa: VNVR tự tải lên tài k
 
 VNVR chỉ hiện những dịch vụ mà bản cài của bạn hỗ trợ.
 
-### Google Drive, OneDrive, Dropbox
+### Google Drive
 
 Bấm **Kết nối**, đọc các lưu ý rồi bấm **Mở trang đăng nhập**. Đăng nhập trên trình duyệt và đồng ý, sau đó quay lại VNVR: dòng dịch vụ hiện địa chỉ email của bạn.
 
-VNVR chỉ thấy file do chính nó tạo, không đọc được các file khác. Bản sao lưu cấu hình nằm trong thư mục **VNVR Backups**, bản ghi nằm trong **VNVR Recordings** (với OneDrive và Dropbox là trong thư mục dành cho ứng dụng).
+VNVR chỉ thấy file do chính nó tạo, không đọc được các file khác. Bản sao lưu cấu hình nằm trong thư mục **VNVR Backups**, bản ghi nằm trong **VNVR Recordings**.
 
 ### NAS, Nextcloud (WebDAV) và S3
 

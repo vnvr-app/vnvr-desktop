@@ -202,7 +202,7 @@
 
 <BackupSwitch id="rb" icon={Film} title={t('Recording backup')}
   what={t('Video from your cameras: alerts, incidents, events and everyday recordings.')}
-  note={t('VNVR sends the video from this computer straight to a storage of yours: Google Drive, OneDrive, Dropbox, a NAS or S3. If this computer is stolen or breaks, the clips are still there. Nothing goes through VNVR servers.')}
+  note={t('VNVR sends the video from this computer straight to a storage of yours, such as Google Drive, a NAS or S3. If this computer is stolen or breaks, the clips are still there. Nothing goes through VNVR servers.')}
   {on} {setup} disabled={busy} onswitch={switched}>
   {#if on}
     <div class="vn-card vn-col rb-gap">

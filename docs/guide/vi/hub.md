@@ -59,7 +59,7 @@ Cần biết trước khi dùng:
 - **Chi phí**: Cloudflare miễn phí 1.000 GB mỗi tháng, sau đó khoảng 0,05 USD mỗi GB, tính vào tài khoản của bạn. Một giờ video HD khoảng 2 GB. VNVR không xem được và không chặn được mức dùng này.
 - **Riêng tư**: video vẫn được mã hóa đầu cuối. Cloudflare thấy địa chỉ IP của các thiết bị, thời điểm kết nối và dung lượng.
 - **Khóa**: API token chỉ nằm trên máy Hub. Thiết bị đã ghép chỉ nhận mã tạm có hạn 24 giờ; thu hồi thiết bị không làm mã đó hết hạn sớm hơn.
-- **Phiên bản**: thiết bị xem cũng cần bản VNVR có tính năng này. Bản cũ hơn vẫn dùng máy chủ TURN của relay.
+- **Phiên bản**: thiết bị xem cũng cần VNVR 0.10.0 trở lên. Bản cũ hơn vẫn dùng máy chủ TURN của relay.
 
 Nếu Cloudflare từ chối khóa hoặc không trả lời, VNVR dùng lại máy chủ TURN của relay và báo ngay trong mục này. **Gỡ** xóa khóa khỏi máy Hub; hãy xóa cả trong Cloudflare nếu không cần nữa.
 
