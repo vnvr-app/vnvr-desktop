@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LAN_BRANDS, applyBrand, deviceAddress, deviceKind, editFormOf, editPlan, emptyForm, lanBrand, oneCameraHint, fromFound, scanBrand, splitRtspUrl, toCloudParams, toParams, unreachableHint, validate, validateCloud, validateEdit } from './device-form.ts';
+import { LAN_BRANDS, applyBrand, deviceAddress, deviceKind, editFormOf, editPlan, emptyForm, lanBrand, oneCameraHint, hasVideoKey, fromFound, scanBrand, splitRtspUrl, toCloudParams, toParams, unreachableHint, validate, validateCloud, validateEdit } from './device-form.ts';
 import type { Device } from '../core/types.ts';
 
 describe('add-device form', () => {
@@ -150,6 +150,24 @@ describe('editing a device', () => {
     expect(validateEdit(farRtsp, { ...editFormOf(farRtsp), rtspUrl: 'http://x', password: 'pw' }).rtspUrl).toBeTruthy();
     const farP2p: Device = { ...p2p, id: 'r-p1', cloudSerial: undefined, remote: ref };
     expect(validateEdit(farP2p, { ...editFormOf(farP2p), serial: 'x', password: 'pw' }).serial).toBeTruthy();
+  });
+
+  it('takes the stream encryption password without a new login', () => {
+    const plan = editPlan(nvr, { ...editFormOf(nvr), videoKey: 'ABCDEF' }, groups, 'None');
+    expect(plan.update).toEqual({ deviceId: 'n1', videoKey: 'ABCDEF' });
+    expect(plan).toMatchObject({ reconnects: false, videoKey: true });
+    expect(plan.changes).toEqual([{ label: 'Stream encryption password', from: '', to: '', secret: true }]);
+  });
+
+  it('asks for the stream encryption password only where it can be used', () => {
+    const lock = (d: Device, videoLock: Device['info']['videoLock']): Device => ({ ...d, info: { ...d.info, videoLock } });
+    expect(hasVideoKey(rtsp)).toBe(true);
+    expect(hasVideoKey(p2p)).toBe(false);
+    expect(hasVideoKey(lock(rtsp, 'foreign'))).toBe(false);
+    // A Hub that says nothing about encryption may be too old to take it.
+    const far = { ...rtsp, remote: { hubId: 'h', hubName: 'Home' } };
+    expect(hasVideoKey(far)).toBe(false);
+    expect(hasVideoKey(lock(far, 'needed'))).toBe(true);
   });
 
   it('validates per kind', () => {

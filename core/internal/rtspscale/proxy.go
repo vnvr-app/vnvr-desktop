@@ -10,6 +10,9 @@
 // keep the real timestamps. With Retime the proxy divides RTP timestamp
 // deltas by the speed so the browser, which plays by timestamps, plays n
 // times faster too.
+//
+// With a Key it also opens video the device encrypts with a password (see
+// unseal.go), and Look tells whether a stream is encrypted at all.
 package rtspscale
 
 import (
@@ -38,6 +41,10 @@ type Options struct {
 	Speed int
 	// Retime divides RTP timestamp deltas by Speed.
 	Retime bool
+	// Key is the password of the device's stream encryption; empty for none.
+	Key string
+
+	look bool // Look's own connection: change nothing, only read
 }
 
 // Proxy serves registered streams. The zero value is not usable; call New.
@@ -50,6 +57,7 @@ type Proxy struct {
 	closed bool
 	regs   map[string]*reg // token -> registration
 	names  map[string]*reg // stream name -> registration
+	mute   map[string]bool // devices (host:port) whose sound is encrypted
 }
 
 type reg struct {
@@ -58,6 +66,7 @@ type reg struct {
 	user, pass  string
 	opt         Options
 	conns       map[*conn]struct{}
+	seen        Seal // guarded by Proxy.mu; kept for Look
 }
 
 // New returns a proxy. It listens on 127.0.0.1 on first Register.
@@ -66,7 +75,7 @@ func New(log *slog.Logger) *Proxy {
 		log = slog.New(slog.DiscardHandler)
 	}
 	d := &net.Dialer{Timeout: 5 * time.Second, KeepAlive: 15 * time.Second}
-	return &Proxy{log: log, dial: d.DialContext, regs: map[string]*reg{}, names: map[string]*reg{}}
+	return &Proxy{log: log, dial: d.DialContext, regs: map[string]*reg{}, names: map[string]*reg{}, mute: map[string]bool{}}
 }
 
 var errClosed = errors.New("rtspscale: proxy closed")
@@ -177,6 +186,9 @@ type conn struct {
 
 	retime map[byte]*retimer
 	stats  map[byte]*tsStats
+	kinds  map[byte]track // by RTP payload type, from the SDP
+	unseal *unsealer      // of the video; nil until its first packet
+	seal   Seal
 	upDone chan struct{}
 }
 
@@ -364,9 +376,15 @@ func (c *conn) upLoop(r *bufio.Reader) {
 		}
 		switch x := v.(type) {
 		case *frame:
-			c.rtp(x)
-			if c.toClient(x.bytes()) != nil {
+			out, ok := c.open(x)
+			if !ok {
 				return
+			}
+			for _, f := range out {
+				c.rtp(f)
+				if c.toClient(f.bytes()) != nil {
+					return
+				}
 			}
 		case *message:
 			if !x.isResponse() { // server request (rare): pass on
@@ -410,7 +428,16 @@ func (c *conn) fromUp(m *message) bool {
 		}
 	}
 	if len(m.body) > 0 && strings.Contains(strings.ToLower(m.get("Content-Type")), "sdp") {
-		m.body = []byte(c.rewrite(string(m.body)))
+		sdp := c.rewrite(string(m.body))
+		var srtp bool
+		if c.kinds, srtp = tracks(sdp); srtp {
+			c.seal.Foreign = true
+			c.report()
+		}
+		if c.r.opt.Key != "" && !c.r.opt.look && c.p.muted(c.r.up.Host) {
+			sdp = withoutAudio(sdp)
+		}
+		m.body = []byte(sdp)
 	}
 	method, _ := pd.req.request()
 	if strings.EqualFold(method, "PLAY") && c.r.opt.Speed > 1 {
@@ -425,6 +452,60 @@ var rtspURL = regexp.MustCompile(`rtsp://[^/\s"';,]+`)
 // may differ from the one we dialled) at this connection's local base.
 func (c *conn) rewrite(s string) string {
 	return rtspURL.ReplaceAllLiteralString(s, c.local)
+}
+
+// ---- encrypted video ----
+
+func (p *Proxy) muted(host string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.mute[host]
+}
+
+func (c *conn) report() {
+	c.p.mu.Lock()
+	c.r.seen = c.seal
+	c.p.mu.Unlock()
+}
+
+// open passes a packet through, opened when it was encrypted. How sound is
+// encrypted is not known: it is left out, and as a player waits for a track
+// that was announced, the connection ends (ok false) the first time and the
+// next one is told of no sound.
+func (c *conn) open(f *frame) (out []*frame, ok bool) {
+	if f.ch%2 != 0 || (c.r.opt.Key == "" && !c.r.opt.look) {
+		return []*frame{f}, true
+	}
+	_, _, marked, valid := span(f.data)
+	if !valid {
+		return []*frame{f}, true
+	}
+	k := c.kinds[f.data[1]&0x7F]
+	switch {
+	case k.audio && marked:
+		c.p.mu.Lock()
+		known := c.p.mute[c.r.up.Host]
+		c.p.mute[c.r.up.Host] = true
+		c.p.mu.Unlock()
+		if !c.seal.Audio {
+			c.seal.Audio = true
+			c.report()
+		}
+		return nil, known || c.r.opt.look
+	case k.h264 || k.h265:
+		if c.unseal == nil {
+			c.unseal = &unsealer{block: sealCipher(c.r.opt.Key), h265: k.h265}
+		}
+		out = c.unseal.feed(f)
+		now := c.unseal.seal
+		now.Audio, now.Foreign = c.seal.Audio, c.seal.Foreign
+		if now != c.seal {
+			c.seal = now
+			c.report()
+		}
+		return out, true
+	}
+	return []*frame{f}, true
 }
 
 // ---- RTP timestamps ----

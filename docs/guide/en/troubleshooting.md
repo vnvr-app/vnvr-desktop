@@ -38,6 +38,7 @@ Read the message on the tile, or when adding the device:
 | Message | What to do |
 |---|---|
 | **Signal lost** | The camera or channel is offline on the recorder. Check the camera on the recorder. |
+| **This device encrypts its video.** | It uses a password of its own for the video. Click **Enter password**. See [Devices that encrypt their video](adding-devices.md#devices-that-encrypt-their-video). |
 | **Reconnecting…** | VNVR is retrying on its own; usually an unstable network. |
 | **The device sends no video.** | The device did not answer, or closed the video connection, several times in a row: it is overloaded, out of connections, or badly reached over the network. Close other apps that watch it, switch to **SD**, then restart the recorder or camera if that does not help. VNVR keeps trying. |
 | Wrong user name or password. | Enter the device account again (remove and add the device again). |

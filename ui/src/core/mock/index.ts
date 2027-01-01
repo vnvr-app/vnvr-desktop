@@ -108,6 +108,9 @@ const STORAGE_KEY = 'vnvr.mock.settings';
 
 const MOCK_WEBCAMS = [{ id: 'cam-built-in', name: 'FaceTime HD Camera' }, { id: 'cam-usb', name: 'USB Camera' }, { id: 'cam-busy', name: 'Webcam (Busy)' }];
 
+/** Opens the video of a mock device added with the password "encrypted". */
+export const MOCK_VIDEO_KEY = 'ABCDEF';
+
 export class MockCore implements Transport {
   private failedAdd: string | null = null;
   private debugMode: DiagDebug = { on: false };
@@ -1154,6 +1157,11 @@ export class MockCore implements Transport {
         next.groupId = p.groupId;
       } else delete next.groupId;
     }
+    if (p.videoKey) {
+      if (next.info.videoLock && p.videoKey !== MOCK_VIDEO_KEY) throw new RpcError(ErrorCode.VideoKey, 'The stream encryption password is wrong.');
+      if (next.info.videoLock) next.info.videoLock = 'open';
+      this.installer.record('device.videokey', d.id, { name: next.name });
+    }
     if (next.channels.length === 1) next.channels[0].name = next.name;
     if (next.name !== d.name || moved || next.groupId !== d.groupId) this.installer.record('device.edit', d.id, { name: next.name });
     if (p.password !== undefined || p.username !== undefined) this.installer.record('device.credentials', d.id, { name: next.name, username: p.username });
@@ -1192,6 +1200,10 @@ export class MockCore implements Transport {
     if (p.password === 'locked') throw new RpcError(ErrorCode.DeviceLocked, 'The device has locked this account.');
     if (p.host.startsWith('10.255.')) throw new RpcError(ErrorCode.Unreachable, 'Cannot connect to the device.');
     if (p.vendor === 'rtsp' && !p.rtspUrl) throw new RpcError(ErrorCode.Invalid, 'Invalid parameters.');
+    // Password "encrypted": the device encrypts its video with MOCK_VIDEO_KEY.
+    const sealed = p.password === 'encrypted';
+    if (sealed && p.videoKey && p.videoKey !== MOCK_VIDEO_KEY) throw new RpcError(ErrorCode.VideoKey, 'The stream encryption password is wrong.');
+    if (sealed && !p.videoKey && p.askVideoKey) throw new RpcError(ErrorCode.VideoKey, 'This device encrypts its video. Enter the stream encryption password.');
 
     const vendor: Vendor = p.vendor ?? 'onvif';
     const found = seedFound().find((f) => f.host === p.host);
@@ -1202,7 +1214,7 @@ export class MockCore implements Transport {
       name: p.name || found?.model || p.host,
       host: p.host,
       port: p.port ?? 80,
-      info: { vendor, model: found?.model, channelCount: count },
+      info: { vendor, model: found?.model, channelCount: count, ...(sealed ? { videoLock: p.videoKey ? ('open' as const) : ('needed' as const) } : {}) },
       // As the core: an RTSP link is live only.
       ...(vendor === 'rtsp' ? { capabilities: [] } : {}),
       channels: Array.from({ length: count }, (_, i) => makeChannel(i + 1, count === 1 ? p.name || 'Camera' : `Camera ${i + 1}`)),
@@ -1243,6 +1255,8 @@ export class MockCore implements Transport {
     const ch = this.channel(p?.deviceId, p?.channel);
     if (p.stream !== 'main' && p.stream !== 'sub') throw new RpcError(ErrorCode.Invalid, 'Invalid parameters.');
     if (!ch.online) throw new RpcError(ErrorCode.Unreachable, 'Cannot connect to the device.');
+    const lock = this.device(p.deviceId).info.videoLock;
+    if (lock === 'needed') throw new RpcError(ErrorCode.VideoKey, 'This device encrypts its video. Enter the stream encryption password.');
     if (p.check && this.refusedLogin.has(p.deviceId)) throw new RpcError(ErrorCode.DeviceAuth, 'Wrong user name or password.');
     const trackId = `t${++this.seq}`;
     this.tracks.set(trackId, { deviceId: p.deviceId, channel: p.channel, state: 'playing' });

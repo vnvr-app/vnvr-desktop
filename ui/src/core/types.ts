@@ -37,6 +37,9 @@ export interface DeviceInfo {
   noApi?: boolean;
   /** Channels the user removed; the channel list leaves them out. */
   removed?: number[];
+  /** Whether the device encrypts its video: its password fits ('open'), is not
+   *  known, is wrong, or the kind of encryption cannot be opened ('foreign'). */
+  videoLock?: '' | 'open' | 'needed' | 'wrong' | 'foreign';
 }
 
 export interface Device {
@@ -237,6 +240,11 @@ export interface AddDeviceParams {
   groupId?: string;
   /** How the form was filled, for the camera report. */
   source?: 'scan' | 'manual' | 'qr';
+  /** Password of the device's stream encryption. */
+  videoKey?: string;
+  /** Fail with VideoKey when the video is encrypted and videoKey is missing;
+   *  otherwise the device is added and its video stays shut. */
+  askVideoKey?: boolean;
 }
 
 /** webcams.list: the cameras of this computer. */
@@ -1613,6 +1621,8 @@ export const ErrorCode = {
   DeviceLocked: 1102,
   Unreachable: 1103,
   Unsupported: 1104,
+  /** The device encrypts its video; the password for it is missing or wrong. */
+  VideoKey: 1105,
   Invalid: 1200,
   /** Not from the core: the UI could not reach it (shell or transport error). */
   CoreUnavailable: -1,
@@ -1825,6 +1835,8 @@ export interface DeviceUpdate {
   serial?: string;
   /** Moves a camera into a group; '' takes it out. */
   groupId?: string;
+  /** Password of the device's stream encryption, tried on the video first. */
+  videoKey?: string;
 }
 
 export interface DeviceTime {

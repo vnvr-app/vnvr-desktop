@@ -265,7 +265,7 @@ func linkTracks(prod *rtsp.Conn, cons *mp4.Consumer) error {
 			if err != nil {
 				return err
 			}
-			if err := cons.AddTrack(cm, cc, track); err != nil {
+			if err := addVideo(cons, cm, cc, track); err != nil {
 				continue // e.g. an audio codec MP4 cannot carry: play without it
 			}
 			if cm.Kind == core.KindVideo {

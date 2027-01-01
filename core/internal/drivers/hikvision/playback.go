@@ -2,10 +2,12 @@ package hikvision
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -54,11 +56,46 @@ type searchResult struct {
 	Matches []struct {
 		Start string `xml:"timeSpan>startTime"`
 		End   string `xml:"timeSpan>endTime"`
-		Meta  string `xml:"mediaSegmentDescriptor>metadataDescriptor"`
+		Meta  string `xml:"metadataMatches>metadataDescriptor"`
+		// Where some firmware puts it instead.
+		SegmentMeta string `xml:"mediaSegmentDescriptor>metadataDescriptor"`
 	} `xml:"matchList>searchMatchItem"`
 }
 
 const searchPage = 50
+
+// searchBody asks for one page of a track's recordings. The short form is what
+// most recorders take; documented is the one in the ISAPI guide (namespace,
+// GUID, trackIDList), for firmware that refuses the short form.
+func searchBody(id [16]byte, track int, from, to string, pos int, documented bool) []byte {
+	open, sid, list := "<CMSearchDescription>", hex.EncodeToString(id[:]), "trackList"
+	if documented {
+		open = `<CMSearchDescription version="2.0" xmlns="http://www.isapi.org/ver20/XMLSchema">`
+		sid = strings.ToUpper(fmt.Sprintf("{%x-%x-%x-%x-%x}", id[:4], id[4:6], id[6:8], id[8:10], id[10:]))
+		list = "trackIDList"
+	}
+	return fmt.Appendf(nil, `<?xml version="1.0" encoding="UTF-8"?>%s<searchID>%s</searchID><%s><trackID>%d</trackID></%s><timeSpanList><timeSpan><startTime>%s</startTime><endTime>%s</endTime></timeSpan></timeSpanList><maxResults>%d</maxResults><searchResultPostion>%d</searchResultPostion><metadataList><metadataDescriptor>//recordType.meta.std-cgi.com</metadataDescriptor></metadataList></CMSearchDescription>`,
+		open, sid, list, track, list, from, to, searchPage, pos)
+}
+
+func search(ctx context.Context, c *http.Client, t drivers.Target, body []byte) (res searchResult, err error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, httpauth.BaseURL(t, 80)+"/ISAPI/ContentMgmt/search", bytes.NewReader(body))
+	if err != nil {
+		return res, err
+	}
+	req.Header.Set("Content-Type", "application/xml")
+	r, err := httpauth.Do(c, req)
+	if err != nil {
+		return res, err
+	}
+	if err := check(r); err != nil {
+		return res, err
+	}
+	if err := xml.Unmarshal(r.Body, &res); err != nil {
+		return res, fmt.Errorf("hikvision: bad search answer: %w", err)
+	}
+	return res, nil
+}
 
 // Recordings posts /ISAPI/ContentMgmt/search for the channel's main track,
 // page by page while the recorder answers MORE.
@@ -74,24 +111,18 @@ func (Driver) Recordings(ctx context.Context, t drivers.Target, channel int, fro
 	var id [16]byte
 	_, _ = rand.Read(id[:])
 	var out []model.Recording
+	documented := false
 	for pos := 0; pos < 40*searchPage; pos += searchPage {
-		body := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?><CMSearchDescription><searchID>%s</searchID><trackList><trackID>%d</trackID></trackList><timeSpanList><timeSpan><startTime>%s</startTime><endTime>%s</endTime></timeSpan></timeSpanList><maxResults>%d</maxResults><searchResultPostion>%d</searchResultPostion><metadataList><metadataDescriptor>//recordType.meta.std-cgi.com</metadataDescriptor></metadataList></CMSearchDescription>`,
-			hex.EncodeToString(id[:]), channel*100+1, from.In(loc).Format(wallZ), to.In(loc).Format(wallZ), searchPage, pos)
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, httpauth.BaseURL(t, 80)+"/ISAPI/ContentMgmt/search", bytes.NewReader([]byte(body)))
+		ask := func() (searchResult, error) {
+			return search(ctx, c, t, searchBody(id, channel*100+1, from.In(loc).Format(wallZ), to.In(loc).Format(wallZ), pos, documented))
+		}
+		res, err := ask()
+		if pos == 0 && errors.Is(err, drivers.ErrRefused) {
+			documented = true
+			res, err = ask()
+		}
 		if err != nil {
 			return nil, err
-		}
-		req.Header.Set("Content-Type", "application/xml")
-		r, err := httpauth.Do(c, req)
-		if err != nil {
-			return nil, err
-		}
-		if err := check(r); err != nil {
-			return nil, err
-		}
-		var res searchResult
-		if err := xml.Unmarshal(r.Body, &res); err != nil {
-			return nil, fmt.Errorf("hikvision: bad search answer: %w", err)
 		}
 		out = append(out, parseMatches(res, loc)...)
 		if !strings.EqualFold(res.Status, "MORE") || len(res.Matches) == 0 {
@@ -109,7 +140,8 @@ func parseMatches(res searchResult, loc *time.Location) []model.Recording {
 		if err1 != nil || err2 != nil || !e.After(s) {
 			continue
 		}
-		kind := strings.ToLower(m.Meta[strings.LastIndex(m.Meta, "/")+1:])
+		meta := strings.TrimSpace(cmp.Or(m.Meta, m.SegmentMeta))
+		kind := strings.ToLower(meta[strings.LastIndex(meta, "/")+1:])
 		event := kind != "" && kind != "timing" && kind != "cmr" && kind != "allrecordtype"
 		out = append(out, model.Recording{Start: s.UTC(), End: e.UTC(), Event: event})
 	}

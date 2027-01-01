@@ -60,6 +60,34 @@ A camera added by RTSP plays live and can be recorded on this computer, but cann
 | Wrong user name or password | Use `admin` and the verification code. If you changed the encryption password in the EZVIZ app, try that one. |
 | The camera has no video stream at this path | Your model uses another path. Check the model's documentation, then change the part after `:554/`. |
 
+## Devices that encrypt their video
+
+Some recorders and cameras encrypt their video with **a password of its own**, different from the login. The most common case is a Hikvision recorder with **Enable Stream Encryption** turned on for Hik-Connect. You do not have to turn it off: just tell VNVR that password.
+
+### When adding the device
+
+Enter the address, user name and password as usual. After the sign-in, if the video turns out to be encrypted, VNVR also asks for the **Stream encryption password**.
+
+Enter it and click **Add device**; VNVR tries it on the device's video at once. If you do not have it yet, click **Enter later**: the device is added, but its cameras show no video until you enter the password.
+
+### Where to find this password
+
+- **Hikvision recorder:** on the recorder's own screen, open **System › Network › Advanced › Platform Access**. The password is next to **Enable Stream Encryption** and is often called the **verification code**. Menu names differ between versions.
+- **Other devices:** look where the encryption was turned on, in the menu of the device or in the app of its brand.
+
+### Entering or changing it later
+
+A camera without the password says so on its tile.
+
+Click **Enter password**, or open **Edit device**, fill in **Stream encryption password** and save. VNVR tries the password first; if it does not fit, nothing is saved. Do this again when the password is changed on the device.
+
+### Good to know
+
+- **Older recordings** on the recorder were encrypted when they were made. After you turn the encryption off, playing them still needs the password of that time.
+- If the **sound** is encrypted too, VNVR plays the video without sound.
+- VNVR recognises this encryption from the video itself, so it also works for devices added by ONVIF or RTSP address, including other brands that use the same kind. For a kind it cannot open, VNVR says so, and you can turn it off on the device.
+- Dahua devices do not need this password.
+
 ## Via vendor cloud (P2P)
 
 Use this when the recorder is **not on this network** but has the **vendor P2P** turned on, that is, you can already watch it with the vendor's phone app. Available now: **Dahua / KBVision through P2P, by serial number**.

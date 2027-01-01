@@ -1,7 +1,7 @@
 // How often a failed video is asked for again. A recorder has few resources:
 // asking without end can keep it too busy to answer anybody.
 
-export type RetryKind = 'reconnecting' | 'offline' | 'login' | 'locked';
+export type RetryKind = 'reconnecting' | 'offline' | 'login' | 'locked' | 'sealed';
 
 const LIVE_MS = [1000, 2000, 5000, 10_000, 30_000, 60_000];
 const OFFLINE_MS = [15_000, 30_000, 60_000];
@@ -29,7 +29,7 @@ export function quickReopen(playback: boolean, kind: RetryKind, playedMs: number
  * back by itself, so it only slows down.
  */
 export function retryDelay(playback: boolean, kind: RetryKind, failures: number): number | null {
-  if (kind === 'login' || kind === 'locked') return playback ? null : LOGIN_MS;
+  if (kind === 'login' || kind === 'locked' || kind === 'sealed') return playback ? null : LOGIN_MS;
   if (playback) return PLAYBACK_MS[failures] ?? null;
   const list = kind === 'offline' ? OFFLINE_MS : LIVE_MS;
   return list[Math.min(failures, list.length - 1)];

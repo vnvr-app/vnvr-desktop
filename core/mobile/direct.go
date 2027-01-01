@@ -31,6 +31,7 @@ import (
 	"github.com/vnvr-app/vnvr-desktop/core/internal/drivers/dahua"
 	_ "github.com/vnvr-app/vnvr-desktop/core/internal/drivers/hikvision"
 	_ "github.com/vnvr-app/vnvr-desktop/core/internal/drivers/onvif"
+	rtsplink "github.com/vnvr-app/vnvr-desktop/core/internal/drivers/rtsp"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/link"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/link/dahuap2p"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
@@ -84,14 +85,19 @@ type directInput struct {
 	Link string `json:"link"`
 	// Vendor: "hikvision" (also "hilook"), "dahua" (also "kbvision",
 	// "imou"), "onvif", "xmeye" (reached through ONVIF), or "" to try
-	// Hikvision, Dahua then ONVIF. Ignored for p2p (always Dahua).
+	// Hikvision, Dahua then ONVIF. Ignored for p2p (always Dahua). "rtsp" is
+	// a camera known only by its stream address (RTSPURL).
 	Vendor string `json:"vendor"`
 	Serial string `json:"serial,omitempty"`
 	Host   string `json:"host,omitempty"`
 	// Port is the device's HTTP (web/ONVIF) port; 0 means 80.
 	Port int `json:"port,omitempty"`
 	// RTSPPort is the RTSP port when it is not 554 (a DDNS port forward).
-	RTSPPort int    `json:"rtspPort,omitempty"`
+	RTSPPort int `json:"rtspPort,omitempty"`
+	// RTSPURL is the stream address of vendor "rtsp" (rtsp:// or rtsps://);
+	// Host and Port are then taken from it. A login in it is used when User
+	// and Password are empty, and never kept in the address.
+	RTSPURL  string `json:"rtspUrl,omitempty"`
 	User     string `json:"user"`
 	Password string `json:"password"`
 	// Name shown in the app; empty means the model or the host.
@@ -181,6 +187,8 @@ func vendorOf(s string) (model.Vendor, error) {
 		return model.VendorDahua, nil
 	case "onvif", "xmeye", "icsee", "xiongmai":
 		return model.VendorONVIF, nil
+	case "rtsp":
+		return model.VendorRTSP, nil
 	}
 	return "", invalidf("vendor")
 }
@@ -286,7 +294,7 @@ func (d *Direct) target(dd *directDevice) (drivers.Target, error) {
 		}
 		return m.Target(dd.dev.CloudSerial, dd.creds)
 	}
-	return drivers.Target{Host: dd.dev.Host, Port: dd.dev.Port, Creds: dd.creds, RTSPPort: dd.rtspPort}, nil
+	return drivers.Target{Host: dd.dev.Host, Port: dd.dev.Port, Creds: dd.creds, RTSPPort: dd.rtspPort, RTSPURL: dd.dev.RTSPURL}, nil
 }
 
 // normalize checks the add request and returns the device skeleton.
@@ -322,6 +330,12 @@ func normalize(in *directInput) (*directDevice, error) {
 		return nil, err
 	}
 	dd.dev.Info.Vendor = v
+	if v == model.VendorRTSP {
+		return dd, streamAddress(dd, in.RTSPURL)
+	}
+	if in.RTSPURL != "" {
+		return nil, invalidf("vendor: a stream address is for rtsp")
+	}
 	host := strings.TrimSpace(in.Host)
 	if i := strings.Index(host, "://"); i >= 0 { // "http://my.ddns.net:8080/" typed in
 		host = host[i+3:]
@@ -345,6 +359,30 @@ func normalize(in *directInput) (*directDevice, error) {
 	}
 	dd.dev.Host, dd.dev.Port, dd.rtspPort = host, port, in.RTSPPort
 	return dd, nil
+}
+
+// streamAddress takes a camera's rtsp:// link: where it is, and the login in it.
+func streamAddress(dd *directDevice, link string) error {
+	u, err := rtsplink.Parse(link)
+	if err != nil || len(link) > 2048 || len(u.Hostname()) > 253 {
+		return invalidf("stream address") // never the link itself: it may hold a password
+	}
+	if u.User != nil {
+		if dd.creds.Username == "" && dd.creds.Password == "" {
+			dd.creds.Username = u.User.Username()
+			dd.creds.Password, _ = u.User.Password()
+		}
+		u.User = nil
+	}
+	port := rtsplink.DefaultPort
+	if u.Scheme == "rtsps" {
+		port = 322
+	}
+	if p := u.Port(); p != "" {
+		port, _ = strconv.Atoi(p)
+	}
+	dd.dev.RTSPURL, dd.dev.Host, dd.dev.Port, dd.rtspPort = u.String(), u.Hostname(), port, port
+	return nil
 }
 
 // Add probes a device and registers it; it returns the device as JSON in
@@ -401,6 +439,12 @@ func (d *Direct) Add(deviceJSON string) (string, error) {
 		if dd.dev.Name == "" {
 			dd.dev.Name = dahuap2p.Mask(dd.dev.CloudSerial)
 		}
+	}
+	if dd.dev.Info.Vendor == model.VendorRTSP && len(dd.dev.Channels) == 1 {
+		// Its only camera goes by the device's name, as on the desktop.
+		ch := dd.dev.Channels[0]
+		ch.Name = dd.dev.Name
+		dd.dev.Channels = []model.Channel{ch}
 	}
 	withCaps(dd)
 
