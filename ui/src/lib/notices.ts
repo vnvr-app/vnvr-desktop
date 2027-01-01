@@ -59,6 +59,15 @@ export function noticeText(n: Pick<NoticeItem, 'kind' | 'params'>): NoticeText {
       return { title: t('The recording folder is connected again'), body: t('Recordings go to {folder} again.', { folder: p.folder ?? '' }) };
     case 'backup.failed':
       return { title: t('Scheduled backups keep failing'), body: detail(p.error) ?? t('Open Backup in Settings to check the folder.') };
+    case 'offsite.failed':
+      return {
+        title: t('Recordings are not reaching your storage'),
+        body:
+          p.state === 'full' ? t('The storage is full. Free some space there or keep fewer days.')
+          : p.state === 'reconnect' ? t('Sign in to the drive again')
+          : p.state === 'password' ? t('The encryption password is missing. Set it in Settings, Backup.')
+          : t('VNVR keeps trying. Recording on this computer is not affected.'),
+      };
     case 'ai.failed':
       return { title: t('The AI service stopped working'), body: detail(p.error) };
     case 'relay.disconnected':

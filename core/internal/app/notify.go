@@ -28,6 +28,9 @@ func (a *App) publishEvent(e model.Event) {
 	if a.rec != nil {
 		a.rec.Observe(e)
 	}
+	if o := a.offsite.Load(); o != nil {
+		o.Observe(e)
+	}
 }
 
 // eventPicture reads the stored picture of event id.

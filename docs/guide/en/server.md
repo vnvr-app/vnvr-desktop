@@ -91,7 +91,7 @@ To record, see [Recording](recording.md). To watch on your phone, open **Hub** a
 ## Differences from the desktop app
 
 - Some actions (showing a device's QR code, pairing a phone, changing a camera password, backup…) ask for the administrator password again.
-- Backup to a folder of the server works; **uploading to Google Drive, OneDrive, Dropbox, WebDAV or S3 is not offered in the browser yet**.
+- Backup works to a folder of the server, and to WebDAV or S3. **Google Drive, OneDrive and Dropbox cannot be connected from the browser yet**, nor can a configuration be restored straight from a storage: download the file and restore from it.
 - AI detection runs on the processor. It needs the internet the first time, to download the models; give it at least 2 cores and 2 GB of memory and try a few cameras first.
 - **Camera passwords** are encrypted, but the key is in the server's data folder. Whoever can copy that folder, a virtual machine disk or a snapshot can read them, so guard those copies.
 

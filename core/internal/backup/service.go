@@ -125,6 +125,8 @@ type Service struct {
 	mu      sync.Mutex
 	running bool
 
+	imu sync.Mutex // making the installation's mark
+
 	cmu       sync.Mutex // the state of the drive connections
 	uploading bool
 	sending   remote.Kind

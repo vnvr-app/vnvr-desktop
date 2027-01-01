@@ -120,7 +120,10 @@ func (s *s3) sign(req *http.Request, canonPath, canonQuery, payload string) {
 func sendS3(req *http.Request) (*http.Response, error) {
 	res, err := send(req, http.StatusOK, http.StatusNoContent, http.StatusForbidden)
 	if err == nil && res.StatusCode == http.StatusForbidden {
-		drain(res)
+		// Some services refuse a full account the same way as a wrong key.
+		if err := statusError(res); errors.Is(err, ErrFull) {
+			return nil, err
+		}
 		return nil, ErrLogin
 	}
 	return res, err

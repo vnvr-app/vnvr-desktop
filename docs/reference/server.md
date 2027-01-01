@@ -67,6 +67,7 @@ setup code.
   a virtual machine snapshot) can read them.
 - Do not open this port to the internet; watch from away through the Hub.
 - Browsers play through MSE (not WebRTC); H.265 depends on the browser.
-- Cloud backup accounts ([cloud-backup.md](cloud-backup.md)) cannot be set up from a browser.
+- From a browser only WebDAV and S3 can be connected ([cloud-backup.md](cloud-backup.md)); Google Drive,
+  OneDrive and Dropbox, and restoring from a storage, cannot be used there.
 - After a restart the server has forgotten which addresses signed in before, so someone who keeps
   guessing passwords can hold the owner out for a while.

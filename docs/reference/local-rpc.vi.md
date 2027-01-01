@@ -77,6 +77,12 @@ Kiểu Go ở `core/internal/rpc` và `core/internal/model`; kiểu TypeScript �
 | `backup.connect` | `{kind, url?, user?, password?, region?, bucket?, vietnamese?}` | Trả `{url?, info}`; `url` là trang đăng nhập cần mở. Xem [cloud-backup.vi.md](cloud-backup.vi.md). Chỉ trên máy |
 | `backup.disconnect` | `{kind}` | Quên kết nối; file đã tải lên vẫn còn |
 | `backup.remoteFiles` / `backup.fetch` | `{kind}` / `{kind, id}` | Liệt kê bản sao lưu trên kho; tải một bản về để khôi phục |
+| `offsite.get` / `offsite.set` | `{config, password?}` | Gửi clip và bản ghi lên kho của người dùng: cài đặt, trạng thái, camera. Xem [cloud-backup.vi.md](cloud-backup.vi.md). Chỉ trên máy, như mọi `offsite.*` |
+| `offsite.estimate` | `{config}` | Dung lượng, băng thông ước tính và phần sẽ bị xóa ngay |
+| `offsite.retry` / `offsite.scan` | `{}` | Thử lại file lỗi ngay; đọc lại kho để tìm file chưa biết |
+| `offsite.files` | `{from?, to?, deviceId?, channel?, kind?, limit?}` | Liệt kê file trên kho, mới nhất trước |
+| `offsite.unlock` | `{password}` | Mở file do máy khác mã hóa |
+| `offsite.open` / `offsite.save` / `offsite.delete` | `{id}` / `{id}` / `{ids}` | Xem; lưu về máy; xóa trên kho (chỉ file của bản cài này) |
 | `ai.pause` | `{paused}` | Tạm dừng hoặc bật lại AI trên mọi camera, cài đặt giữ nguyên. Trả `ai.status` (có `paused`, `features`) |
 | `ai.scan.status` / `ai.scan.cancel` | `{jobId}` | `ScanProgress {jobId, state: running\|done\|cancelled\|failed, chunksDone, chunksTotal, failed, found, etaSec, query, created, error?}` / `{}`. Dừng thì giữ những gì đã tìm thấy. `1003` nếu không có job |
 | `ai.scan.list` | `{}` | `{jobs: ScanProgress[]}`: job đang chạy và job đã xong trong 7 ngày, mới nhất trước |

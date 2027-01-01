@@ -11,8 +11,10 @@
     onchange: (v: HubChan[]) => void;
     /** "Chosen cameras" is selected (possibly with none ticked yet). */
     some?: boolean;
+    /** What choosing every camera means (default: for sharing). */
+    allNote?: string;
   }
-  let { value, onchange, some = $bindable(false) }: Props = $props();
+  let { value, onchange, some = $bindable(false), allNote }: Props = $props();
 
   const devices = $derived(shareable(app.devices));
   // Opening on a saved list starts in "chosen cameras".
@@ -58,6 +60,15 @@
     {/each}
     {#if !value.length}<p class="app-settings__note">{t('Tick at least one camera.')}</p>{/if}
   {:else}
-    <p class="app-settings__note">{t('Cameras you add later are shared too.')}</p>
+    <p class="app-settings__note">{allNote ?? t('Cameras you add later are shared too.')}</p>
   {/if}
 </div>
+
+<style>
+  .app-tg-device { display: flex; flex-direction: column; gap: var(--space-2); }
+  .app-tg-device b { font-size: 14px; font-weight: 500; }
+  .app-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-2) var(--space-4); }
+  .app-check { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-size: 14px; cursor: pointer; }
+  .app-check input { flex: none; }
+  .app-check span { min-width: 0; overflow-wrap: anywhere; }
+</style>

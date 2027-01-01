@@ -50,6 +50,20 @@ type Store interface {
 	store.HubClients
 }
 
+// Viewers reports whether somebody is watching video from outside the local
+// network now.
+func (s *Service) Viewers() bool {
+	if s.o.Sessions == nil {
+		return false
+	}
+	for _, x := range s.o.Sessions.List() {
+		if x.Path != "lan" && len(x.Tracks) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // Sessions is the Hub side of remote sessions (package peer implements it).
 type Sessions interface {
 	// Start and Stop the relay connection and session handling. An empty

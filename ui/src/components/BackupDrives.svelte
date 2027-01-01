@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Settings > Backup: the storages VNVR sends backups to itself (the core's
-  // internal/backup/remote). Nothing goes through a VNVR server.
+  // Settings > Backup: the storages VNVR uploads to itself (the core's
+  // internal/backup/remote). Nothing goes through a VNVR server. Backups go to
+  // every connected one; for recordings (pick) one of them is chosen.
   import { t, currentLanguage } from '../lib/i18n.svelte.ts';
   import { app } from '../lib/app.svelte.ts';
   import { errorText } from '../lib/errors.ts';
@@ -9,14 +10,28 @@
   import { formatBytes } from '../lib/ai.ts';
   import { openExternal } from '../core/index.ts';
   import type { BackupDrive, BackupDriveKind, BackupInfo, BackupRemoteFile } from '../core/index.ts';
+  import { isWeb } from '../core/platform.ts';
+  import { DRIVE_NAMES, signsIn } from '../lib/offsite.ts';
   import Dialog from './Dialog.svelte';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
-  let { info, onchange, onrestore }: { info: BackupInfo; onchange: (i: BackupInfo) => void; onrestore: (path: string) => void } = $props();
+  interface Props {
+    info: BackupInfo;
+    onchange: (i: BackupInfo) => void;
+    onrestore?: (path: string) => void;
+    /** Only to restore from: nothing is turned on. */
+    restoring?: boolean;
+    /** Recordings: the storage they go to, chosen in the list. */
+    pick?: { value: BackupDriveKind | ''; onpick: (k: BackupDriveKind) => void };
+    /** The storage recordings are being sent to now. */
+    videoDrive?: BackupDriveKind | '';
+  }
+  let { info, onchange, onrestore, restoring = false, pick, videoDrive = '' }: Props = $props();
 
-  const NAMES: Record<BackupDriveKind, string> = { 'google-drive': 'Google Drive', onedrive: 'OneDrive', dropbox: 'Dropbox', webdav: 'WebDAV', s3: 'S3' };
-  const signsIn = (k: BackupDriveKind) => k === 'google-drive' || k === 'onedrive' || k === 'dropbox';
-  const drives = $derived((info.clouds ?? []).filter((c) => c.available || c.connected));
+  const NAMES = DRIVE_NAMES;
+  // The accounts are signed in to with a browser on the computer VNVR runs on,
+  // so the web interface of a server offers only the storages with a key.
+  const drives = $derived((info.clouds ?? []).filter((c) => (c.available && !(isWeb && signsIn(c.kind))) || c.connected));
 
   function errText(e: unknown): string {
     const err = RpcError.from(e);
@@ -60,7 +75,10 @@
   $effect(() => {
     if (!waiting) return;
     const d = info.clouds?.find((c) => c.kind === waiting!.kind);
-    if (d?.connected && !d.reconnect) waiting = null;
+    if (d?.connected && !d.reconnect) {
+      waiting = null;
+      pick?.onpick(d.kind);
+    }
   });
 
   async function connect() {
@@ -72,6 +90,7 @@
       const r = await app.core!.connectBackupDrive(kind, signsIn(kind) ? { vietnamese: currentLanguage().startsWith('vi') } : $state.snapshot(form));
       onchange(r.info);
       connecting = null;
+      if (!r.url) pick?.onpick(kind);
       if (r.url) {
         waiting = { kind, url: r.url };
         await openExternal(r.url).catch(() => undefined);
@@ -132,7 +151,7 @@
       const { path } = await app.core!.fetchBackup(browsing, f.id);
       if (mine !== session) return; // closed while downloading
       closeList();
-      onrestore(path);
+      onrestore?.(path);
     } catch (e) {
       if (mine === session) browseError = errText(e);
     } finally {
@@ -142,19 +161,26 @@
 </script>
 
 {#if drives.length}
-  <div class="vn-card vn-col bd-block">
-    <h3 class="bd-title">{t('Upload to your account')}</h3>
-    <p class="app-settings__note">{t('VNVR uploads each encrypted backup itself: no drive app is needed, and nothing goes through VNVR servers.')}</p>
+  <div class="vn-col bd-block">
+    {#if !pick && !restoring}
+      <h3 class="bd-title">{t('Upload to your account')}</h3>
+      <p class="app-settings__note">{t('VNVR uploads each encrypted backup itself: no drive app is needed, and nothing goes through VNVR servers.')}</p>
+    {/if}
       {#if failed}<div class="vn-banner vn-banner--danger" role="alert"><TriangleAlert /><div>{failed}</div></div>{/if}
       <ul class="bd-list">
         {#each drives as d (d.kind)}
           <li>
+            {#if pick}
+              <input type="radio" name="bd-pick" aria-label={NAMES[d.kind]} disabled={!d.connected} checked={d.connected && pick.value === d.kind} onchange={() => pick.onpick(d.kind)} />
+            {/if}
             <span class="vn-col bd-text">
               <b>{NAMES[d.kind]}{#if d.connected && d.account}<small class="bd-account">{d.account}</small>{/if}</b>
               {#if !d.connected}
                 <small>{waiting?.kind === d.kind ? t('Finish signing in in your browser.') : hint(d.kind)}</small>
               {:else if d.reconnect}
                 <small class="bd-bad">{t('Sign in to the drive again')}</small>
+              {:else if pick}
+                <small class:bd-ok={pick.value === d.kind}>{pick.value === d.kind ? t('Recordings go here') : t('Connected')}</small>
               {:else if d.uploading}
                 <small>{t('Uploading…')}</small>
               {:else if d.error}
@@ -162,13 +188,13 @@
               {:else if d.lastSuccessAt}
                 <small class="bd-ok">{t('Last upload {when}', { when: when(d.lastSuccessAt) })}</small>
               {:else}
-                <small>{t('Connected. The next backup is uploaded.')}</small>
+                <small>{restoring || !info.config.enabled ? t('Connected') : t('Connected. The next backup is uploaded.')}</small>
               {/if}
             </span>
             <span class="bd-actions">
               {#if d.connected}
                 {#if d.reconnect && d.available}<button class="vn-btn vn-btn--primary" onclick={() => open(d.kind)}>{t('Sign in again')}</button>{/if}
-                <button class="vn-btn vn-btn--ghost" onclick={() => browse(d.kind)}>{t('Restore')}</button>
+                {#if onrestore && !isWeb}<button class="vn-btn vn-btn--ghost" onclick={() => browse(d.kind)}>{t('Restore')}</button>{/if}
                 <button class="vn-btn vn-btn--ghost" onclick={() => (removing = d)}>{t('Disconnect')}</button>
               {:else if waiting?.kind === d.kind}
                 <button class="vn-btn vn-btn--ghost" onclick={() => void openExternal(waiting!.url).catch(() => undefined)}>{t('Open the page again')}</button>
@@ -197,8 +223,16 @@
       {/if}
       <ul class="app-confirm-list">
         {#if signsIn(connecting)}<li>{t('Your browser opens the sign-in page of {name}. VNVR never sees your password.', { name: NAMES[connecting] })}</li>{/if}
-        <li>{t('Backups leave this computer. They hold camera logins and notification tokens, encrypted with your passphrase.')}</li>
-        <li>{t('Older backups of this computer beyond the number to keep are removed there too.')}</li>
+        {#if restoring}
+          <li>{t('Connecting only reads the backups there. Nothing is sent.')}</li>
+        {:else if pick}
+          <li>{t('Nothing is sent yet: you choose what to send next, then turn it on.')}</li>
+          <li>{t('VNVR only uses a folder of its own there, “VNVR Recordings”.')}</li>
+          {#if info.config.enabled}<li>{t('Configuration backup is on, so its encrypted backups are uploaded there too.')}</li>{/if}
+        {:else}
+          <li>{t('Backups leave this computer. They hold camera logins and notification tokens, encrypted with your passphrase.')}</li>
+          <li>{t('Older backups of this computer beyond the number to keep are removed there too.')}</li>
+        {/if}
         <li>{t('The sign-in is kept on this computer and is not part of a backup.')}</li>
       </ul>
       {#if error}<div class="vn-banner vn-banner--danger" role="alert"><TriangleAlert /><div>{error}</div></div>{/if}
@@ -213,6 +247,7 @@
 <Dialog open={!!removing} size="sm" title={removing ? t('Disconnect {name}?', { name: NAMES[removing.kind] }) : ''} onclose={() => (removing = null)}>
   <ul class="app-confirm-list">
     <li>{t('Backups are no longer uploaded there.')}</li>
+    {#if removing && videoDrive === removing.kind}<li><b>{t('Recordings are sent there now: sending stops until you connect it again or choose another storage.')}</b></li>{/if}
     <li>{t('Files already there stay. Delete them in the storage itself if you no longer want them.')}</li>
     {#if removing && signsIn(removing.kind)}<li>{t('To withdraw the access completely, remove VNVR in the security settings of your account.')}</li>{/if}
     {#if info.config.enabled && !info.config.folder && drives.filter((d) => d.connected).length === 1}<li><b>{t('This is the only destination: scheduled backups are turned off.')}</b></li>{/if}

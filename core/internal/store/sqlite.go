@@ -432,6 +432,34 @@ var migrations = []string{
 		PRIMARY KEY (group_id, device_id, channel)
 	) WITHOUT ROWID;
 	CREATE INDEX device_group_channels_device ON device_group_channels (device_id);`,
+	// 26: clips and recordings sent to the user's own storage (package
+	// offsite): what waits, and what is there. install is the installation
+	// that made the file; only its own files are ever deleted.
+	`CREATE TABLE offsite_files (
+		id         INTEGER PRIMARY KEY,
+		install    TEXT NOT NULL,
+		target     TEXT NOT NULL,
+		kind       TEXT NOT NULL,
+		device_id  TEXT NOT NULL,
+		channel    INTEGER NOT NULL,
+		camera     TEXT NOT NULL,
+		label      TEXT NOT NULL,
+		start_ms   INTEGER NOT NULL,
+		end_ms     INTEGER NOT NULL,
+		state      TEXT NOT NULL,
+		path       TEXT NOT NULL DEFAULT '',
+		remote_id  TEXT NOT NULL DEFAULT '',
+		size       INTEGER NOT NULL DEFAULT 0,
+		encrypted  INTEGER NOT NULL DEFAULT 0,
+		tries      INTEGER NOT NULL DEFAULT 0,
+		retry_ms   INTEGER NOT NULL DEFAULT 0,
+		sent_ms    INTEGER NOT NULL DEFAULT 0,
+		error      TEXT NOT NULL DEFAULT ''
+	);
+	CREATE INDEX offsite_files_state ON offsite_files (state, kind, start_ms);
+	CREATE INDEX offsite_files_start ON offsite_files (start_ms);
+	CREATE INDEX offsite_files_path ON offsite_files (target, path);
+	CREATE UNIQUE INDEX offsite_files_one ON offsite_files (install, target, kind, device_id, channel, start_ms) WHERE device_id <> '';`,
 }
 
 // SQLite is a Store backed by a SQLite file.

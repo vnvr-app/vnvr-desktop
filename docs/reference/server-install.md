@@ -140,8 +140,8 @@ passphrase, and download a copy now and then. To move from VNVR on a computer,
 back it up there, then on the server choose "Restore from a file…" and pick
 that file. Recordings are not part of a backup; pair phones again.
 
-Uploading to Google Drive, OneDrive, Dropbox, WebDAV or S3
-([cloud-backup.md](cloud-backup.md)) is not offered in the browser yet.
+WebDAV and S3 can be connected in the browser
+([cloud-backup.md](cloud-backup.md)); Google Drive, OneDrive and Dropbox cannot yet.
 
 ## AI detection
 

@@ -2,6 +2,8 @@
 
 Đầu ghi vẫn ghi như cũ. Ghi trên máy tính này là **bản thứ hai**, cho những camera bạn chọn: hữu ích khi muốn giữ bản sao ở nơi khác, hoặc với camera không có đầu ghi.
 
+Muốn giữ thêm một bản ở nơi khác phòng khi máy hỏng hoặc mất, xem [Sao lưu bản ghi lên kho lưu trữ của bạn](recording-backup.md).
+
 ## Công tắc tổng (mặc định tắt)
 
 Không có gì được ghi trên máy cho tới khi bạn bật **Cài đặt › Ghi hình › Ghi trên máy tính này**. Khi bật, VNVR hỏi lại và nói rõ, trong lúc đang ghi:

@@ -28,6 +28,7 @@ import (
 	"github.com/vnvr-app/vnvr-desktop/core/internal/link"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/notify"
+	"github.com/vnvr-app/vnvr-desktop/core/internal/offsite"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/phonecam"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/pybox"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/rpc"
@@ -192,6 +193,7 @@ type App struct {
 	mcp             atomic.Pointer[mcpHost]            // agents; nil until StartMCP
 	raise           atomic.Pointer[func(store.Notice)] // notification centre
 	backup          atomic.Pointer[BackupHost]         // scheduled backups; nil when off
+	offsite         atomic.Pointer[offsite.Service]    // recordings sent to the user's storage; nil when off
 	storage         storageState                       // what pictures and recordings take
 	recBg           Background
 	recAwake        func() bool
@@ -383,6 +385,7 @@ func (a *App) Register(s *rpc.Server) {
 	a.registerGates(s)
 	a.registerPeople(s)
 	a.registerBackup(s)
+	a.registerOffsite(s)
 	a.registerRecording(s)
 	a.registerStorage(s)
 	a.registerNotify(s)

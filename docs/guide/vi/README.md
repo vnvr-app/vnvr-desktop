@@ -18,8 +18,9 @@ VNVR là ứng dụng mã nguồn mở (AGPL-3.0) để xem trực tiếp, xem l
 12. [Tài khoản gửi thông báo: Telegram, Zalo Bot, Zalo Chat](telegram.md)
 13. [Kết nối AI Agent (MCP) và nhà thông minh](agents.md)
 14. [Sao lưu và khôi phục](backup.md)
-15. [Cài VNVR Server trên Linux](server.md) (beta): Proxmox, Debian, Ubuntu, Docker
-16. [Khắc phục sự cố](troubleshooting.md)
+15. [Sao lưu bản ghi lên kho lưu trữ của bạn](recording-backup.md)
+16. [Cài VNVR Server trên Linux](server.md) (beta): Proxmox, Debian, Ubuntu, Docker
+17. [Khắc phục sự cố](troubleshooting.md)
 
 ## Quy ước
 

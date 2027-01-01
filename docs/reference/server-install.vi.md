@@ -137,8 +137,9 @@ mật khẩu sao lưu, thỉnh thoảng tải một bản về. Muốn chuyển 
 tính sang: sao lưu ở máy đó, rồi trên máy chủ chọn "Phục hồi từ tệp…" và chọn
 tệp vừa tạo. Bản ghi hình không nằm trong bản sao lưu; điện thoại phải ghép lại.
 
-Đẩy bản sao lưu lên Google Drive, OneDrive, Dropbox, WebDAV hoặc S3
-([cloud-backup.vi.md](cloud-backup.vi.md)) chưa có trên giao diện trình duyệt.
+Trên trình duyệt kết nối được WebDAV và S3
+([cloud-backup.vi.md](cloud-backup.vi.md)); chưa kết nối được Google Drive,
+OneDrive và Dropbox.
 
 ## AI nhận diện
 

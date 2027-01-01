@@ -1185,6 +1185,16 @@ export interface Methods {
   'backup.disconnect': [{ kind: BackupDriveKind }, BackupInfo];
   'backup.remoteFiles': [{ kind: BackupDriveKind }, { files: BackupRemoteFile[] }];
   'backup.fetch': [{ kind: BackupDriveKind; id: string }, { path: string }];
+  'offsite.get': [Record<string, never>, OffsiteInfo];
+  'offsite.set': [{ config: OffsiteConfig; password?: string }, OffsiteInfo];
+  'offsite.estimate': [{ config: OffsiteConfig }, OffsiteEstimate];
+  'offsite.retry': [Record<string, never>, OffsiteInfo];
+  'offsite.files': [OffsiteQuery, { files: OffsiteFile[] }];
+  'offsite.scan': [Record<string, never>, { added: number }];
+  'offsite.unlock': [{ password: string }, { opened: number }];
+  'offsite.open': [{ id: number }, { url: string; mime: string }];
+  'offsite.save': [{ id: number }, { path: string }];
+  'offsite.delete': [{ ids: number[] }, { deleted: number }];
   'ai.vehicles.export': [{ format?: ExportFormat; labels?: string[]; template?: boolean }, ExportFile];
   'ai.vehicles.parse': [{ name: string; data: string }, { rows: (Omit<FleetVehicle, 'id' | 'created'> & { line: number })[]; bad?: number[]; header?: boolean }];
   'flows.list': [Record<string, never>, FlowsList];
@@ -1555,6 +1565,7 @@ export interface Notifications {
   'flows.progress': FlowProgress;
   'backup.status': BackupInfo;
   'backup.signInFailed': { kind: BackupDriveKind; error: string };
+  'offsite.status': OffsiteStatus;
   'tools.speed': ToolsSpeedState;
   'security.changed': SecurityResult;
   'security.alert': SecurityAlert;
@@ -1580,6 +1591,7 @@ export type Notification =
   | { method: 'clip.boxes'; params: ClipBoxesState }
   | { method: 'backup.status'; params: BackupInfo }
   | { method: 'backup.signInFailed'; params: { kind: BackupDriveKind; error: string } }
+  | { method: 'offsite.status'; params: OffsiteStatus }
   | { method: 'tools.speed'; params: ToolsSpeedState }
   | { method: 'security.changed'; params: SecurityResult }
   | { method: 'security.alert'; params: SecurityAlert }
@@ -2617,6 +2629,103 @@ export interface VisitQuery {
   inside?: boolean;
   limit?: number;
 }
+/** Events whose clips are sent to the user's storage. */
+export type OffsiteGroup = 'alerts' | 'incidents' | 'events' | 'motion';
+/** Clips and recordings sent to the user's own storage (core/internal/offsite). */
+export interface OffsiteConfig {
+  enabled: boolean;
+  drive: BackupDriveKind | '';
+  groups: OffsiteGroup[];
+  everyday: boolean;
+  /** Empty: every camera. */
+  cameras: HubChan[];
+  /** 168 cells of 'c' or '-'; empty: always. */
+  schedule: string;
+  /** 0: no limit, as the two below. */
+  keepDays: number;
+  maxGB: number;
+  limitMbps: number;
+  encrypt: boolean;
+}
+export interface OffsiteSpace {
+  used: number;
+  /** 0: no limit. */
+  total: number;
+}
+export interface OffsiteProgress {
+  id: number;
+  camera: string;
+  kind: 'clip' | 'recording';
+  start: string;
+  done: number;
+  size: number;
+}
+export interface OffsiteStatus {
+  state: 'off' | 'idle' | 'sending' | 'retry' | 'reconnect' | 'full' | 'password';
+  error?: string;
+  retryAt?: string;
+  account?: string;
+  waiting: number;
+  failed: number;
+  failedError?: string;
+  /** Nothing was recorded on this computer at the time of the event. */
+  missing: number;
+  sent: number;
+  sentBytes: number;
+  lastAt?: string;
+  sending: OffsiteProgress[];
+  /** Somebody is viewing from outside: uploads give way. */
+  slowed?: boolean;
+  space?: OffsiteSpace;
+}
+export interface OffsiteCamera extends HubChan {
+  name: string;
+  /** Recorded on this computer; clips are cut from these recordings. */
+  recorded: boolean;
+}
+export interface OffsiteInfo {
+  config: OffsiteConfig;
+  hasPassword: boolean;
+  status: OffsiteStatus;
+  cameras: OffsiteCamera[];
+}
+export interface OffsiteEstimate {
+  clipsPerDay: number;
+  everydayPerDay: number;
+  /** 0: nothing is ever removed. */
+  total: number;
+  mbps: number;
+  guessed: boolean;
+  cameras: number;
+  /** Files this setup deletes from the storage at once. */
+  removes: number;
+  removeBytes: number;
+  space?: OffsiteSpace;
+}
+export interface OffsiteQuery {
+  from?: string;
+  to?: string;
+  deviceId?: string;
+  channel?: number;
+  kind?: 'clip' | 'recording';
+  limit?: number;
+}
+export interface OffsiteFile extends HubChan {
+  id: number;
+  kind: 'clip' | 'recording';
+  camera: string;
+  /** Event kinds joined by commas, or "recording". */
+  label: string;
+  start: string;
+  end: string;
+  path: string;
+  size: number;
+  encrypted: boolean;
+  computer: string;
+  mine: boolean;
+  locked: boolean;
+}
+
 /** Scheduled backups. */
 export interface BackupConfig {
   enabled: boolean;

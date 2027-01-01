@@ -66,6 +66,7 @@ Lệnh `vnvr-core web-reset --data-dir <dir>` xóa mật khẩu và in mã thi�
   mục (hoặc snapshot máy ảo) đọc được mật khẩu.
 - Không mở cổng này ra internet; xem từ xa đi qua Hub.
 - Trình duyệt phát qua MSE (không WebRTC); H.265 tùy trình duyệt.
-- Tài khoản sao lưu lên mây ([cloud-backup.vi.md](cloud-backup.vi.md)) chưa thiết lập được từ trình duyệt.
+- Từ trình duyệt chỉ kết nối được WebDAV và S3 ([cloud-backup.vi.md](cloud-backup.vi.md)); chưa dùng được
+  Google Drive, OneDrive, Dropbox và chưa khôi phục được thẳng từ kho lưu trữ.
 - Sau khi khởi động lại, máy chủ không còn nhớ địa chỉ nào từng đăng nhập, nên
   người đang đoán mật khẩu liên tục có thể làm chủ máy tạm không vào được.

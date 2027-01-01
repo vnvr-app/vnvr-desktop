@@ -58,7 +58,7 @@ export class MockBackup {
       const signsIn = p.kind === 'google-drive' || p.kind === 'onedrive' || p.kind === 'dropbox';
       if (!signsIn && !p.url?.startsWith('http')) throw new RpcError(ErrorCode.Invalid, 'Use an https address (http only for a server on your own network), and fill every field');
       const done = () => {
-        Object.assign(d, { connected: true, account: signsIn ? 'demo@example.com' : p.url, error: undefined, reconnect: false });
+        Object.assign(d, { connected: true, account: signsIn ? 'demo@example.com' : p.kind === 's3' ? `${p.bucket} · ${p.url}` : p.url, error: undefined, reconnect: false });
         this.h.emit({ method: 'backup.status', params: this.info() });
       };
       // A sign-in finishes in the browser a moment later.

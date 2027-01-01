@@ -395,7 +395,31 @@ func (s *Service) Upload(ctx context.Context) {
 // one's backup gets its own.
 const vaultInstall = "backup/install-id"
 
+// InstallID returns this installation's mark, making it the first time.
+func (s *Service) InstallID() (string, error) { return s.installID() }
+
+// Objects opens a connection for large files, with its account, or
+// remote.ErrReconnect when there is none.
+func (s *Service) Objects(k remote.Kind) (remote.Objects, string, error) {
+	saved, ok := remote.Load(s.Vault, k)
+	if !ok {
+		return nil, "", remote.ErrReconnect
+	}
+	gen := s.generation(k)
+	o, err := remote.OpenObjects(k, saved, func(n remote.Saved) error {
+		s.cmu.Lock()
+		defer s.cmu.Unlock()
+		if s.gen[k] != gen {
+			return nil // disconnected or replaced: keep nothing
+		}
+		return remote.Store(s.Vault, k, n)
+	})
+	return o, saved.Account, err
+}
+
 func (s *Service) installID() (string, error) {
+	s.imu.Lock()
+	defer s.imu.Unlock()
 	if b, err := s.Vault.Get(vaultInstall); err == nil && len(b) == 8 {
 		return string(b), nil
 	}

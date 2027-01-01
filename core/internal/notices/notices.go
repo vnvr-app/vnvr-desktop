@@ -30,6 +30,9 @@ const (
 	KindRelayLost        = "relay.disconnected"
 	KindHubPairRequest   = "hub.pairRequest"
 	KindBackupFailed     = "backup.failed"
+	// KindOffsiteFailed: recordings are not reaching the user's storage
+	// (params state: reconnect, full, password or retry; error).
+	KindOffsiteFailed = "offsite.failed"
 	// KindPersonSeen: an enrolled person was recognised (params name,
 	// camera, deviceId, channel, at).
 	KindPersonSeen = "person.seen"

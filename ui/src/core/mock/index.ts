@@ -20,6 +20,7 @@ import { mcpHandlers } from './mcp.ts';
 import { MockFlows } from './flows.ts';
 import { MockLab } from './lab.ts';
 import { MockBackup } from './backup.ts';
+import { MockOffsite } from './offsite.ts';
 import { MockSpeed } from './speed.ts';
 import { receiveHandlers } from './handover.ts';
 import { siteHandlers } from './site.ts';
@@ -260,6 +261,7 @@ export class MockCore implements Transport {
   /** The AI video lab (ai.lab.*). */
   readonly lab: MockLab;
   readonly backup: MockBackup;
+  readonly offsite: MockOffsite;
   readonly speed: MockSpeed;
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
 
@@ -303,6 +305,9 @@ export class MockCore implements Transport {
     });
 
     this.backup = new MockBackup({ emit: (n) => this.emit(n), devices: () => this.devices.length });
+    this.offsite = new MockOffsite({ emit: (n) => this.emit(n), clouds: () => this.backup.clouds, video: opts.videoUrl ?? '',
+      cameras: () => this.devices.filter((d) => !d.remote).flatMap((d) => d.channels.map((c) => ({ deviceId: d.id, channel: c.index,
+        name: d.channels.length > 1 && c.name ? `${d.name} - ${c.name}` : d.name, recorded: this.recCfg.enabled && this.recOn.has(`${d.id}:${c.index}`) }))) });
     this.speed = new MockSpeed({ emit: (n) => this.emit(n) });
     this.lab = new MockLab({ emit: (n) => this.emit(n), videoUrl: opts.videoUrl ?? '', sample: opts.labSample });
     this.ai = new MockAI({
@@ -455,6 +460,7 @@ export class MockCore implements Transport {
       ...this.ai.handlers,
       ...this.lab.handlers,
       ...this.backup.handlers,
+      ...this.offsite.handlers,
       ...this.speed.handlers,
       'devices.update': (p: DeviceUpdate) => ({ device: structuredClone(p?.deviceId?.startsWith('r-') ? this.hub.updateDevice(p) : this.update(p)) }),
       'groups.add': (p: { name: string; deviceIds?: string[]; channels?: GroupChannel[] }) => {
