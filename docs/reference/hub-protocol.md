@@ -82,12 +82,12 @@ Empty `channels` means every channel. `handover` only after a handover.
 - `ct = XChaCha20-Poly1305(key, nonce, payload, aad = H)`, `H = "vnvr-seal-v1\n" ‖ to ‖ "\n" ‖ from ‖ "\n" ‖ eph ‖ nonce`.
 - `sig = Ed25519(sender_key, H ‖ ct)`. The receiver checks `from == ID(pk)`, the signature and `to`.
 - A Hub accepts paired Clients only; a Client accepts only the pinned `hub_pub`.
-- Payload: `{type, session, ts, sdp?, reason?, client?}`. Rejected when `ts` differs by more than 60 s or the nonce was seen within 2 minutes.
+- Payload: `{type, session, ts, sdp?, reason?, client?, ownTurn?, ice?}`. Rejected when `ts` differs by more than 60 s or the nonce was seen within 2 minutes.
 
 | `type` | Direction | Content |
 |---|---|---|
-| `connect` | Client → Hub | `session` (16 random bytes, B64), `client` (version) |
-| `accept` | Hub → Client | |
+| `connect` | Client → Hub | `session` (16 random bytes, B64), `client` (version), `ownTurn: true` (takes `ice` from the `accept`) |
+| `accept` | Hub → Client | `ice?` ([the owner's own TURN](#the-owners-own-turn)) |
 | `reject` | Hub → Client | `reason`: `not_paired`, `clock`, `busy`, `disabled`, `bad_request` |
 | `offer` | Client → Hub | `sdp` with ICE gathered (no trickle) |
 | `answer` | Hub → Client | `sdp` with ICE gathered |
@@ -127,6 +127,14 @@ credential = base64(HMAC-SHA1(TURN_SECRET, username))
 ```
 
 Lifetime 600 s by default (`TURN_TTL_SECONDS`). `limit` is `turn_quota` or `turn_sessions` when the Hub is over its plan; see [relay-licence.md](relay-licence.md).
+
+### The owner's own TURN
+
+The owner of a Hub may save their own Cloudflare Realtime TURN key (`hub.turn.set`). For a `connect` with `ownTurn: true` the Hub then asks Cloudflare for credentials (`POST https://rtc.live.cloudflare.com/v1/turn/keys/<key ID>/credentials/generate-ice-servers`, at most 3 s) and puts the ICE servers in the sealed `accept`, where the relay can neither read nor change them. Both ends use these and ignore the relay's `ice` and `limit`: this video costs the relay nothing, so it keeps its quality.
+
+- The API token is kept in the Hub's vault and goes only to Cloudflare. A Client gets credentials that last 24 h; they are not cut short when it is revoked. Cloudflare ends a relayed session when its credentials expire, and the Client connects again.
+- When Cloudflare refuses or does not answer, the `accept` has no `ice`, the relay's servers are used, and the Hub does not ask again for 30 s.
+- A Client that does not send `ownTurn` gets the relay's servers as before. Sessions through the Hub's direct port need none.
 
 ## Opening a session
 
@@ -205,6 +213,7 @@ Any other method returns `1002` before reaching a handler.
 |---|---|
 | `hub.status` | → `HubStatus` |
 | `hub.config.set` | `{role?, relayMode?, relayUrl?, name?, discoverable?}` → `HubStatus`. `role`: `standalone`/`hub`/`client`; `relayMode`: `cloud`/`self`/`lan`. A self-hosted URL must be `wss://`, or `ws://` to `localhost`/`127.0.0.1` |
+| `hub.turn.set` | `{keyId, token}` → `HubStatus` with `ownTurn {keyId, state?}`. Tries the key with Cloudflare before saving it; both empty removes it. The token is never returned. `state`: `ok`, `refused`, `unreachable` (last request) |
 | `hub.pair.start` | `{role, channels?}` → `PairingState` |
 | `hub.pair.confirm` / `hub.pair.cancel` | `{accept}` / — |
 | `hub.clients.list` / `update` / `revoke` | — / `{id, role, channels}` / `{id}` |

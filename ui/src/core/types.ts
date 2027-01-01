@@ -1285,6 +1285,7 @@ export interface Methods {
   'alerts.recent': [{ limit?: number }, { items: AlertCheck[] }];
   'hub.status': [Record<string, never>, HubStatus];
   'hub.config.set': [HubConfigSet, HubStatus];
+  'hub.turn.set': [{ keyId: string; token: string }, HubStatus];
   'hub.pair.start': [{ role: HubRole; channels?: HubChan[] }, PairingState];
   'hub.pair.confirm': [{ accept: boolean }, Record<string, never>];
   'hub.pair.cancel': [Record<string, never>, Record<string, never>];
@@ -1666,6 +1667,8 @@ export interface HubStatus {
   remote?: RemoteHub;
   /** Other VNVR on the local network can find this Hub (on unless turned off). */
   discoverable: boolean;
+  /** The owner's own Cloudflare TURN key; its token never comes back from the core. */
+  ownTurn?: OwnTurn;
 }
 
 /** Plan as the relay reports it ('' = unknown: relay offline or older). */
@@ -1715,6 +1718,12 @@ export interface CloudLicence {
   turnSessions: number;
   expires: string;
   status: LicenceStatus;
+}
+
+export interface OwnTurn {
+  keyId: string;
+  /** How the last request to Cloudflare went; absent before the first. */
+  state?: 'ok' | 'refused' | 'unreachable';
 }
 
 export interface HubConfigSet {
