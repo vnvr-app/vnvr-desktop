@@ -23,6 +23,13 @@ export async function saveShared(core: CoreClient, name: string, text: string): 
   return name;
 }
 
+/** Saves a sample device list (XML or CSV), in the media folder's "Device lists" folder or as a download. */
+export async function saveDeviceList(core: CoreClient, name: string, text: string): Promise<string> {
+  if (isTauri()) return core.saveDeviceList(name, text);
+  download(new Blob([text], { type: name.endsWith('.csv') ? 'text/csv' : 'application/xml' }), name);
+  return name;
+}
+
 function download(blob: Blob, name: string): void {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

@@ -1,6 +1,6 @@
 # Thêm thiết bị
 
-Mở **Thêm thiết bị** từ trình thiết lập, từ trang trống, từ nút **+** trên danh sách thiết bị ở trang Trực tiếp, hoặc **Cài đặt › Thiết bị**. Có bốn thẻ.
+Mở **Thêm thiết bị** từ trình thiết lập, từ trang trống, từ nút **+** trên danh sách thiết bị ở trang Trực tiếp, hoặc **Cài đặt › Thiết bị**. Có năm thẻ.
 
 Thêm một **đầu ghi (NVR)** là có ngay mọi kênh của nó. Camera lẻ cũng thêm được theo cách tương tự.
 
@@ -123,6 +123,46 @@ Cần biết trước:
 - VNVR Server trên Linux chưa dùng được webcam và thiết bị ghi hình.
 
 Muốn dùng điện thoại, xem [Dùng điện thoại làm camera](phone-camera.md).
+
+## Thêm hàng loạt
+
+Dùng khi có nhiều đầu ghi hoặc camera cần thêm. Bạn gõ tay từng dòng, nhập danh sách từ file, hoặc kết hợp cả hai. Một danh sách có tối đa 500 thiết bị.
+
+### Gõ tay
+
+1. Mở thẻ **Thêm hàng loạt**.
+2. Nhập mỗi thiết bị một dòng. Chỉ bắt buộc có **Địa chỉ**. Nhấn Enter để sang dòng sau; dòng mới lấy lại tên đăng nhập và loại của dòng trước.
+3. Nhập **Mật khẩu dùng chung**, hoặc mật khẩu riêng ở từng dòng.
+4. Bỏ chọn những dòng chưa muốn thêm, rồi bấm nút thêm ở góc dưới.
+
+### Nhập từ file
+
+Các thiết bị trong file được nối vào sau những dòng đã gõ. Bạn xem và sửa lại trước khi thêm.
+
+**CSV hoặc TXT:** mỗi dòng một thiết bị, theo thứ tự tên, địa chỉ, cổng HTTP, tên đăng nhập, mật khẩu, loại. Ngăn cách bằng dấu phẩy, dấu chấm phẩy hoặc tab. Nếu dòng đầu là tên cột thì các cột xếp theo thứ tự nào cũng được; cột cổng HTTP phải tên là `httpPort` hoặc `cổng HTTP`. Ví dụ:
+
+```
+name,address,httpPort,username,password,vendor
+Kho hàng,192.168.1.31,,admin,,dahua
+Văn phòng,192.168.1.32,8080,admin,,hikvision
+```
+
+**Excel:** VNVR không đọc file `.xlsx`. Trong Excel, lưu thành **CSV UTF-8** rồi chọn file đó.
+
+**XML:** theo file mẫu của VNVR, hoặc danh sách thiết bị xuất từ phần mềm Dahua. Với file của phần mềm Dahua:
+
+- Mật khẩu trong file đã bị mã hóa nên VNVR không đọc. Hãy nhập lại mật khẩu.
+- Cổng trong file là cổng riêng của thiết bị, không phải cổng HTTP. Thiết bị trong mạng nội bộ thì để trống cổng HTTP, VNVR tự tìm. Thiết bị kết nối qua internet thì nhập cổng HTTP đã mở trên router.
+
+Mật khẩu trong file bạn tự viết không được mã hóa: hãy xóa file sau khi nhập xong.
+
+### Kết quả
+
+VNVR thêm lần lượt từng thiết bị. Thiết bị nào lỗi thì hiện lý do ngay dưới dòng đó; các thiết bị khác vẫn được thêm.
+
+Khi một thiết bị báo sai tên đăng nhập hoặc mật khẩu, VNVR không gửi lại thông tin đó cho đến khi bạn sửa, vì nhập sai nhiều lần có thể làm thiết bị khóa tài khoản.
+
+Danh sách không được lưu lại. Nếu đóng cửa sổ khi còn thiết bị chưa thêm, VNVR hỏi lại trước.
 
 ## Bỏ camera thừa của đầu ghi
 

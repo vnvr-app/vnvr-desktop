@@ -239,7 +239,7 @@ export interface AddDeviceParams {
   /** Puts the new camera straight into this camera group. */
   groupId?: string;
   /** How the form was filled, for the camera report. */
-  source?: 'scan' | 'manual' | 'qr';
+  source?: 'scan' | 'manual' | 'qr' | 'bulk';
   /** Password of the device's stream encryption. */
   videoKey?: string;
   /** Fail with VideoKey when the video is encrypted and videoKey is missing;
@@ -2667,7 +2667,7 @@ export interface Methods {
   'ai.lab.result': [{ id: string }, AILabResult];
   'ai.lab.frames': [{ id: string; from?: number; to?: number }, { frames: AILabFrame[] }];
   'ai.lab.picture': [{ id: string; object: number; n: number }, Snapshot];
-  'ai.lab.save': [{ name: string; text?: string; data?: string; folder?: 'gates' | 'scenarios' }, { path: string }];
+  'ai.lab.save': [{ name: string; text?: string; data?: string; folder?: 'gates' | 'scenarios' | 'devices' }, { path: string }];
 }
 
 // ---- Vehicle log of gates and car parks ----

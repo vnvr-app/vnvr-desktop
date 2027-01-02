@@ -43,16 +43,26 @@ export async function runBatch(
   report: (key: string, s: BatchState) => void,
   stopped: () => boolean = () => false,
 ): Promise<{ added: number; failed: number }> {
-  const items = devices.filter(batchable);
-  for (const f of items) report(foundKey(f), { state: 'waiting' });
+  return runQueue(devices.filter(batchable), foundKey, (f, i) => add(batchParams(f, shared, i)!), report, stopped);
+}
+
+/** The queue of runBatch, for any kind of item. */
+export async function runQueue<T, K>(
+  items: T[],
+  keyOf: (item: T) => K,
+  add: (item: T, index: number) => Promise<unknown>,
+  report: (key: K, s: BatchState) => void,
+  stopped: () => boolean = () => false,
+): Promise<{ added: number; failed: number }> {
+  for (const f of items) report(keyOf(f), { state: 'waiting' });
   let added = 0;
   let failed = 0;
   for (const [i, f] of items.entries()) {
     if (stopped()) break;
-    const key = foundKey(f);
+    const key = keyOf(f);
     report(key, { state: 'adding' });
     try {
-      await add(batchParams(f, shared, i)!);
+      await add(f, i);
       added++;
       report(key, { state: 'added' });
     } catch (error) {
