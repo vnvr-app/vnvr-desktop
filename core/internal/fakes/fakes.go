@@ -92,6 +92,8 @@ type Driver struct {
 	NoSnapshot bool
 	// Picture, when set, is what Snapshot returns.
 	Picture []byte
+	// OnSnapshot, when set, runs while Snapshot is asked for a picture.
+	OnSnapshot func()
 }
 
 func (d *Driver) Vendor() model.Vendor { return d.VendorName }
@@ -227,6 +229,9 @@ func (d *Driver) Snapshot(ctx context.Context, t drivers.Target, channel int) ([
 	}
 	if d.NoSnapshot {
 		return nil, drivers.ErrUnsupported
+	}
+	if d.OnSnapshot != nil {
+		d.OnSnapshot()
 	}
 	if d.Picture != nil {
 		return d.Picture, nil

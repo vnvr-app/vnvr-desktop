@@ -75,6 +75,9 @@ var ErrInvalid = errors.New("invalid alert rule")
 // violation an AI rule's finding.
 var aiKinds = []model.EventKind{model.EventPerson, model.EventVehicle, model.EventOther, model.EventViolation}
 
+// FromAI reports whether VNVR's AI raises events of kind k.
+func FromAI(k model.EventKind) bool { return slices.Contains(aiKinds, k) }
+
 // Violation alert budget: at most
 // MaxPerHour alerts per hour for violations of one rule type on one channel;
 // the rest are held and sent as one summary when the hour ends. Violations

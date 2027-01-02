@@ -9,6 +9,7 @@
   import { app, settingsTabLabel, type SettingsTab } from '../lib/app.svelte.ts';
   import { THEMES, type Theme } from '../lib/theme.ts';
   import { LAYOUTS, TOUR_CHOICES } from '../lib/wall.ts';
+  import { hasEventSwitch } from '../lib/device-events.ts';
   import { VENDOR_LABELS, deviceAddress } from '../lib/device-form.ts';
   import { errorText } from '../lib/errors.ts';
   import Dialog from './Dialog.svelte';
@@ -30,6 +31,8 @@
   import LayoutGrid from '@lucide/svelte/icons/layout-grid';
   import Keyboard from '@lucide/svelte/icons/keyboard';
   import HardDrive from '@lucide/svelte/icons/hard-drive';
+  import Bell from '@lucide/svelte/icons/bell';
+  import BellOff from '@lucide/svelte/icons/bell-off';
   import Pencil from '@lucide/svelte/icons/pencil';
   import FolderPlus from '@lucide/svelte/icons/folder-plus';
   import Info from '@lucide/svelte/icons/info';
@@ -265,10 +268,13 @@
                       <span>
                         {t(VENDOR_LABELS[d.info.vendor])}{d.info.model ? ` · ${d.info.model}` : ''} ·
                         <span class:vn-mono={!deviceAddress(d, t).cloud}>{deviceAddress(d, t).text}</span> ·
-                        {t('{count, plural, one {# channel} other {# channels}}', { count: d.channels.length })}{#if app.group(d.groupId)}{` · ${t('In group {name}', { name: app.group(d.groupId)!.name })}`}{/if}
+                        {t('{count, plural, one {# channel} other {# channels}}', { count: d.channels.length })}{#if app.group(d.groupId)}{` · ${t('In group {name}', { name: app.group(d.groupId)!.name })}`}{/if}{#if d.eventsOff}{` · ${t('Events off')}`}{/if}
                       </span>
                     </div>
                     <button class="vn-btn vn-btn--ghost" disabled={busy === d.id} onclick={() => app.openEditDevice(d.id)}><Pencil />{t('Edit')}</button>
+                    {#if hasEventSwitch(d)}
+                      <button class="vn-btn vn-btn--ghost" disabled={busy === d.id} onclick={() => (app.eventsDeviceId = d.id)}>{#if d.eventsOff}<Bell />{t('Turn on events')}{:else}<BellOff />{t('Turn off events')}{/if}</button>
+                    {/if}
                     <button class="vn-btn vn-btn--ghost" disabled={busy === d.id} onclick={() => refresh(d)}><RefreshCw />{t('Refresh')}</button>
                     <button class="vn-btn vn-btn--danger" disabled={busy === d.id} onclick={() => (removing = d)}>{t('Remove')}</button>
                   </div>

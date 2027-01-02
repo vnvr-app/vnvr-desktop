@@ -30,7 +30,7 @@ export function seedDevices(): Device[] {
       host: '192.168.1.20',
       port: 80,
       info: { vendor: 'hikvision', model: 'NVR-16P', channelCount: 16 },
-      capabilities: ['playback', 'ptz', 'speed', 'talk'],
+      capabilities: ['playback', 'ptz', 'speed', 'talk', 'events'],
       channels: warehouse.map((name, i) =>
         makeChannel(i + 1, name, {
           online: i !== 8,
@@ -45,7 +45,7 @@ export function seedDevices(): Device[] {
       host: '192.168.1.30',
       port: 80,
       info: { vendor: 'dahua', model: 'XVR-8', channelCount: 8 },
-      capabilities: ['playback', 'ptz', 'speed', 'talk'],
+      capabilities: ['playback', 'ptz', 'speed', 'talk', 'events'],
       channels: shop.map((name, i) =>
         makeChannel(i + 1, name, { main: { codec: 'h265', width: 1920, height: 1080 }, sub: { codec: 'h264', width: 704, height: 576 } }),
       ),

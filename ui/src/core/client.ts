@@ -144,6 +144,7 @@ import {
   type NotifySignIn,
   type WebhookConfigSet,
   type Device,
+  type DeviceEventsInfo,
   type DeviceEvent,
   type EventsListParams,
   type Found,
@@ -332,6 +333,16 @@ export class CoreClient {
   /** Removes channels of a recorder, or brings every removed one back. */
   async setDeviceChannels(deviceId: string, p: { remove?: number[]; restore?: boolean }): Promise<Device> {
     return (await this.call('devices.channels.set', { deviceId, ...p })).device;
+  }
+
+  /** What relies on the events the device itself sends. */
+  deviceEvents(deviceId: string): Promise<DeviceEventsInfo> {
+    return this.call('devices.events.get', { deviceId });
+  }
+
+  /** Turns the events the device itself sends on or off, at once. */
+  async setDeviceEvents(deviceId: string, on: boolean): Promise<Device> {
+    return (await this.call('devices.events.set', { deviceId, on })).device;
   }
 
   async refreshDevice(deviceId: string): Promise<Device> {

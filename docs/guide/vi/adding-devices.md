@@ -185,6 +185,7 @@ Muốn lấy lại: mở **Chọn camera** lần nữa và bấm **Khôi phục*
 **Cài đặt › Thiết bị** liệt kê các thiết bị của máy này:
 
 - **Làm mới**: đọc lại danh sách kênh và thông tin thiết bị.
+- **Tắt sự kiện** / **Bật sự kiện**: ngừng hoặc nhận lại sự kiện thiết bị tự báo. Xem [Tắt sự kiện của một thiết bị](events-and-ai.md).
 - **Gỡ**: camera của thiết bị rời khỏi màn hình giám sát. Có thể thêm lại sau.
 
 Thiết bị của một Hub khác (khi máy này là máy khách) hiện với nhãn "Qua …". Chủ sở hữu được xem tất cả camera có thể thêm, sửa, gỡ chúng trên Hub ngay từ máy này (xem [Hub](hub.md)).

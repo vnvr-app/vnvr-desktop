@@ -60,6 +60,20 @@ export interface Device {
   remote?: { hubId: string; hubName: string };
   /** Camera group the device sits in (only a device with one channel joins one). */
   groupId?: string;
+  /** The user turned the events the device itself sends off; missing means on. */
+  eventsOff?: boolean;
+}
+
+/** What relies on a device's own events (devices.events.get). */
+export interface DeviceEventsInfo {
+  on: boolean;
+  /** Channels recorded around events; `ai`: VNVR's AI still starts a recording there. */
+  recording: { channel: number; ai: boolean }[];
+  /** Channels whose camera alert rule is on; 0 is the recorder itself. */
+  alerts: number[];
+  flows: { id: string; name: string }[];
+  /** Channels whose event clips go to the user's storage. */
+  clips: number[];
 }
 
 /** One channel of a recorder in a group. */
@@ -1190,6 +1204,8 @@ export interface Methods {
   'handover.receive.discard': [Record<string, never>, Record<string, never>];
   'devices.remove': [{ deviceId: string }, Record<string, never>];
   'devices.channels.set': [{ deviceId: string; remove?: number[]; restore?: boolean }, { device: Device }];
+  'devices.events.get': [{ deviceId: string }, DeviceEventsInfo];
+  'devices.events.set': [{ deviceId: string; on: boolean }, { device: Device }];
   'devices.refresh': [{ deviceId: string }, { device: Device }];
   'discovery.scan': [{ timeoutMs?: number }, { found: Found[] }];
   'tools.scan': [{ timeoutMs?: number }, { hosts: NetHost[] }];

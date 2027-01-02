@@ -526,6 +526,9 @@ func (a *App) withCaps(d *model.Device) {
 	// Whether a camera really has a speaker shows when talk is opened: every
 	// vendor's source can carry one.
 	d.Capabilities = append(d.Capabilities, model.CapTalk)
+	if _, ok := drv.(drivers.EventSource); ok {
+		d.Capabilities = append(d.Capabilities, model.CapEvents)
+	}
 }
 
 // maskSerial shortens a serial number for logs: first and last three characters.

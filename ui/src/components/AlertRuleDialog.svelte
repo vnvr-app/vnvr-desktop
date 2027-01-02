@@ -29,6 +29,7 @@
   import type { AlertCheck, AlertPart, AlertScope, EventKind, NotifyConfig, StoredAlertRule, Zone } from '../core/index.ts';
   import Dialog from './Dialog.svelte';
   import WeekGrid from './WeekGrid.svelte';
+  import EventsOffNote from './EventsOffNote.svelte';
   import NotifyMissing from './NotifyMissing.svelte';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
@@ -176,6 +177,8 @@
           ? t('What VNVR’s AI sees on this computer: people and vehicles, in the zones you draw.')
           : t('Events the camera or recorder sends itself: covered or moved, video lost, motion, line crossing, its own person and vehicle detection.')}
       </p>
+
+      {#if !isAI}<EventsOffNote deviceIds={[deviceId]} text={t('These alerts are not sent.')} />{/if}
 
       {#if !own}
         <p class="app-rule__note">

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vnvr-app/vnvr-desktop/core/internal/model"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/store"
 	"github.com/vnvr-app/vnvr-desktop/core/internal/vault"
 )
@@ -163,12 +164,16 @@ func TestStageAndApply(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := e.st.PutDevice(ctx, model.Device{ID: "quiet", EventsOff: true}); err != nil {
+		t.Fatal(err)
+	}
 	res, err := e.svc.RunNow(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// After the backup: data changes, the picture and the secret go.
 	e.st.SetSetting(ctx, "ui.theme", "light")
+	e.st.SetDeviceEventsOff(ctx, "quiet", false)
 	e.v.Put("device/d1", []byte("changed"))
 	os.Remove(filepath.Join(e.events, "2026", "12", "e1.jpg"))
 
@@ -201,6 +206,9 @@ func TestStageAndApply(t *testing.T) {
 	defer st.Close()
 	if v, _ := st.GetSetting(ctx, "ui.theme"); v != "dark" {
 		t.Fatalf("restored setting %q", v)
+	}
+	if d, err := st.GetDevice(ctx, "quiet"); err != nil || !d.EventsOff {
+		t.Fatalf("device events switch not restored: %+v %v", d, err)
 	}
 	for _, k := range consents {
 		if v, _ := st.GetSetting(ctx, k); v != "" {

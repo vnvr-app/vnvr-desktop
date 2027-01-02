@@ -57,6 +57,13 @@ const project = (name: string, step: number): PythonProject => ({
 
 export class MockFlows {
   private list: Flow[] = [];
+  /** Scenarios that are on and start with what the device itself reports. */
+  hearing(deviceId: string): { id: string; name: string }[] {
+    this.seed?.();
+    return this.list
+      .filter((f) => f.on && startOf(f).cfg.cams?.some((c) => c.device === deviceId) && f.nodes.some((n) => n.type === 'device' && !n.off && isFirst(f, n.id)))
+      .map((f) => ({ id: f.id, name: f.name }));
+  }
   private runs = new Map<string, FlowRun[]>();
   private seq = 0;
   private pyIn = false;

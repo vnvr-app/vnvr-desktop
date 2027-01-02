@@ -17,6 +17,9 @@ type Store interface {
 	GetDevice(ctx context.Context, id string) (*model.Device, error)
 	PutDevice(ctx context.Context, d model.Device) error
 	DeleteDevice(ctx context.Context, id string) error
+	// SetDeviceEventsOff turns the device's own events off or on. PutDevice
+	// does not change that of a device already stored.
+	SetDeviceEventsOff(ctx context.Context, id string, off bool) error
 	GetSetting(ctx context.Context, key string) (string, error)
 	SetSetting(ctx context.Context, key, value string) error
 	Close() error
@@ -36,6 +39,9 @@ type Store interface {
 	// EndOpenEvents ends at t every event that has no end (after a restart,
 	// nobody will end them otherwise).
 	EndOpenEvents(ctx context.Context, t time.Time) error
+	// EndDeviceEvents ends at t the events the device itself raised and that
+	// have no end, and returns their ids.
+	EndDeviceEvents(ctx context.Context, deviceID string, t time.Time) ([]int64, error)
 }
 
 // EventQuery filters ListEvents. Zero fields do not filter.

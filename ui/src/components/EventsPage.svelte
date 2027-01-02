@@ -14,6 +14,7 @@
   import { EVENT_KINDS, type DeviceEvent, type EventKind } from '../core/index.ts';
   import Bell from '@lucide/svelte/icons/bell';
   import DayInput from './DayInput.svelte';
+  import EventsOffNote from './EventsOffNote.svelte';
   import EventsTabs from './EventsTabs.svelte';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -167,6 +168,7 @@
   </div>
 
   <div class="app-events__body" use:keepScroll>
+    {#if device}<EventsOffNote deviceIds={[device.id]} text={t('Only events of VNVR’s AI are added.')} />{/if}
     {#if loadError}
       <div class="vn-banner vn-banner--danger" role="alert"><TriangleAlert /><div><b>{t('Could not load events.')}</b> {loadError}</div></div>
     {:else if loading && !events.length}

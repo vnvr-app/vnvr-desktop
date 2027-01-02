@@ -37,7 +37,7 @@ func classify(a access, methods string) {
 func init() {
 	classify(allow, `
 		devices.list devices.add devices.remove devices.refresh devices.order.set devices.update
-		devices.channels.set
+		devices.channels.set devices.events.get devices.events.set
 		devices.time.get devices.time.sync devices.config.get devices.config.check devices.config.set
 		devices.reboot discovery.scan discovery.network.set
 		live.open live.close snapshot.get ptz.move ptz.stop ptz.preset.goto talk.open talk.data talk.close

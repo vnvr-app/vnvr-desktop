@@ -93,8 +93,8 @@ func (a *App) pruneEvents(ctx context.Context) {
 	a.pruneEventPictures()
 }
 
-// startEvents subscribes to d's events if its driver can. A subscription
-// already running for d is left alone.
+// startEvents subscribes to d's events if its driver can and the user did not
+// turn them off. A subscription already running for d is left alone.
 func (a *App) startEvents(d *model.Device) {
 	drv, ok := a.d.Drivers.Get(d.Info.Vendor)
 	if !ok {
@@ -116,7 +116,7 @@ func (a *App) startEvents(d *model.Device) {
 
 	a.evMu.Lock()
 	defer a.evMu.Unlock()
-	if a.evClosed || a.evSubs[d.ID] != nil {
+	if a.evClosed || a.evSubs[d.ID] != nil || a.eventsOff(d) {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -241,12 +241,23 @@ func (a *App) captureEventSnapshot(e model.Event) {
 	m, _ := a.snapMu.LoadOrStore(d.ID, &sync.Mutex{})
 	mu := m.(*sync.Mutex)
 	mu.Lock()
+	// A picture may have waited for others of the same device.
+	if a.eventsOff(d) {
+		mu.Unlock()
+		return
+	}
 	sctx, scancel := context.WithTimeout(ctx, a.d.ProbeTimeout)
 	img, err := drv.Snapshot(sctx, t, e.Channel)
 	scancel()
 	mu.Unlock()
 	if err != nil || len(img) == 0 {
 		a.log.Debug("events: no picture", "device", e.DeviceID, "channel", e.Channel, "err", errText(err))
+		return
+	}
+	// Turned off while the device was answering: the picture is dropped.
+	a.evOff.RLock()
+	defer a.evOff.RUnlock()
+	if a.eventsOff(d) {
 		return
 	}
 	if err := a.writeEventPicture(e.ID, img); err != nil {

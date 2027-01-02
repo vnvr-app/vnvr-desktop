@@ -224,6 +224,8 @@ type App struct {
 	sessions map[uint64]bool // sessions with an OnClose hook installed
 	closed   bool
 
+	evSet    sync.Mutex   // one devices.events.set at a time
+	evOff    sync.RWMutex // held to write EventsOff; read-held to add a picture to an event
 	evMu     sync.Mutex
 	evSubs   map[string]*eventSub // device id -> event subscription
 	evPrune  *eventSub
@@ -367,6 +369,8 @@ func (a *App) Register(s *rpc.Server) {
 	s.Handle(rpc.MethodDevicesRemove, a.devicesRemove)
 	s.Handle(rpc.MethodDevicesRefresh, a.devicesRefresh)
 	s.Handle(rpc.MethodDevicesChannelsSet, a.devicesChannelsSet)
+	s.Handle(rpc.MethodDevicesEventsGet, a.devicesEventsGet)
+	s.Handle(rpc.MethodDevicesEventsSet, a.devicesEventsSet)
 	s.Handle(rpc.MethodDevicesExportQR, a.devicesExportQR)
 	s.Handle(rpc.MethodDevicesOrderSet, a.devicesOrderSet)
 	s.Handle(rpc.MethodDiscoveryScan, a.discoveryScan)

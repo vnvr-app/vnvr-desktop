@@ -65,11 +65,11 @@ func TestDeviceCapabilities(t *testing.T) {
 	c := e.connect()
 	d := e.addHik(c)
 	// The fake driver has PTZ but no recordings.
-	if strings.Join(d.Capabilities, ",") != model.CapPTZ+","+model.CapTalk {
+	if strings.Join(d.Capabilities, ",") != model.CapPTZ+","+model.CapTalk+","+model.CapEvents {
 		t.Fatalf("add: %v", d.Capabilities)
 	}
 	var l rpc.DevicesListResult
-	if err := call(c, rpc.MethodDevicesList, struct{}{}, &l); err != nil || len(l.Devices) != 1 || strings.Join(l.Devices[0].Capabilities, ",") != model.CapPTZ+","+model.CapTalk {
+	if err := call(c, rpc.MethodDevicesList, struct{}{}, &l); err != nil || len(l.Devices) != 1 || strings.Join(l.Devices[0].Capabilities, ",") != model.CapPTZ+","+model.CapTalk+","+model.CapEvents {
 		t.Fatalf("list: %+v %v", l, err)
 	}
 }
