@@ -256,7 +256,7 @@
             <input class="vn-input" bind:value={r.username} disabled={locked} aria-label={`${t('User name')}, ${label}`} autocomplete="off" spellcheck="false" autocapitalize="off" />
             <PasswordInput bind:value={r.password} disabled={locked} placeholder={t('Same for all')} autocomplete="off" aria-label={`${t('Password')}, ${label}`} />
             <select class="vn-input" bind:value={r.vendor} disabled={locked} aria-label={`${t('Type')}, ${label}`}>
-              <option value="">{t('Detect automatically')}</option>
+              <option value="">{t('Auto')}</option>
               {#each VENDORS as v (v)}<option value={v}>{VENDOR_LABELS[v]}</option>{/each}
             </select>
             <span class="app-imp__state">
@@ -288,7 +288,7 @@
   .app-imp__top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
   .app-imp__shared { flex: 0 1 360px; }
   .app-imp__scroll { overflow-x: auto; }
-  .app-imp__grid { display: grid; grid-template-columns: 16px minmax(112px, 1.1fr) minmax(136px, 1.2fr) 70px minmax(84px, 0.7fr) minmax(138px, 1fr) 146px 96px 32px; align-items: center; gap: var(--space-2); min-width: 900px; }
+  .app-imp__grid { display: grid; grid-template-columns: 16px minmax(112px, 1.1fr) minmax(136px, 1.2fr) 70px minmax(84px, 0.7fr) minmax(138px, 1fr) 140px 112px 32px; align-items: center; gap: var(--space-2); min-width: 910px; }
   .app-imp__grid input[type='checkbox'] { width: 16px; height: 16px; margin: 0; }
   .app-imp__head { padding-bottom: var(--space-1); font-size: 12px; color: var(--ink-muted); }
   .app-imp__row { padding: var(--space-2) 0; border-top: 1px solid var(--line-100); }
