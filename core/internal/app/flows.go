@@ -293,7 +293,7 @@ func (h *flowHost) fresh(e model.Event) bool {
 	now := time.Now()
 	h.evMu.Lock()
 	defer h.evMu.Unlock()
-	if _, ok := h.events[e.ID]; ok || now.Sub(e.Start) > 10*time.Minute {
+	if _, ok := h.events[e.ID]; ok || !e.Resumed.IsZero() || now.Sub(e.Start) > 10*time.Minute {
 		return false
 	}
 	for id, t := range h.events {

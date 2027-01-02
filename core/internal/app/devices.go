@@ -419,6 +419,8 @@ func (a *App) removeDevice(ctx context.Context, id string) error {
 	}
 	a.closeDeviceStreams(id, "Device removed")
 	a.stopEvents(id)
+	a.repeats.forget(id)
+	a.alerts.ForgetTroubles(id)
 	if removed.Info.Vendor == model.VendorPhone && a.d.Phones != nil {
 		a.d.Phones.End(removed.Info.Serial)
 	}

@@ -35,7 +35,7 @@ const (
 
 // WebhookPayload is the body of every webhook call.
 type WebhookPayload struct {
-	Type    string         `json:"type"` // "vnvr.alert", "vnvr.scan", "vnvr.person", "vnvr.vehicle", "vnvr.scenario", "vnvr.outage" or "vnvr.test"
+	Type    string         `json:"type"` // "vnvr.alert", "vnvr.alert.over", "vnvr.scan", "vnvr.person", "vnvr.vehicle", "vnvr.scenario", "vnvr.outage" or "vnvr.test"
 	Version int            `json:"version"`
 	Event   *WebhookEvent  `json:"event,omitempty"`
 	Scan    *WebhookScan   `json:"scan,omitempty"`
@@ -131,6 +131,8 @@ type WebhookEvent struct {
 	Channel    int             `json:"channel"`
 	Camera     string          `json:"camera,omitempty"`
 	Start      time.Time       `json:"start"`
+	// End is set for lost video and a covered camera once it is over.
+	End *time.Time `json:"end,omitempty"`
 	// Raw is the vendor's code, or the rule type of a violation.
 	Raw string `json:"raw,omitempty"`
 	// Held > 0: a summary of that many violation alerts the hourly budget

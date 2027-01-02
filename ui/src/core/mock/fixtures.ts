@@ -117,7 +117,7 @@ export function seedEvents(devices: Device[], now: number): DeviceEvent[] {
     videoloss: 'VideoLoss', tamper: 'VideoBlind', person: 'SmartMotionHuman', vehicle: 'SmartMotionVehicle', other: 'AlarmLocal', violation: 'loiter',
   };
   const add = (deviceId: string, channel: number, kind: EventKind, start: number, sec: number) =>
-    out.push({ deviceId, channel, kind, raw: raw[kind], start: new Date(start).toISOString(), end: new Date(start + sec * 1000).toISOString(), snapshot: kind !== 'videoloss' });
+    out.push({ deviceId, channel, kind, raw: raw[kind], start: new Date(start).toISOString(), end: new Date(start + sec * 1000).toISOString(), snapshot: !['videoloss', 'motion', 'other'].includes(kind) });
   if (!chans.length) return [];
   for (let at = now - 3 * 24 * 3600e3; at < now - 60e3; at += 4 * 60e3 + rnd() * 50 * 60e3) {
     const [deviceId, channel] = chans[Math.floor(rnd() * chans.length)];

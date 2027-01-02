@@ -18,6 +18,18 @@ A camera or recorder that lost its connection is on the **Lost connections** tab
 
 Event types: Motion, Line crossing, Intrusion, Person, Vehicle, Video loss, Tampering, Other.
 
+### Repeated events and pictures
+
+When a device reports the same thing again within seconds, VNVR keeps it as **one event**. Its duration runs from the first report to the last, short pauses included.
+
+- **Motion, tampering, other:** joined when at most 30 seconds apart. When reports never stop, a new event begins about every 10 minutes.
+- **Video loss:** joined when at most 2 minutes apart, also when the recorder itself dropped off and came back.
+- **Line crossing, intrusion, person and vehicle from the device:** joined only when at most 10 seconds apart, because the next one may be somebody else.
+
+VNVR takes no picture of lost video and does not keep black pictures. Motion and other events are pictured only when an alert needs the picture. To see the moment, click **Play**.
+
+Alerts for video loss and tampering are sent once when it begins and once when it is over, with the duration. A loss of a few seconds is a single message that already has the duration.
+
 ## Turn off the events of a device
 
 Some recorders report motion all the time and fill the list with events and pictures. If you do not need the events of such a device, turn them off:

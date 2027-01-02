@@ -285,6 +285,12 @@ type Event struct {
 	Source string `json:"source,omitempty"`
 	// Snapshot is true once a picture of the event is stored (events.snapshot).
 	Snapshot bool `json:"snapshot,omitempty"`
+	// Resumed is set when an event that had ended goes on: when. It keeps its
+	// id and start. Not stored.
+	Resumed time.Time `json:"-"`
+	// Cut: End is when the connection to the device broke, so nobody knows
+	// whether it is over. Not stored.
+	Cut bool `json:"-"`
 	// Zones are the ids of the channel's AI zones an AI event began in. Not stored: alert rules read it
 	// when the event first appears.
 	Zones []string `json:"zones,omitempty"`

@@ -47,9 +47,9 @@ func TestEvents(t *testing.T) {
 	}
 
 	start := time.Now().UTC().Truncate(time.Millisecond)
-	e.hik.Emit(model.Event{Channel: 2, Kind: model.EventMotion, Raw: "VMD", Start: start})
+	e.hik.Emit(model.Event{Channel: 2, Kind: model.EventIntrusion, Raw: "fielddetection", Start: start})
 	ev := eventNotice(t, c)
-	if ev.ID == 0 || ev.DeviceID != d.ID || ev.Channel != 2 || ev.Kind != model.EventMotion || !ev.End.IsZero() || !ev.Start.Equal(start) {
+	if ev.ID == 0 || ev.DeviceID != d.ID || ev.Channel != 2 || ev.Kind != model.EventIntrusion || !ev.End.IsZero() || !ev.Start.Equal(start) {
 		t.Fatalf("start notice %+v", ev)
 	}
 	// The core then takes a picture and sends the event again with Snapshot.
@@ -63,7 +63,7 @@ func TestEvents(t *testing.T) {
 	wantCode(t, call(c, rpc.MethodEventsSnapshot, rpc.EventsSnapshotParams{ID: 0}, nil), rpc.CodeInvalid)
 	wantCode(t, call(c, rpc.MethodEventsSnapshot, rpc.EventsSnapshotParams{ID: 99999}, nil), rpc.CodeNotFound)
 
-	e.hik.Emit(model.Event{Channel: 2, Kind: model.EventMotion, Raw: "VMD", Start: start, End: start.Add(4 * time.Second)})
+	e.hik.Emit(model.Event{Channel: 2, Kind: model.EventIntrusion, Raw: "fielddetection", Start: start, End: start.Add(4 * time.Second)})
 	end := eventNotice(t, c)
 	if end.ID != ev.ID || !end.End.Equal(start.Add(4*time.Second)) || !end.Snapshot {
 		t.Fatalf("end notice %+v (start id %d)", end, ev.ID)

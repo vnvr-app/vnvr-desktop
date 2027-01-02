@@ -138,6 +138,11 @@ type Options struct {
 	// PictureWait is how long a new event waits for its picture before it
 	// is sent as text (8 s).
 	PictureWait time.Duration
+	// LossWait is how long lost video must go on before it is told without its
+	// length (20 s); less than 0: at once.
+	LossWait time.Duration
+	// OverAfter is how long a trouble must have ended to be over (2 min).
+	OverAfter func(model.EventKind) time.Duration
 	// RetryBase is the first wait after a network error; it doubles (2 s).
 	RetryBase time.Duration
 	// MaxAttempts bounds sends of one message on network errors (4).
@@ -172,6 +177,8 @@ type job struct {
 	// held > 0 makes this the summary of that many violation alerts held
 	// by the hourly budget; event is the last of them.
 	held int
+	// over makes this the message that the trouble event has ended.
+	over bool
 	// person, when set, makes this a "somebody was recognised" message.
 	person *PersonSeen
 	// vehicle, when set, makes this a message about a gate.
@@ -327,6 +334,12 @@ func (n *Notifier) ScanDone(ctx context.Context, sum ScanSummary) bool {
 	return true
 }
 
+// sight is when an event was first checked and whether its alert was sent.
+type sight struct {
+	at   time.Time
+	sent bool
+}
+
 type pending struct {
 	event model.Event
 	to    []string
@@ -352,7 +365,8 @@ type Notifier struct {
 	whSecret string
 	rules    alerts.Set
 	recent   []Check // oldest first
-	seen     map[int64]time.Time
+	seen     map[int64]sight
+	troubles map[int64]*trouble   // event id -> one being followed
 	last     map[string]time.Time // device:channel:scope -> last alert
 	waiting  map[int64]*pending
 	closed   bool
@@ -374,6 +388,12 @@ func New(o Options) *Notifier {
 	}
 	if o.PictureWait == 0 {
 		o.PictureWait = 8 * time.Second
+	}
+	if o.LossWait == 0 {
+		o.LossWait = 20 * time.Second
+	}
+	if o.OverAfter == nil {
+		o.OverAfter = func(model.EventKind) time.Duration { return 2 * time.Minute }
 	}
 	if o.RetryBase <= 0 {
 		o.RetryBase = 2 * time.Second
@@ -410,7 +430,8 @@ func New(o Options) *Notifier {
 		hook:     Webhook{HTTP: o.HTTP},
 		log:      o.Logger,
 		accounts: map[string]*account{},
-		seen:     map[int64]time.Time{},
+		seen:     map[int64]sight{},
+		troubles: map[int64]*trouble{},
 		last:     map[string]time.Time{},
 		waiting:  map[int64]*pending{},
 		budgets:  map[string]*budget{},
@@ -491,6 +512,10 @@ func (n *Notifier) Close() {
 	for id, p := range n.waiting {
 		p.timer.Stop()
 		delete(n.waiting, id)
+	}
+	for id, t := range n.troubles {
+		t.stop()
+		delete(n.troubles, id)
 	}
 	n.stopBudgets()
 	accounts := n.accounts
@@ -681,6 +706,9 @@ func (n *Notifier) Observe(e model.Event) {
 	if n.closed {
 		return
 	}
+	if t := n.troubles[e.ID]; t != nil {
+		n.troubleState(t, e)
+	}
 	if p, ok := n.waiting[e.ID]; ok {
 		if e.Snapshot {
 			p.timer.Stop()
@@ -690,20 +718,29 @@ func (n *Notifier) Observe(e model.Event) {
 		return
 	}
 	now := n.o.Now()
-	if _, ok := n.seen[e.ID]; ok {
+	old, again := n.seen[e.ID]
+	if again && (old.sent || e.Resumed.IsZero()) {
 		return
 	}
-	n.seen[e.ID] = now
+	if !again && !e.Resumed.IsZero() {
+		// It began before VNVR was started, which told it then.
+		n.seen[e.ID] = sight{now, true}
+		return
+	}
 	if len(n.seen) > 2048 {
 		for id, t := range n.seen {
-			if now.Sub(t) > 10*time.Minute {
+			if now.Sub(t.at) > 10*time.Minute {
 				delete(n.seen, id)
 			}
 		}
 	}
 	res, to := n.check(e, now)
+	n.seen[e.ID] = sight{now, res == alerts.Sent}
 	n.record(e, now, res)
 	if res != alerts.Sent {
+		return
+	}
+	if isTrouble(e) && n.startTrouble(e, to, now) {
 		return
 	}
 	if e.Snapshot || n.o.Picture == nil || n.o.PictureWait < 0 {
@@ -753,6 +790,9 @@ func (n *Notifier) checkRule(e model.Event, now time.Time) (string, []string) {
 	p, ok := n.rules.For(e.DeviceID, e.Channel, scope)
 	if !ok {
 		return alerts.NoRule, nil
+	}
+	if !e.Resumed.IsZero() {
+		e.Start = e.Resumed // not stale: it is going on now
 	}
 	if why := alerts.Match(p, e, now, n.o.Location); why != "" {
 		return why, nil
@@ -857,10 +897,21 @@ func (n *Notifier) send(j job) {
 	if j.event.Source == model.SourceAI {
 		src = "ai"
 	}
-	n.fanOut(ctx, j.to, eventText(lang, j.event, camera, deviceName, j.held), img, WebhookPayload{Type: "vnvr.alert", Event: &WebhookEvent{
+	text, typ := eventText(lang, j.event, camera, deviceName, j.held), "vnvr.alert"
+	var end *time.Time
+	if isTrouble(j.event) {
+		text = troubleText(lang, j.event, camera, deviceName, j.over)
+		if t := j.event.End.UTC(); !t.IsZero() && !j.event.Cut {
+			end = &t
+		}
+	}
+	if j.over {
+		typ = "vnvr.alert.over"
+	}
+	n.fanOut(ctx, j.to, text, img, WebhookPayload{Type: typ, Event: &WebhookEvent{
 		ID: j.event.ID, Kind: j.event.Kind, Source: src, DeviceID: j.event.DeviceID,
 		DeviceName: deviceName, Channel: j.event.Channel, Camera: camera, Start: j.event.Start.UTC(),
-		Raw: j.event.Raw, Held: j.held,
+		End: end, Raw: j.event.Raw, Held: j.held,
 	}})
 }
 

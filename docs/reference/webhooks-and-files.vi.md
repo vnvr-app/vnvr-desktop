@@ -14,7 +14,8 @@
 
 | `type` | Đối tượng kèm theo |
 |---|---|
-| `vnvr.alert` | `event` (còn có `raw?`, `held?`) |
+| `vnvr.alert` | `event` (còn có `raw?`, `held?`, `end?`; có `end` khi mất video hoặc che camera đã hết trước lúc gửi) |
+| `vnvr.alert.over` | `event` có `end`: mất video hoặc che camera đã báo trước đó nay đã hết |
 | `vnvr.scan` | `scan {jobId, failed, found, cameras, from, to}` |
 | `vnvr.person` | `person {id, name, deviceId, deviceName, channel, camera, at, test?}` |
 | `vnvr.vehicle` | `vehicle {event: "in"\|"out"\|"overstay", unknown?, gate, plate, name?, deviceId, deviceName, channel, camera, at}` |

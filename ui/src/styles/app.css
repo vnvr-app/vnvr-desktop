@@ -637,10 +637,14 @@ html, body { overflow: hidden; }
 /* Any picture marked data-zoom opens large on a click (PictureZoom). */
 img[data-zoom] { cursor: zoom-in; }
 .app-evpic { display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: var(--radius-sm); background: var(--video-bg); color: var(--ink-subtle); }
+/* No picture: plainly not a black camera. */
+.app-evpic--none { background: var(--bg-200); color: var(--ink-muted); }
 .app-evpic--sm { width: 72px; height: 40px; }
 .app-evpic--md { width: 160px; height: 90px; }
 .app-evpic img { width: 100%; height: 100%; object-fit: fill; display: block; }
 .app-evpic svg { width: 14px; height: 14px; opacity: .6; }
+.app-evpic--none svg { width: 18px; height: 18px; opacity: 1; }
+.app-evpic--md.app-evpic--none svg { width: 24px; height: 24px; }
 .app-pb__tip .app-evpic { margin-bottom: 3px; }
 .app-pb__tip--pic { display: flex; flex-direction: column; align-items: center; padding: 3px; }
 .app-pb__track .app-pb__tip--pic { top: auto; bottom: calc(100% - 16px); z-index: 6; }

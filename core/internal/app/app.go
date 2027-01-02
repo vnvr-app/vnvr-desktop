@@ -209,6 +209,8 @@ type App struct {
 	storage         storageState                       // what pictures and recordings take
 	recBg           Background
 	recAwake        func() bool
+	// repeats joins what a device reports again and again.
+	repeats repeats
 	// evSnapAt rate-limits event pictures: channel key -> time of last picture.
 	evSnapAt sync.Map
 
@@ -350,6 +352,7 @@ func New(d Deps) *App {
 		BaseURL:     d.TelegramAPI,
 		Logger:      d.Logger,
 		PictureWait: d.AlertPictureWait,
+		OverAfter:   func(k model.EventKind) time.Duration { return repeatsOf(k).gap + 5*time.Second },
 		Live:        a.liveWants,
 		ZaloChat:    d.ZaloChat,
 		Changed:     a.identityChanged,

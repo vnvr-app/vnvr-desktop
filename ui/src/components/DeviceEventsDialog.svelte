@@ -64,7 +64,7 @@
 <Dialog open={!!device} title={device ? (turnOn ? t('Turn on events of {name}?', { name: device.name }) : t('Turn off events of {name}?', { name: device.name })) : ''} onclose={close}>
   <div class="vn-col de">
     {#if turnOn}
-      <p>{t('VNVR receives the events of this device again, such as motion, line crossing, video loss and a covered camera. Each is saved, most with a picture, and the recording, alerts and scenarios that rely on them run again.')}</p>
+      <p>{t('VNVR receives the events of this device again, such as motion, line crossing, video loss and a covered camera. Each is saved, and the recording, alerts and scenarios that rely on them run again.')}</p>
       <p>{t('If motion detection is on in the device, there can be many events.')}</p>
     {:else}
       <p>{t('VNVR stops receiving every event this device sends, such as motion, line crossing, video loss and a covered camera. None is saved, pictured or reported.')}</p>

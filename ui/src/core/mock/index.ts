@@ -1004,7 +1004,7 @@ export class MockCore implements Transport {
     this.emit({ method: 'events.new', params: { event: structuredClone(e) } });
     this.alerts.observe({ ...e, zones });
     // Like the core: a picture follows shortly, and the event is sent again.
-    if (kind !== 'videoloss')
+    if (source || !['videoloss', 'motion', 'other'].includes(kind))
       setTimeout(() => {
         if (!source && this.devices.find((d) => d.id === deviceId)?.eventsOff) return;
         e.snapshot = true;

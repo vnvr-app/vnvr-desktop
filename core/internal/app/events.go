@@ -188,13 +188,16 @@ func (a *App) onEvent(deviceID string, e model.Event) {
 	if d, err := a.d.Store.GetDevice(ctx, deviceID); err == nil && slices.Contains(d.Info.Removed, e.Channel) {
 		return
 	}
-	stored, err := a.d.Store.PutEvent(ctx, e)
+	stored, changed, err := a.repeats.put(ctx, a.d.Store, e)
 	if err != nil {
 		a.log.Warn("events: store failed", "device", deviceID, "err", rpc.Redact(err.Error()))
 		return
 	}
+	if !changed {
+		return
+	}
 	a.publishEvent(stored)
-	if e.End.IsZero() && !stored.Snapshot && a.wantsEventSnapshot(stored) {
+	if stored.End.IsZero() && !stored.Snapshot && a.wantsEventSnapshot(stored) {
 		go a.captureEventSnapshot(stored)
 	}
 }
@@ -205,8 +208,18 @@ func (a *App) onEvent(deviceID string, e model.Event) {
 const eventSnapGap = 15 * time.Second
 
 func (a *App) wantsEventSnapshot(e model.Event) bool {
-	if a.d.EventDir == "" || e.Channel <= 0 || e.Kind == model.EventVideoLoss || e.Source == model.SourceAI {
+	if a.d.EventDir == "" || e.Channel <= 0 || e.Source == model.SourceAI {
 		return false
+	}
+	switch e.Kind {
+	case model.EventVideoLoss:
+		return false // there is nothing to see
+	case model.EventMotion, model.EventOther:
+		// These come all day and say little: pictured only for an alert
+		// about to be sent with it.
+		if !a.alerts.Awaits(e.ID) {
+			return false
+		}
 	}
 	key := fmt.Sprintf("%s:%d", e.DeviceID, e.Channel)
 	now := time.Now()
@@ -252,6 +265,10 @@ func (a *App) captureEventSnapshot(e model.Event) {
 	mu.Unlock()
 	if err != nil || len(img) == 0 {
 		a.log.Debug("events: no picture", "device", e.DeviceID, "channel", e.Channel, "err", errText(err))
+		return
+	}
+	if blackPicture(img) {
+		a.log.Debug("events: black picture dropped", "device", e.DeviceID, "channel", e.Channel)
 		return
 	}
 	// Turned off while the device was answering: the picture is dropped.
