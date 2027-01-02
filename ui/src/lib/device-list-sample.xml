@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  VNVR device list. Made-up data: replace it with your own devices, one Device per line.
+  Danh sách thiết bị của VNVR. Đây là dữ liệu mẫu: thay bằng thiết bị của bạn, mỗi dòng một Device.
+
+  name      name shown in VNVR / tên hiện trong VNVR
+  address   IP address or host name / địa chỉ IP hoặc tên miền
+  httpPort  HTTP port, 80 when left out / cổng HTTP, bỏ trống là 80
+  username  user name on the device / tên đăng nhập trên thiết bị
+  password  plain text, or leave it out and type it in VNVR / không mã hóa, hoặc bỏ trống rồi nhập trong VNVR
+  vendor    dahua, hikvision or onvif; detected when left out / bỏ trống thì VNVR tự nhận diện
+
+  Passwords here can be read by anyone who opens this file. Delete it after the import.
+  Ai mở file này cũng đọc được mật khẩu. Hãy xóa file sau khi nhập xong.
+-->
+<VNVRDevices version="1">
+  <Device name="Kho hàng" address="192.0.2.10" httpPort="80" username="admin" password="example-password" vendor="dahua"/>
+  <Device name="Văn phòng" address="192.0.2.11" httpPort="8080" username="admin" vendor="dahua"/>
+  <Device name="Cửa hàng" address="shop.example.com" httpPort="8081" username="viewer" vendor="hikvision"/>
+</VNVRDevices>

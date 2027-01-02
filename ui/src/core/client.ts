@@ -940,6 +940,10 @@ export class CoreClient {
   async saveScenario(name: string, text: string): Promise<string> {
     return (await this.call('ai.lab.save', { name, text, folder: 'scenarios' })).path;
   }
+  /** Saves the sample device list in the media folder; returns its path. */
+  async saveDeviceList(name: string, text: string): Promise<string> {
+    return (await this.call('ai.lab.save', { name, text, folder: 'devices' })).path;
+  }
   fleet(query = '') {
     return this.call('ai.vehicles.list', query ? { query } : {});
   }

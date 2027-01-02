@@ -1,6 +1,7 @@
 <script lang="ts">
   import BulkAddress from './BulkAddress.svelte';
   import WebcamPicker from './WebcamPicker.svelte';
+  import ManyDevices from './ManyDevices.svelte';
   import { isWeb } from '../core/platform.ts';
   import DeviceBatch from './DeviceBatch.svelte';
   import { batchable, foundKey, type BatchState } from '../lib/device-batch.ts';
@@ -29,10 +30,10 @@
   import ClipboardPaste from '@lucide/svelte/icons/clipboard-paste';
   import { deviceFromQr, qrFromImage, type QrDevice } from '../lib/qr.ts';
 
-  type Tab = 'scan' | 'manual' | 'cloud' | 'webcam';
+  type Tab = 'scan' | 'manual' | 'cloud' | 'webcam' | 'many';
   // A browser elsewhere may not turn on the cameras of the computer VNVR runs on.
   // The Hub's own cameras are added on the Hub, too.
-  const TABS = $derived<Tab[]>(isWeb || app.addDeviceTo === 'hub' ? ['scan', 'manual', 'cloud'] : ['scan', 'manual', 'cloud', 'webcam']);
+  const TABS = $derived<Tab[]>(isWeb || app.addDeviceTo === 'hub' ? ['scan', 'manual', 'cloud', 'many'] : ['scan', 'manual', 'cloud', 'webcam', 'many']);
 
   // ---- where to add: this computer, or the Hub it views ----
   const hub = $derived(viewedHub(app.hub));
@@ -43,7 +44,7 @@
   const blocked = $derived(toHub && !!hubBlock);
 
   function setTarget(to: 'here' | 'hub') {
-    if (to === app.addDeviceTo || busy) return;
+    if (to === app.addDeviceTo || busy || many?.running) return;
     app.addDeviceTo = to;
     // Nothing found or picked for one network is meant for the other.
     form = { ...emptyForm(), name: form.name, groupId: to === 'here' ? app.addDeviceGroupId : '' };
@@ -62,6 +63,21 @@
     if (tab === 'scan') void scan();
   }
   let tab = $state<Tab>('scan');
+
+  // ---- many devices: kept while another tab is open ----
+  let manyList = $state<ReturnType<typeof ManyDevices>>();
+  let manySeen = $state(false);
+  const many = $derived(manyList?.status());
+  /** Closing would lose lines, or stop adding: ask first. */
+  let leaving = $state(false);
+  function close() {
+    if (many?.running || many?.left) leaving = true;
+    else app.addDeviceOpen = false;
+  }
+  $effect(() => {
+    if (tab === 'many') manySeen = true;
+  });
+
   let form = $state<DeviceForm>(emptyForm());
   let errors = $state<FormErrors>({});
   let submitError = $state('');
@@ -123,6 +139,8 @@
       states = {};
       batchOpen = false;
       confirming = false;
+      leaving = false;
+      manySeen = tab === 'many';
       closeSealed();
       webcam = '';
       qrError = '';
@@ -421,13 +439,14 @@
 
 {#snippet passwordHelp()}{toHub ? t('Sent encrypted to the Hub and stored only there.') : t('Stored encrypted by the VNVR service on this computer.')}{/snippet}
 
-<Dialog open={app.addDeviceOpen} size="lg" title={toHub ? t('Add device to the Hub') : t('Add device')} onclose={() => (app.addDeviceOpen = false)}>
+<Dialog open={app.addDeviceOpen} size="lg" title={toHub ? t('Add device to the Hub') : t('Add device')} persistent={!!many?.left || !!many?.running} onclose={close}>
   {#snippet tabs()}
     <div class="vn-tabs" role="tablist" aria-label={t('How to add')}>
       <button id="tab-scan" role="tab" aria-selected={tab === 'scan'} aria-controls="panel-scan" tabindex={tab === 'scan' ? 0 : -1} onclick={() => selectTab('scan')} onkeydown={onTabKey}>{t('Scan network')}</button>
       <button id="tab-manual" role="tab" aria-selected={tab === 'manual'} aria-controls="panel-manual" tabindex={tab === 'manual' ? 0 : -1} onclick={() => selectTab('manual')} onkeydown={onTabKey}>{t('Enter manually')}</button>
       <button id="tab-cloud" role="tab" aria-selected={tab === 'cloud'} aria-controls="panel-cloud" tabindex={tab === 'cloud' ? 0 : -1} onclick={() => selectTab('cloud')} onkeydown={onTabKey}>{t('Via vendor cloud (P2P)')}</button>
       {#if TABS.includes('webcam')}<button id="tab-webcam" role="tab" aria-selected={tab === 'webcam'} aria-controls="panel-webcam" tabindex={tab === 'webcam' ? 0 : -1} onclick={() => selectTab('webcam')} onkeydown={onTabKey}>{t('Webcam/Capture device')}</button>{/if}
+      <button id="tab-many" role="tab" aria-selected={tab === 'many'} aria-controls="panel-many" tabindex={tab === 'many' ? 0 : -1} onclick={() => selectTab('many')} onkeydown={onTabKey}>{t('Add in bulk')}</button>
     </div>
   {/snippet}
 
@@ -436,8 +455,8 @@
       <div class="app-add-to__row">
         <b id="add-to-label">{t('Add to')}</b>
         <div class="vn-seg" role="group" aria-labelledby="add-to-label">
-          <button type="button" aria-pressed={!toHub} disabled={busy} onclick={() => setTarget('here')}>{t('This computer')}</button>
-          <button type="button" aria-pressed={toHub} disabled={busy || (!toHub && !!hubBlock)} onclick={() => setTarget('hub')}>{t('Hub {name}', { name: hub.name })}</button>
+          <button type="button" aria-pressed={!toHub} disabled={busy || many?.running} onclick={() => setTarget('here')}>{t('This computer')}</button>
+          <button type="button" aria-pressed={toHub} disabled={busy || many?.running || (!toHub && !!hubBlock)} onclick={() => setTarget('hub')}>{t('Hub {name}', { name: hub.name })}</button>
         </div>
       </div>
       {#if toHub && hubBlock}
@@ -519,6 +538,8 @@
         </div>
       {/if}
     </div>
+  {:else if tab === 'many'}
+    <!-- Shown below: its lines stay while another tab is open. -->
   {:else if tab === 'webcam'}
     <div id="panel-webcam" role="tabpanel" aria-labelledby="tab-webcam">
     <form id="add-device-form" class="vn-col" onsubmit={submit} novalidate>
@@ -652,10 +673,22 @@
     </div>
   {/if}
 
+  {#if manySeen}
+    <div id="panel-many" role="tabpanel" aria-labelledby="tab-many" hidden={tab !== 'many'}>
+      <ManyDevices bind:this={manyList} hub={toHub ? hubName : ''} disabled={blocked} ondone={() => (app.addDeviceOpen = false)} />
+    </div>
+  {/if}
+
   {#snippet footer()}
     {#if !toHub}<button class="vn-btn vn-btn--ghost vn-btn--lg app-receive" onclick={() => app.openReceive()}><PackageOpen />{t('Receive handover')}</button>{/if}
-    <button class="vn-btn vn-btn--ghost vn-btn--lg" onclick={() => (app.addDeviceOpen = false)}>{t('Cancel')}</button>
-    {#if tab !== 'scan'}
+    <button class="vn-btn vn-btn--ghost vn-btn--lg" onclick={close}>{tab === 'many' && many?.added ? t('Close') : t('Cancel')}</button>
+    {#if tab === 'many'}
+      {#if many?.running}
+        <button class="vn-btn vn-btn--primary vn-btn--lg" disabled={many.stopping} onclick={() => manyList?.stop()}>{t('Stop')}</button>
+      {:else}
+        <button class="vn-btn vn-btn--primary vn-btn--lg" type="submit" form="many-devices-form" disabled={!many?.ready || blocked}>{t('{count, plural, one {Add # device} other {Add # devices}}', { count: many?.count ?? 0 })}</button>
+      {/if}
+    {:else if tab !== 'scan'}
       <button class="vn-btn vn-btn--primary vn-btn--lg" type="submit" form="add-device-form" disabled={busy || blocked || (tab === 'webcam' && !webcam)}>
         {#if busy}<LoaderCircle class="app-spin" />{tab === 'cloud' ? t('Connecting through P2P…') : tab === 'webcam' ? t('Opening the camera…') : t('Connecting…')}{:else}{toHub ? t('Add to the Hub') : t('Add device')}{/if}
       </button>
@@ -664,6 +697,16 @@
     {:else}
       <button class="vn-btn vn-btn--primary vn-btn--lg" onclick={() => selectTab('manual')}>{t('Enter manually')}</button>
     {/if}
+  {/snippet}
+</Dialog>
+
+<Dialog open={app.addDeviceOpen && leaving} size="sm" title={many?.running ? t('Stop adding and close?') : t('Close without adding?')} onclose={() => (leaving = false)}>
+  <p>{many?.running
+    ? t('The device being added now is finished first. The ones still waiting are not added. Devices already added stay.')
+    : t('{count, plural, one {# device in the list is} other {# devices in the list are}} not added yet. The list is not kept after you close.', { count: many?.left ?? 0 })}</p>
+  {#snippet footer()}
+    <button class="vn-btn" onclick={() => (leaving = false)}>{many?.running ? t('Keep adding') : t('Back to the list')}</button>
+    <button class="vn-btn vn-btn--primary" onclick={() => (app.addDeviceOpen = false)}>{many?.running ? t('Stop and close') : t('Close')}</button>
   {/snippet}
 </Dialog>
 
