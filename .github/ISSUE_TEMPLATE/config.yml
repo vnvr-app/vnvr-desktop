@@ -3,3 +3,9 @@ contact_links:
   - name: Report a security issue / Báo lỗ hổng bảo mật
     url: https://github.com/vnvr-app/vnvr-desktop/security/advisories/new
     about: Please do not open a public issue. Không mở issue công khai.
+  - name: Ask a question on Discord / Hỏi đáp trên Discord
+    url: https://discord.gg/Akb7XrJgYg
+    about: Help with setup and use, in English or Vietnamese. Hỏi cách cài đặt và sử dụng.
+  - name: Nhóm Facebook VNVR Vietnam
+    url: https://www.facebook.com/groups/vnvrapp
+    about: Hỏi đáp và mẹo dùng bằng tiếng Việt. Questions and tips, in Vietnamese.
