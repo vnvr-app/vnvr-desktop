@@ -17,6 +17,7 @@
   import FlowValues from './FlowValues.svelte';
   import FlowApiForm from './FlowApiForm.svelte';
   import FlowPythonForm from './FlowPythonForm.svelte';
+  import EventsOffNote from '../EventsOffNote.svelte';
   import VoiceSelect from './VoiceSelect.svelte';
   import VoiceSetup from './VoiceSetup.svelte';
   import Check from '@lucide/svelte/icons/check';
@@ -229,6 +230,7 @@
     {@render zone()}
   {:else if node.type === 'device'}
     {@render select('kind', t('What it reports'), c.kind ?? 'loss', [['loss', deviceKindLabel('loss')], ['tamper', deviceKindLabel('tamper')], ['motion', deviceKindLabel('motion')]], (v) => set({ kind: v as 'loss' }))}
+    <EventsOffNote deviceIds={cams.map((x) => x.device)} text={t('Its cameras do not start this scenario.')} />
   {:else if node.type === 'clock'}
     <div class="vn-field">
       <span class="ff-label">{t('When')}</span>

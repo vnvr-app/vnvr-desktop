@@ -135,6 +135,11 @@ func (c Config) wants(deviceID string, channel int) bool {
 	return len(c.Cameras) == 0 || slices.Contains(c.Cameras, Camera{deviceID, channel})
 }
 
+// Clips reports whether clips of the channel's events are sent.
+func (c Config) Clips(deviceID string, channel int) bool {
+	return c.Enabled && len(c.Groups) > 0 && c.wants(deviceID, channel)
+}
+
 func (c Config) open(t time.Time) bool {
 	if c.Schedule == "" {
 		return true

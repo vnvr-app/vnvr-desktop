@@ -145,6 +145,7 @@ Whichever way you add a device, its password is encrypted by the VNVR service an
 **Settings › Devices** lists the devices of this computer:
 
 - **Refresh**: reads the channel list and device details again.
+- **Turn off events** / **Turn on events**: stops or resumes the events the device itself reports. See [Turn off the events of a device](events-and-ai.md).
 - **Remove**: its cameras leave the live wall. You can add it again later.
 
 Devices of another Hub (when this computer is a client) show "Via …". An Owner who may see all cameras can add, change and remove them on the Hub from here (see [Hub](hub.md)).

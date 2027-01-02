@@ -119,6 +119,10 @@ type Device struct {
 	// GroupID is the camera group the device sits in ("" for none). Only a
 	// device with one channel (a camera) joins a group.
 	GroupID string `json:"groupId,omitempty"`
+	// EventsOff: the user turned the device's own events off. VNVR then does
+	// not listen to them at all; its AI's events go on. Changed only with
+	// Store.SetDeviceEventsOff.
+	EventsOff bool `json:"eventsOff,omitempty"`
 	// Remote is set on a device of another Hub, seen through it (role
 	// "client"). Its ID then starts with "r-" and Host/Port are empty.
 	Remote *RemoteRef `json:"remote,omitempty"`
@@ -230,6 +234,8 @@ const (
 	CapPlayback = "playback"
 	CapPTZ      = "ptz"
 	CapTalk     = "talk"
+	// CapEvents: the device sends its own events (EventsOff turns them off).
+	CapEvents = "events"
 	// CapSpeed: playback.open accepts speed 2, 4 and 8.
 	CapSpeed = "speed"
 	// CapComputerRecordings: a Hub's device whose recordings on the Hub's

@@ -18,6 +18,22 @@ Sự kiện được giữ 30 ngày.
 
 Các loại sự kiện: Chuyển động, Vượt hàng rào ảo, Xâm nhập, Người, Xe, Mất video, Che/xoay camera, Khác.
 
+## Tắt sự kiện của một thiết bị
+
+Có đầu ghi báo chuyển động liên tục, làm danh sách đầy sự kiện và ảnh. Nếu không cần sự kiện của thiết bị đó, bạn có thể tắt hẳn:
+
+1. Mở **Cài đặt › Thiết bị**, bấm **Tắt sự kiện** ở dòng của thiết bị.
+2. Đọc mục **Những phần bị ảnh hưởng**: các camera đang ghi theo sự kiện, cảnh báo camera, kịch bản và clip sẽ ngừng hoặc chỉ còn chạy theo AI của VNVR.
+3. Bấm **Tắt sự kiện** để xác nhận.
+
+Từ lúc đó VNVR không nhận, không lưu, không chụp ảnh và không báo sự kiện nào của thiết bị. Một cảnh báo vừa được kích hoạt ngay trước khi tắt vẫn có thể tới sau vài giây.
+
+**Vẫn chạy như cũ:** xem trực tiếp, ghi liên tục, AI của VNVR và cảnh báo mất kết nối. Sự kiện đã lưu vẫn còn trong danh sách.
+
+Muốn dùng lại, bấm **Bật sự kiện** ở cùng chỗ. Ghi hình, cảnh báo và kịch bản chạy lại với cài đặt cũ.
+
+Nút này có ở thiết bị Hikvision và Dahua kết nối với máy này. Nó chỉ thay đổi trong VNVR, không đổi cài đặt trên thiết bị.
+
 ## Nhận diện người và xe trên máy này
 
 1. Ở trang **Trực tiếp**, chọn camera.

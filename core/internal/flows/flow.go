@@ -642,6 +642,12 @@ func (f *Flow) Ready() bool {
 	return !slices.ContainsFunc(f.Problems(), func(p Problem) bool { return !p.Warning })
 }
 
+// HearsDevice reports whether what the device itself reports starts f.
+func (f *Flow) HearsDevice(id string) bool {
+	return f.On && f.Ready() && slices.ContainsFunc(f.start().Cfg.Cams, func(c Cam) bool { return c.Device == id }) &&
+		slices.ContainsFunc(f.Nodes, func(n Node) bool { return n.Type == Device && !n.Off && f.first(n.ID) })
+}
+
 func (f *Flow) reach() map[string]bool {
 	seen := map[string]bool{}
 	var walk func(n *Node)

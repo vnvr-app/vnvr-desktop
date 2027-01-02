@@ -28,6 +28,9 @@
   import ClipboardList from '@lucide/svelte/icons/clipboard-list';
   import QrCode from '@lucide/svelte/icons/qr-code';
   import { isAttached } from '../lib/device-form.ts';
+  import { hasEventSwitch } from '../lib/device-events.ts';
+  import Bell from '@lucide/svelte/icons/bell';
+  import BellOff from '@lucide/svelte/icons/bell-off';
   import Pencil from '@lucide/svelte/icons/pencil';
   import ListChecks from '@lucide/svelte/icons/list-checks';
   import FolderPlus from '@lucide/svelte/icons/folder-plus';
@@ -251,6 +254,9 @@
           <button role="menuitem" onclick={() => run(() => app.openGroupDialog({ channels: [{ deviceId: d.id, channel }] }))}><FolderPlus size={14} />{t('New group with this camera')}</button>
         {/if}
         {#if menu.channel === undefined}
+          {#if hasEventSwitch(d)}
+            <button role="menuitem" onclick={() => run(() => (app.eventsDeviceId = d.id))}>{#if d.eventsOff}<Bell size={14} />{t('Turn on events')}{:else}<BellOff size={14} />{t('Turn off events')}{/if}</button>
+          {/if}
           <button role="menuitem" onclick={() => run(() => void refresh(d))}><RefreshCw size={14} />{t('Refresh')}</button>
           <hr class="app-viewbar__sep" />
           <button role="menuitem" class="app-ctxmenu__danger" onclick={() => run(() => (removing = d))}><Trash size={14} />{isCamera(d) ? t('Remove camera') : t('Remove device')}</button>

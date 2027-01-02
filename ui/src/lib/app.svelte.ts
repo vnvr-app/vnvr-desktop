@@ -113,6 +113,8 @@ class AppState {
   groupDialog = $state<GroupDialogTarget | null>(null);
   /** The "choose cameras" dialog of a recorder; `channel` starts ticked. */
   channelsDialog = $state<{ deviceId: string; channel?: number } | null>(null);
+  /** The dialog that turns a device's own events on or off. */
+  eventsDeviceId = $state<string | null>(null);
   /** Camera group the Add device dialog puts the new camera in ('' for none). */
   addDeviceGroupId = $state('');
 

@@ -483,6 +483,9 @@ var migrations = []string{
 	CREATE INDEX offsite_files_start ON offsite_files (start_ms);
 	CREATE INDEX offsite_files_path ON offsite_files (target, path);
 	CREATE UNIQUE INDEX offsite_files_one ON offsite_files (install, target, kind, device_id, channel, start_ms) WHERE device_id <> '';`,
+	// 29: devices whose own events the user turned off. Devices from before
+	// keep theirs.
+	`ALTER TABLE devices ADD COLUMN events_off INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // SQLite is a Store backed by a SQLite file.
@@ -558,14 +561,14 @@ func (s *SQLite) migrateTo(ctx context.Context, to int) error {
 	return nil
 }
 
-const deviceCols = `id, name, host, port, vendor, rtsp_url, info, channels, link, cloud_serial, group_id`
+const deviceCols = `id, name, host, port, vendor, rtsp_url, info, channels, link, cloud_serial, group_id, events_off`
 
 type scanner interface{ Scan(...any) error }
 
 func scanDevice(r scanner) (*model.Device, error) {
 	var d model.Device
 	var vendor, info, channels, link string
-	if err := r.Scan(&d.ID, &d.Name, &d.Host, &d.Port, &vendor, &d.RTSPURL, &info, &channels, &link, &d.CloudSerial, &d.GroupID); err != nil {
+	if err := r.Scan(&d.ID, &d.Name, &d.Host, &d.Port, &vendor, &d.RTSPURL, &info, &channels, &link, &d.CloudSerial, &d.GroupID, &d.EventsOff); err != nil {
 		return nil, err
 	}
 	if err := json.Unmarshal([]byte(info), &d.Info); err != nil {
@@ -608,6 +611,8 @@ func (s *SQLite) GetDevice(ctx context.Context, id string) (*model.Device, error
 }
 
 // PutDevice inserts or replaces a device, keeping its original position in the list.
+// EventsOff of a device already stored is left as it is: callers hold a copy
+// read before asking the device, and the user may have changed it meanwhile.
 func (s *SQLite) PutDevice(ctx context.Context, d model.Device) error {
 	if d.ID == "" {
 		return errors.New("device id is empty")
@@ -624,13 +629,24 @@ func (s *SQLite) PutDevice(ctx context.Context, d model.Device) error {
 		return err
 	}
 	_, err = s.db.ExecContext(ctx, `INSERT INTO devices (`+deviceCols+`, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET name=excluded.name, host=excluded.host, port=excluded.port,
 			vendor=excluded.vendor, rtsp_url=excluded.rtsp_url, info=excluded.info, channels=excluded.channels,
 			link=excluded.link, cloud_serial=excluded.cloud_serial, group_id=excluded.group_id`,
 		d.ID, d.Name, d.Host, d.Port, string(d.Info.Vendor), d.RTSPURL, string(info), string(channels),
-		string(d.Link), d.CloudSerial, d.GroupID, time.Now().UnixNano())
+		string(d.Link), d.CloudSerial, d.GroupID, d.EventsOff, time.Now().UnixNano())
 	return err
+}
+
+func (s *SQLite) SetDeviceEventsOff(ctx context.Context, id string, off bool) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE devices SET events_off = ? WHERE id = ?`, off, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (s *SQLite) DeleteDevice(ctx context.Context, id string) error {
@@ -803,6 +819,24 @@ func (s *SQLite) GetEvent(ctx context.Context, id int64) (model.Event, error) {
 	}
 	e.Kind, e.Start, e.End, e.Snapshot = model.EventKind(kind), fromMS(start), fromMS(end), snap != 0
 	return e, err
+}
+
+func (s *SQLite) EndDeviceEvents(ctx context.Context, deviceID string, t time.Time) ([]int64, error) {
+	rows, err := s.db.QueryContext(ctx, `UPDATE events SET end_ms = max(start_ms, ?)
+		WHERE device_id = ? AND source <> ? AND end_ms = 0 RETURNING id`, t.UnixMilli(), deviceID, model.SourceAI)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 func (s *SQLite) EndOpenEvents(ctx context.Context, t time.Time) error {

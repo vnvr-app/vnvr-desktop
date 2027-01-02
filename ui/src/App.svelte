@@ -31,6 +31,7 @@
   import ExportDeviceDialog from './components/ExportDeviceDialog.svelte';
   import CountAdjustDialog from './components/CountAdjustDialog.svelte';
   import GroupDialog from './components/GroupDialog.svelte';
+  import DeviceEventsDialog from './components/DeviceEventsDialog.svelte';
   import ChannelsDialog from './components/ChannelsDialog.svelte';
   import SetupWizard from './components/SetupWizard.svelte';
   import ReportDialog from './components/ReportDialog.svelte';
@@ -138,6 +139,7 @@
   {#if app.countAdjust}<CountAdjustDialog {...app.countAdjust} />{/if}
   <GroupDialog />
   <ChannelsDialog />
+  <DeviceEventsDialog />
   <UpdateDialog />
   {#if isWeb}<ConfirmPasswordDialog />{/if}
   <Toaster />

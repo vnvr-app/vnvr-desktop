@@ -18,6 +18,22 @@ A camera or recorder that lost its connection is on the **Lost connections** tab
 
 Event types: Motion, Line crossing, Intrusion, Person, Vehicle, Video loss, Tampering, Other.
 
+## Turn off the events of a device
+
+Some recorders report motion all the time and fill the list with events and pictures. If you do not need the events of such a device, turn them off:
+
+1. Open **Settings › Devices** and click **Turn off events** on the row of the device.
+2. Read **What will change**: event recording, camera alerts, scenarios and clips that stop, or go on only for what VNVR’s AI sees.
+3. Click **Turn off events** to confirm.
+
+From then on VNVR does not receive, save, picture or report any event of the device. An alert triggered just before you turned them off may still arrive a few seconds later.
+
+**Still works as before:** live view, continuous recording, VNVR’s AI and lost connection alerts. Events already saved stay in the list.
+
+To use them again, click **Turn on events** in the same place. Recording, alerts and scenarios run again with the same settings.
+
+The button is there for Hikvision and Dahua devices connected to this computer. It only changes VNVR, not the settings of the device.
+
 ## People and vehicle detection on this computer
 
 1. On the **Live** page, select the camera.

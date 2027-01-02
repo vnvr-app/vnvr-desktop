@@ -247,8 +247,12 @@ func (c *mcpCaller) cameras(ctx context.Context, _ mcpArgs) (any, error) {
 			if !c.sees(d.ID, ch.Index) {
 				continue
 			}
-			out = append(out, map[string]any{"id": camID(d.ID, ch.Index), "name": camLabel(&d, ch), "recorder": d.Name, "online": ch.Online, "ptz": ch.HasPTZ,
-				"ai": slices.ContainsFunc(on, func(x rpc.AIChannelState) bool { return x.DeviceID == d.ID && x.Channel == ch.Index })})
+			m := map[string]any{"id": camID(d.ID, ch.Index), "name": camLabel(&d, ch), "recorder": d.Name, "online": ch.Online, "ptz": ch.HasPTZ,
+				"ai": slices.ContainsFunc(on, func(x rpc.AIChannelState) bool { return x.DeviceID == d.ID && x.Channel == ch.Index })}
+			if d.EventsOff {
+				m["device_events"] = "off" // only the AI's are in list_events
+			}
+			out = append(out, m)
 		}
 	}
 	return map[string]any{"cameras": out}, nil

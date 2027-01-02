@@ -25,6 +25,8 @@ import { MockOutages } from './outages.ts';
 import { MockSpeed } from './speed.ts';
 import { receiveHandlers } from './handover.ts';
 import { siteHandlers } from './site.ts';
+import { partFor } from '../../lib/alert-rules.ts';
+import { usesEvents } from '../../lib/schedule.ts';
 import { STANDARD_CLASSES } from '../../lib/ai.ts';
 import { areasOf, centroid, contains } from '../../lib/zones.ts';
 import { RpcError } from '../client.ts';
@@ -37,6 +39,7 @@ import {
   type DiagReportParams,
   type AIPlatesSearchParams,
   type AISearchResult,
+  type DeviceEventsInfo,
   type DeviceGroup,
   type GroupChannel,
   type DeviceUpdate,
@@ -599,6 +602,29 @@ export class MockCore implements Transport {
         }
         return { device: d };
       },
+      'devices.events.get': (p: { deviceId: string }): DeviceEventsInfo => {
+        const d = this.device(p?.deviceId);
+        const on = d.channels.map((c) => c.index);
+        const key = (n: number) => `${d.id}:${n}`;
+        const clips = this.offsite.config;
+        return {
+          on: !d.eventsOff,
+          recording: on
+            .filter((n) => this.recCfg.enabled && this.recOn.has(key(n)) && usesEvents(this.recPref(key(n))))
+            .map((channel) => ({ channel, ai: this.ai.runningChannels().some((c) => c.deviceId === d.id && c.channel === channel) })),
+          alerts: on.filter((n) => { const r = partFor(this.alerts.rules, d.id, n, 'camera').part; return !!r?.enabled && r.kinds.length > 0; }),
+          flows: this.flows.hearing(d.id),
+          clips: clips.enabled && clips.groups.length ? on.filter((n) => !clips.cameras.length || clips.cameras.some((c) => c.deviceId === d.id && c.channel === n)) : [],
+        };
+      },
+      'devices.events.set': (p: { deviceId: string; on: boolean }) => {
+        const d = this.device(p?.deviceId);
+        d.eventsOff = p.on ? undefined : true;
+        if (!p.on) for (const e of this.events) if (e.deviceId === d.id && e.source !== 'ai') this.endEvent(e.id);
+        this.installer.record('device.edit', d.id, { deviceEvents: p.on });
+        this.emitLater({ method: 'devices.changed' });
+        return { device: structuredClone(d) };
+      },
       'devices.remove': (p: { deviceId: string }) => {
         if (p?.deviceId?.startsWith('r-')) {
           this.hub.removeDevice(p.deviceId);
@@ -980,6 +1006,7 @@ export class MockCore implements Transport {
     // Like the core: a picture follows shortly, and the event is sent again.
     if (kind !== 'videoloss')
       setTimeout(() => {
+        if (!source && this.devices.find((d) => d.id === deviceId)?.eventsOff) return;
         e.snapshot = true;
         this.emit({ method: 'events.new', params: { event: structuredClone(e) } });
       }, 600);
@@ -1033,12 +1060,11 @@ export class MockCore implements Transport {
   // ---- internals ----
 
   private randomEvent(): void {
-    const chans = this.devices.flatMap((d) => d.channels.filter((c) => c.online).map((c) => [d.id, c.index] as const));
-    if (!chans.length) return;
-    const [deviceId, channel] = chans[Math.floor(Math.random() * chans.length)];
+    const chans = this.devices.filter((d) => !d.eventsOff).flatMap((d) => d.channels.filter((c) => c.online).map((c) => [d.id, c.index] as const));
     const ai = this.ai.runningChannels();
+    if (!chans.length && !ai.length) return;
     let e: DeviceEvent;
-    if (ai.length && Math.random() < 0.5) {
+    if (ai.length && (!chans.length || Math.random() < 0.5)) {
       // VNVR's own detection on a channel where it runs.
       const c = ai[Math.floor(Math.random() * ai.length)];
       const det = this.ai.randomDetection(Math.random());
@@ -1046,6 +1072,7 @@ export class MockCore implements Transport {
       if (!got) return;
       e = got;
     } else {
+      const [deviceId, channel] = chans[Math.floor(Math.random() * chans.length)];
       const kind: EventKind = Math.random() < 0.75 ? 'motion' : 'line';
       e = this.startEvent(deviceId, channel, kind, kind === 'motion' ? 'VideoMotion' : 'CrossLineDetection');
     }

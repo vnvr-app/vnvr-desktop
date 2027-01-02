@@ -27,6 +27,10 @@ const (
 	// MethodDevicesChannelsSet takes channels out of a recorder, or brings
 	// them all back.
 	MethodDevicesChannelsSet = "devices.channels.set"
+	// MethodDevicesEventsGet tells whether VNVR takes the device's own events
+	// and what relies on them; MethodDevicesEventsSet turns them off or on.
+	MethodDevicesEventsGet = "devices.events.get"
+	MethodDevicesEventsSet = "devices.events.set"
 	// MethodDevicesExportQR draws a recorder's login as the code a phone app
 	// scans to add it. This computer only.
 	MethodDevicesExportQR = "devices.exportQr"
@@ -226,6 +230,38 @@ type DevicesChannelsSetParams struct {
 	DeviceID string `json:"deviceId"`
 	Remove   []int  `json:"remove,omitempty"`
 	Restore  bool   `json:"restore,omitempty"`
+}
+
+// DevicesEventsSetParams turns a device's own events on or off.
+type DevicesEventsSetParams struct {
+	DeviceID string `json:"deviceId"`
+	On       bool   `json:"on"`
+}
+
+// DeviceEventsInfo is what stops working without the device's own events.
+type DeviceEventsInfo struct {
+	On bool `json:"on"`
+	// Recording are the channels recorded only around events, at least part
+	// of the week.
+	Recording []DeviceEventsChannel `json:"recording"`
+	// Alerts are the channels whose camera alert rule is on; 0 is the
+	// recorder itself, listed when none of its channels is.
+	Alerts []int `json:"alerts"`
+	// Flows are the scenarios that are on and start with what it reports.
+	Flows []DeviceEventsFlow `json:"flows"`
+	// Clips are the channels whose event clips go to the user's storage.
+	Clips []int `json:"clips"`
+}
+
+type DeviceEventsChannel struct {
+	Channel int `json:"channel"`
+	// AI: VNVR's AI watches it for a chosen kind, so it still records then.
+	AI bool `json:"ai"`
+}
+
+type DeviceEventsFlow struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 type DiscoveryScanParams struct {

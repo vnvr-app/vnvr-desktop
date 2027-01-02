@@ -146,6 +146,10 @@ func (l *Log) hooks() map[string]hook {
 			}
 			return KindDeviceEdit, target(p.DeviceID, 0, c.dev(p.DeviceID)), det, true
 		},
+		rpc.MethodDevicesEventsSet: func(c *call) (string, string, map[string]any, bool) {
+			p, _ := decode[rpc.DevicesEventsSetParams](c.raw)
+			return KindDeviceEdit, target(p.DeviceID, 0, c.dev(p.DeviceID)), map[string]any{"deviceId": p.DeviceID, "deviceEvents": p.On}, true
+		},
 		rpc.MethodSettingsSet: func(c *call) (string, string, map[string]any, bool) {
 			p, _ := decode[rpc.SettingsSetParams](c.raw)
 			// ui.wall.* changes with every layout click: not worth an entry.

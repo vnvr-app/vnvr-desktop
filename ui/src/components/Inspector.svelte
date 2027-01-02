@@ -36,8 +36,9 @@
   import type { AISettings, LocalRecordingMode, LocalRecordingPatch, LocalRecordingSettings } from '../core/index.ts';
   import HardDriveDownload from '@lucide/svelte/icons/hard-drive-download';
   import CalendarClock from '@lucide/svelte/icons/calendar-clock';
+  import EventsOffNote from './EventsOffNote.svelte';
   import ScheduleDialog from './ScheduleDialog.svelte';
-  import { counts } from '../lib/schedule.ts';
+  import { counts, usesEvents } from '../lib/schedule.ts';
   import { kindLabel } from '../lib/event-labels.ts';
   import AIChannelDialog from './AIChannelDialog.svelte';
   import AlertRuleDialog from './AlertRuleDialog.svelte';
@@ -357,6 +358,9 @@
                   </button>
                 </div>
               {/if}
+              {#if usesEvents(rec)}
+                <EventsOffNote compact deviceIds={[device.id]} text={t('Only what VNVR’s AI sees starts a recording.')} />
+              {/if}
               {#if app.recording && !app.recording.enabled}
                 <p class="app-inspector__note">{t('Recording on this computer is off.')} <button class="app-link" onclick={() => app.openSettings('recording')}>{t('Turn it on in Settings')}</button></p>
               {/if}
@@ -454,6 +458,7 @@
                 <button class="vn-btn vn-btn--ghost" onclick={() => (ruleDialog = { channel: DEVICE_CHANNEL, scope: 'camera' })}>{t('Recorder default…')}</button>
               {/if}
             </div>
+            {#if camRule.part?.enabled}<EventsOffNote compact deviceIds={[device.id]} text={t('These alerts are not sent.')} />{/if}
             {#if alerting}<NotifyMissing compact />{/if}
           </div>
         </section>
