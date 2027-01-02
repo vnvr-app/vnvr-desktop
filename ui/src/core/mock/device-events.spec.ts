@@ -15,7 +15,7 @@ describe('events of a device', () => {
     const c = setup();
     const d = (await c.listDevices()).find((x) => x.id === 'dwh01')!;
     expect(hasEventSwitch(d)).toBe(true);
-    const e = mock.startEvent(d.id, 1, 'motion');
+    const e = mock.startEvent(d.id, 1, 'line');
     expect((await c.setDeviceEvents(d.id, false)).eventsOff).toBe(true);
     expect(mock.events.find((x) => x.id === e.id)!.end).toBeTruthy();
     expect((await c.listDevices()).find((x) => x.id === d.id)!.eventsOff).toBe(true);

@@ -37,6 +37,12 @@ func newTrigger() *trigger {
 // observe records e; it reports whether the state changed.
 func (t *trigger) observe(e model.Event) bool {
 	if e.End.IsZero() {
+		if !e.Resumed.IsZero() {
+			// It goes on after a pause.
+			delete(t.ended, e.ID)
+			t.active[e.ID] = e.Resumed
+			return true
+		}
 		if _, done := t.ended[e.ID]; done {
 			return false
 		}

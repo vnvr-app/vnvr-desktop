@@ -51,7 +51,7 @@ func TestDeviceEventsOffAndOn(t *testing.T) {
 	}
 	waitFor(t, "subscription", func() bool { return e.hik.EventSubscribers() == 1 })
 	start := time.Now().UTC().Truncate(time.Millisecond)
-	e.hik.Emit(model.Event{Channel: 2, Kind: model.EventMotion, Raw: "VMD", Start: start})
+	e.hik.Emit(model.Event{Channel: 2, Kind: model.EventIntrusion, Raw: "fielddetection", Start: start})
 	first := eventNotice(t, c)
 	if snap := eventNotice(t, c); !snap.Snapshot {
 		t.Fatalf("picture notice %+v", snap)
@@ -106,7 +106,7 @@ func TestDeviceEventsOffDropsLatePicture(t *testing.T) {
 	e.hik.OnSnapshot = func() { n.Add(1); asked <- struct{}{}; <-gate }
 	now := time.Now()
 	for ch := 1; ch <= 3; ch++ {
-		e.hik.Emit(model.Event{Channel: ch, Kind: model.EventMotion, Raw: "VMD", Start: now})
+		e.hik.Emit(model.Event{Channel: ch, Kind: model.EventIntrusion, Raw: "fielddetection", Start: now})
 		eventNotice(t, c)
 	}
 	<-asked

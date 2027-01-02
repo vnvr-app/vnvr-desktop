@@ -18,6 +18,18 @@ Sự kiện được giữ 30 ngày.
 
 Các loại sự kiện: Chuyển động, Vượt hàng rào ảo, Xâm nhập, Người, Xe, Mất video, Che/xoay camera, Khác.
 
+### Sự kiện lặp lại và ảnh
+
+Khi thiết bị báo lại cùng một việc sau ít giây, VNVR gộp thành **một sự kiện**. Thời lượng tính từ lần đầu đến lần cuối, gồm cả các khoảng nghỉ ngắn.
+
+- **Chuyển động, che/xoay camera, loại khác:** gộp khi cách nhau không quá 30 giây. Nếu báo liên tục, cứ khoảng 10 phút có một sự kiện mới.
+- **Mất video:** gộp khi cách nhau không quá 2 phút, kể cả khi đầu ghi mất kết nối rồi nối lại.
+- **Vượt hàng rào ảo, xâm nhập, người, xe do thiết bị báo:** chỉ gộp khi cách nhau không quá 10 giây, vì lần sau có thể là người khác.
+
+VNVR không chụp ảnh khi mất video và không lưu ảnh đen. Với chuyển động và loại khác, VNVR chỉ chụp khi có cảnh báo cần gửi kèm ảnh. Muốn xem lại lúc đó, bấm **Phát**.
+
+Cảnh báo mất video và che/xoay camera được gửi một lần khi bắt đầu, rồi một lần khi đã hết, kèm thời lượng. Nếu mất video chỉ vài giây, bạn nhận một tin duy nhất có sẵn thời lượng.
+
 ## Tắt sự kiện của một thiết bị
 
 Có đầu ghi báo chuyển động liên tục, làm danh sách đầy sự kiện và ảnh. Nếu không cần sự kiện của thiết bị đó, bạn có thể tắt hẳn:

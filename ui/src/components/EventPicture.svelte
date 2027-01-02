@@ -1,5 +1,7 @@
 <script lang="ts">
   // The picture of an event, loaded when it scrolls into view.
+  import Activity from '@lucide/svelte/icons/activity';
+  import VideoOff from '@lucide/svelte/icons/video-off';
   import ImageOff from '@lucide/svelte/icons/image-off';
   import type { DeviceEvent } from '../core/index.ts';
   import { app } from '../lib/app.svelte.ts';
@@ -35,6 +37,6 @@
   });
 </script>
 
-<span class="app-evpic app-evpic--{size}" bind:this={el}>
-  {#if url}<img data-zoom src={url} alt="" />{:else if !event.snapshot}<ImageOff />{/if}
+<span class="app-evpic app-evpic--{size}" class:app-evpic--none={!event.snapshot} bind:this={el}>
+  {#if url}<img data-zoom src={url} alt="" />{:else if event.snapshot}<!-- still loading -->{:else if event.kind === 'videoloss'}<VideoOff />{:else if event.kind === 'motion'}<Activity />{:else}<ImageOff />{/if}
 </span>

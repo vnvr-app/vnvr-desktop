@@ -62,6 +62,8 @@ func (a *App) devicesEventsSet(ctx context.Context, _ *rpc.Session, raw json.Raw
 	} else {
 		a.stopEvents(d.ID)
 		a.endDeviceEvents(ctx, d.ID)
+		a.repeats.forget(d.ID)
+		a.alerts.ForgetTroubles(d.ID)
 	}
 	a.log.Info("events: of the device turned", "id", d.ID, "on", p.On)
 	a.notify(rpc.NotifyDevicesChanged, nil)

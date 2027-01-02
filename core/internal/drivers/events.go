@@ -148,6 +148,7 @@ func (t *EventTracker) Close() {
 	now := t.now()
 	for k, o := range t.open {
 		delete(t.open, k)
+		o.ev.Cut = true
 		t.end(o, now)
 	}
 }

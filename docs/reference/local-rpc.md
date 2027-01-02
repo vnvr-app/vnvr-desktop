@@ -63,8 +63,8 @@ Playback in the webview: MSE over `mseUrl?token=…` (go2rtc `/api/ws` protocol)
 
 | Method | Params → result |
 |---|---|
-| `events.list` | `{deviceId?, channel?, kind?, from, to, limit?}` (≤ 31 days; limit 200, max 1000) → `{events}`, newest first; kept 30 days |
-| `events.snapshot` | `{id}` → `{mime, data}`; at most one picture per channel per 15 s |
+| `events.list` | `{deviceId?, channel?, kind?, from, to, limit?}` (≤ 31 days; limit 200, max 1000) → `{events}`, newest first; kept 30 days. Reports of a device that repeat (same channel and kind, short pause) are one event: `events.new` comes again with the same `id` and no `end` when it goes on |
+| `events.snapshot` | `{id}` → `{mime, data}`; at most one picture per channel per 15 s; none for `videoloss`, only for an alert about to be sent for the device's `motion` and `other`, and black ones are dropped |
 | `alerts.rules.list` | → `{rules: [{deviceId, channel, rule: {camera?, ai?}}]}`; channel 0 is the device default |
 | `alerts.rules.set` | `{deviceId, channel, scope: "camera"\|"ai", part\|null}` → `{rules}` |
 | `alerts.recent` | `{limit?}` → the last 50 checks: `sent`, `no-rule`, `rule-off`, `kind`, `zone`, `schedule`, `stale`, `cooldown`, `no-provider`, `quiet` |

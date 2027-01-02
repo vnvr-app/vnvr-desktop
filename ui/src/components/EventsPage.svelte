@@ -191,7 +191,7 @@
           {@const sec = durationSec(e)}
           {@const group = eventGroup(e)}
           <li class="app-events__row ev-tone ev-tone--{group}">
-            <button class="app-events__pic" data-zoom-button title={t('Enlarge the picture')}><EventPicture event={e} /></button>
+            {#if e.snapshot}<button class="app-events__pic" data-zoom-button title={t('Enlarge the picture')}><EventPicture event={e} /></button>{:else}<span class="app-events__pic"><EventPicture event={e} /></span>{/if}
             <span class="app-events__time vn-mono">{timeFmt.format(Date.parse(e.start))}</span>
             <span class="app-events__cam"><b>{cam.channel}</b><span>{cam.device}</span></span>
             {#if e.people?.length}

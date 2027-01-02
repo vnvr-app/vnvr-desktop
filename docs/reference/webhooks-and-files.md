@@ -14,7 +14,8 @@
 
 | `type` | Extra object |
 |---|---|
-| `vnvr.alert` | `event` (`raw?`, `held?` too) |
+| `vnvr.alert` | `event` (`raw?`, `held?`, `end?` too; `end` when lost video or a covered camera was already over) |
+| `vnvr.alert.over` | `event` with `end`: lost video or a covered camera that was told is over |
 | `vnvr.scan` | `scan {jobId, failed, found, cameras, from, to}` |
 | `vnvr.person` | `person {id, name, deviceId, deviceName, channel, camera, at, test?}` |
 | `vnvr.vehicle` | `vehicle {event: "in"\|"out"\|"overstay", unknown?, gate, plate, name?, deviceId, deviceName, channel, camera, at}` |

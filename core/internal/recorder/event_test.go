@@ -241,3 +241,27 @@ func TestEventWindowKeepsAwakeAndScheduleOffDoesNot(t *testing.T) {
 	}
 	e.m.Stop()
 }
+
+// An event that goes on after a pause records again; a late repeat does not.
+func TestTriggerResumed(t *testing.T) {
+	t0 := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	tr := newTrigger()
+	e := model.Event{ID: 1, Start: t0}
+	tr.observe(e)
+	e.End = t0.Add(5 * time.Second)
+	tr.observe(e)
+	now := t0.Add(40 * time.Minute)
+	if tr.on(now, time.Second) {
+		t.Fatal("on after the end")
+	}
+	tr.observe(model.Event{ID: 1, Start: t0, Resumed: now})
+	if !tr.on(now.Add(time.Minute), time.Second) {
+		t.Fatal("not recording when it goes on")
+	}
+	e.End = now.Add(2 * time.Minute)
+	tr.observe(e)
+	tr.observe(model.Event{ID: 1, Start: t0})
+	if tr.on(now.Add(3*time.Minute), time.Second) {
+		t.Fatal("still on")
+	}
+}
