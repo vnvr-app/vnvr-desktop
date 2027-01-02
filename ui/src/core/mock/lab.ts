@@ -135,9 +135,9 @@ export class MockLab {
     },
     'ai.lab.picture': (p: { id: string; object: number; n: number }) => this.picture(p),
     'ai.lab.save': (p: { name: string; text?: string; data?: string; folder?: string }) => {
-      const ok = /\.xlsx$/i.test(p?.name ?? '') ? !!p.data && !p.text : /\.(csv|json)$/i.test(p?.name ?? '') && !!p.text && !p.data;
-      if (!ok || (p.folder && p.folder !== 'gates' && p.folder !== 'scenarios')) throw new RpcError(ErrorCode.Invalid, 'Invalid parameters');
-      return { path: `/Users/demo/Movies/VNVR/${p.folder === 'gates' ? 'Vehicle log' : p.folder ? 'Scenarios' : 'AI lab'}/${p.name.replace(/[^\p{L}\p{N}._-]+/gu, '-')}` };
+      const ok = /\.xlsx$/i.test(p?.name ?? '') ? !!p.data && !p.text : (p?.folder === 'devices' ? /\.xml$/i : /\.(csv|json)$/i).test(p?.name ?? '') && !!p.text && !p.data;
+      if (!ok || (p.folder && p.folder !== 'gates' && p.folder !== 'scenarios' && p.folder !== 'devices')) throw new RpcError(ErrorCode.Invalid, 'Invalid parameters');
+      return { path: `/Users/demo/Movies/VNVR/${p.folder === 'gates' ? 'Vehicle log' : p.folder === 'devices' ? 'Device lists' : p.folder ? 'Scenarios' : 'AI lab'}/${p.name.replace(/[^\p{L}\p{N}._-]+/gu, '-')}` };
     },
   };
 

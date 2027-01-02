@@ -243,7 +243,7 @@ func (a *App) aiLabPicture(ctx context.Context, _ *rpc.Session, raw json.RawMess
 }
 
 // aiLabSave writes an export into <media>/AI lab/ under a cleaned name; only
-// .csv and .json, never over an existing file.
+// .csv, .json and .xlsx (.xml for device lists), never over an existing file.
 func (a *App) aiLabSave(ctx context.Context, _ *rpc.Session, raw json.RawMessage) (any, error) {
 	var p rpc.AILabSaveParams
 	if err := rpc.DecodeParams(raw, &p); err != nil {
@@ -258,7 +258,7 @@ func (a *App) aiLabSave(ctx context.Context, _ *rpc.Session, raw json.RawMessage
 			return nil, invalid("Invalid parameters")
 		}
 		body = b
-	case (ext == ".csv" || ext == ".json") && p.Data == "" && p.Text != "" && len(p.Text) <= rpc.MaxLabSave:
+	case (ext == ".csv" || ext == ".json" || ext == ".xml" && p.Folder == "devices") && p.Data == "" && p.Text != "" && len(p.Text) <= rpc.MaxLabSave:
 	default:
 		return nil, invalid("Invalid parameters")
 	}
@@ -269,6 +269,8 @@ func (a *App) aiLabSave(ctx context.Context, _ *rpc.Session, raw json.RawMessage
 		sub = "Vehicle log"
 	case "scenarios":
 		sub = "Scenarios"
+	case "devices":
+		sub = "Device lists"
 	default:
 		return nil, invalid("Invalid parameters")
 	}

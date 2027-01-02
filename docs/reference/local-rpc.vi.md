@@ -374,7 +374,7 @@ Cảnh báo xe lạ: cổng bật `alertUnknown` và xe vào có biển đọc �
 | `ai.lab.result` | `{id}` | `AILabResult` (+ `videoUrl`) |
 | `ai.lab.frames` | `{id, from?, to?}` | `{frames}`: `{t, k:[{i,c,s,b,l?}], m?}` |
 | `ai.lab.picture` | `{id, object, n}` | `{mime, data}`: ảnh cắt thứ n (đầu, rõ nhất, cuối) |
-| `ai.lab.save` | `{name, text?, data?, folder?}` | `{path}`: ghi tệp xuất `.csv`/`.json` (`text`) hoặc `.xlsx` (`data`, base64) vào `Movies/VNVR/AI lab/`, hay `Movies/VNVR/Vehicle log/` khi `folder` là `gates`, hay `Movies/VNVR/Scenarios/` khi là `scenarios` (webview không tải tệp xuống được) |
+| `ai.lab.save` | `{name, text?, data?, folder?}` | `{path}`: ghi tệp xuất `.csv`/`.json` (`text`) hoặc `.xlsx` (`data`, base64) vào `Movies/VNVR/AI lab/`, hay `Movies/VNVR/Vehicle log/` khi `folder` là `gates`, hay `Movies/VNVR/Scenarios/` khi là `scenarios`, hay `Movies/VNVR/Device lists/` khi là `devices` (chỉ tệp `.xml`) (webview không tải tệp xuống được) |
 | thông báo `ai.lab.progress` | | `AILabStatus`, tối đa 4 lần/giây |
 
 Lỗi: tham số sai → `Invalid`; không có phiên → `NotFound`; đang bận một phiên khác → `Invalid` ("Another video is being analysed"); dịch vụ cũ không có lab → `Unsupported`.

@@ -1,6 +1,7 @@
 <script lang="ts">
   import BulkAddress from './BulkAddress.svelte';
   import WebcamPicker from './WebcamPicker.svelte';
+  import ImportDevices from './ImportDevices.svelte';
   import { isWeb } from '../core/platform.ts';
   import DeviceBatch from './DeviceBatch.svelte';
   import { batchable, foundKey, type BatchState } from '../lib/device-batch.ts';
@@ -29,10 +30,10 @@
   import ClipboardPaste from '@lucide/svelte/icons/clipboard-paste';
   import { deviceFromQr, qrFromImage, type QrDevice } from '../lib/qr.ts';
 
-  type Tab = 'scan' | 'manual' | 'cloud' | 'webcam';
+  type Tab = 'scan' | 'manual' | 'cloud' | 'webcam' | 'file';
   // A browser elsewhere may not turn on the cameras of the computer VNVR runs on.
   // The Hub's own cameras are added on the Hub, too.
-  const TABS = $derived<Tab[]>(isWeb || app.addDeviceTo === 'hub' ? ['scan', 'manual', 'cloud'] : ['scan', 'manual', 'cloud', 'webcam']);
+  const TABS = $derived<Tab[]>(isWeb || app.addDeviceTo === 'hub' ? ['scan', 'manual', 'cloud', 'file'] : ['scan', 'manual', 'cloud', 'webcam', 'file']);
 
   // ---- where to add: this computer, or the Hub it views ----
   const hub = $derived(viewedHub(app.hub));
@@ -428,6 +429,7 @@
       <button id="tab-manual" role="tab" aria-selected={tab === 'manual'} aria-controls="panel-manual" tabindex={tab === 'manual' ? 0 : -1} onclick={() => selectTab('manual')} onkeydown={onTabKey}>{t('Enter manually')}</button>
       <button id="tab-cloud" role="tab" aria-selected={tab === 'cloud'} aria-controls="panel-cloud" tabindex={tab === 'cloud' ? 0 : -1} onclick={() => selectTab('cloud')} onkeydown={onTabKey}>{t('Via vendor cloud (P2P)')}</button>
       {#if TABS.includes('webcam')}<button id="tab-webcam" role="tab" aria-selected={tab === 'webcam'} aria-controls="panel-webcam" tabindex={tab === 'webcam' ? 0 : -1} onclick={() => selectTab('webcam')} onkeydown={onTabKey}>{t('Webcam/Capture device')}</button>{/if}
+      <button id="tab-file" role="tab" aria-selected={tab === 'file'} aria-controls="panel-file" tabindex={tab === 'file' ? 0 : -1} onclick={() => selectTab('file')} onkeydown={onTabKey}>{t('From a file')}</button>
     </div>
   {/snippet}
 
@@ -518,6 +520,10 @@
           {/each}
         </div>
       {/if}
+    </div>
+  {:else if tab === 'file'}
+    <div id="panel-file" role="tabpanel" aria-labelledby="tab-file">
+      <ImportDevices hub={toHub ? hubName : ''} disabled={blocked} ondone={() => (app.addDeviceOpen = false)} />
     </div>
   {:else if tab === 'webcam'}
     <div id="panel-webcam" role="tabpanel" aria-labelledby="tab-webcam">
@@ -655,7 +661,9 @@
   {#snippet footer()}
     {#if !toHub}<button class="vn-btn vn-btn--ghost vn-btn--lg app-receive" onclick={() => app.openReceive()}><PackageOpen />{t('Receive handover')}</button>{/if}
     <button class="vn-btn vn-btn--ghost vn-btn--lg" onclick={() => (app.addDeviceOpen = false)}>{t('Cancel')}</button>
-    {#if tab !== 'scan'}
+    {#if tab === 'file'}
+      <!-- The panel has its own buttons. -->
+    {:else if tab !== 'scan'}
       <button class="vn-btn vn-btn--primary vn-btn--lg" type="submit" form="add-device-form" disabled={busy || blocked || (tab === 'webcam' && !webcam)}>
         {#if busy}<LoaderCircle class="app-spin" />{tab === 'cloud' ? t('Connecting through P2P…') : tab === 'webcam' ? t('Opening the camera…') : t('Connecting…')}{:else}{toHub ? t('Add to the Hub') : t('Add device')}{/if}
       </button>
