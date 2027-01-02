@@ -680,7 +680,7 @@ img[data-zoom] { cursor: zoom-in; }
 .app-inline .vn-input { flex: 1; min-width: 0; font-size: 13px; }
 
 /* Top bar: recording on this computer. */
-.app-rec-badge { border: 0; cursor: pointer; font: inherit; display: inline-flex; align-items: center; gap: 6px; }
+.app-rec-badge { border: 0; cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 6px; }
 .app-rec-badge__dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: app-rec-blink 1.6s ease-in-out infinite; }
 .app-rec-badge__dot--paused { animation: none; opacity: .5; }
 .app-confirm-list { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ink-muted); font-size: 13px; line-height: 18px; }
@@ -1161,22 +1161,27 @@ html[data-chrome] .app-setup__inner { padding-top: 48px; }
 .app-monitor__title { font-weight: 600; min-width: 0; white-space: normal; }
 
 /* CPU, RAM and GPU at the foot of the rail, or in the top bar (UsageMeters draws them). */
+/* In the rail it has no box: only a thin line keeps it apart from the account below. */
 .app-usage { flex-shrink: 0; margin-bottom: var(--space-1); }
-.app-usage__btn { font: inherit; box-sizing: border-box; width: 60px; padding: 6px 0; border: 0; border-radius: 12px; background: var(--well); box-shadow: var(--well-shadow); color: var(--ink-muted); cursor: pointer; display: block; transition: background .15s, color .15s; }
-.app-usage__btn:hover, .app-usage__btn[aria-expanded="true"] { background: var(--well-hover); color: var(--ink); }
+.app-usage:not(.app-usage--top)::after { content: ''; display: block; width: 36px; margin: 8px auto 0; border-top: 1px solid var(--line-100); } /* as far from the readout as from the account icon */
+.app-usage__btn { font: inherit; box-sizing: border-box; width: 60px; padding: 6px 0; border: 0; border-radius: var(--radius-lg); background: transparent; color: var(--ink-muted); cursor: pointer; display: block; transition: background .15s, color .15s; }
+.app-usage__btn:hover, .app-usage__btn[aria-expanded="true"] { background: var(--bg-200); color: var(--ink); }
 .app-usage__head { display: inline-flex; align-items: center; gap: 4px; }
 .app-usage__head svg { width: 14px; height: 14px; }
 .app-usage--top { position: relative; margin: 0; }
-.app-usage--top .app-usage__btn { width: auto; height: 28px; padding: 0 10px; border-radius: var(--radius-full); white-space: nowrap; }
+.app-usage--top .app-usage__btn { width: auto; height: 22px; padding: 0 var(--space-2); border-radius: var(--radius-full); background: var(--well); box-shadow: var(--well-shadow); white-space: nowrap; }
+.app-usage--top .app-usage__btn:is(:hover, [aria-expanded="true"]) { background: var(--well-hover); }
 /* Low windows: tighten the rail so the readout does not push it into scrolling. */
 @media (max-height: 820px) {
   .app-rail { gap: 0; padding: var(--space-1) 0; }
   .app-rail__item { min-height: 44px; padding: 3px 2px; gap: 2px; }
   .app-rail .app-usage__btn { padding: 4px 0; }
+  .app-usage:not(.app-usage--top)::after { margin: 5px auto 3px; }
 }
 /* The smallest windows: every item stays in view. */
 @media (max-height: 680px) {
   .app-rail__item { min-height: 38px; padding: 1px 2px; gap: 0; }
+  .app-usage:not(.app-usage--top)::after { margin: 4px auto; }
 }
 .app-usage__panel { position: fixed; z-index: 70; left: 80px; bottom: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); width: 360px; padding: var(--space-3); background: var(--bg-100); border: 1px solid var(--line-100); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); color: var(--ink); font-size: 13px; }
 .app-usage__panel table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
