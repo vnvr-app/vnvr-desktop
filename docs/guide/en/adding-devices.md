@@ -1,6 +1,6 @@
 # Adding devices
 
-Open **Add device** from setup, from an empty page, from the **+** on the device list of the Live page, or from **Settings › Devices**. It has four tabs.
+Open **Add device** from setup, from an empty page, from the **+** on the device list of the Live page, or from **Settings › Devices**. It has five tabs.
 
 Adding a **recorder (NVR)** brings in all of its channels at once. Single cameras are added the same way.
 
@@ -123,6 +123,46 @@ Good to know:
 - VNVR Server on Linux cannot use webcams and capture devices yet.
 
 To use a phone, see [Use a phone as a camera](phone-camera.md).
+
+## Add in bulk
+
+Use this when you have many recorders or cameras to add. Type them line by line, import a list from a file, or do both. A list holds up to 500 devices.
+
+### Typing them in
+
+1. Open the **Add in bulk** tab.
+2. Enter one device per line. Only the **Address** is required. Press Enter for the next line; a new line takes the user name and type of the line before.
+3. Enter the **Password for all**, or a password on each line.
+4. Untick the lines you do not want to add yet, then click the add button at the bottom.
+
+### Importing a file
+
+The devices in the file go after the lines you typed. Check and correct them before adding.
+
+**CSV or TXT:** one device per line, in this order: name, address, HTTP port, user name, password, type. Separate them with commas, semicolons or tabs. If the first line has the column names, the columns can be in any order; the one with the HTTP port must be called `httpPort`. For example:
+
+```
+name,address,httpPort,username,password,vendor
+Warehouse,192.168.1.31,,admin,,dahua
+Office,192.168.1.32,8080,admin,,hikvision
+```
+
+**Excel:** VNVR does not read `.xlsx` files. In Excel, save the list as **CSV UTF-8**, then choose that file.
+
+**XML:** like the VNVR sample file, or a device list exported from Dahua software. For a file from Dahua software:
+
+- Its passwords are encoded, so VNVR does not read them. Enter the passwords again.
+- The port in the file is the device's own port, not the HTTP port. Leave the HTTP port empty for devices on the local network: VNVR finds it. For a device reached over the internet, enter the HTTP port opened on its router.
+
+Passwords in a file you write are plain text: delete the file after the import.
+
+### The result
+
+VNVR adds the devices one after another. If one fails, the reason shows under its line; the others are still added.
+
+When a device refuses the user name or password, VNVR does not send the same login again until you change it, because too many wrong tries can lock the account on the device.
+
+The list is not kept. If you close the window with devices not added yet, VNVR asks first.
 
 ## Remove cameras a recorder does not have
 

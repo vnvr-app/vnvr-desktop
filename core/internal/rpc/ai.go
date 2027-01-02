@@ -647,12 +647,12 @@ type AILabPictureParams struct {
 // results, totals, ground truth) as Name in the VNVR media folder's
 // "AI lab" folder.
 type AILabSaveParams struct {
-	Name string `json:"name"` // a file name ending in .csv, .json or .xlsx
+	Name string `json:"name"` // a file name ending in .csv, .json or .xlsx, or .xml for "devices"
 	Text string `json:"text,omitempty"`
 	// Data is the file in base64 (an .xlsx workbook).
 	Data string `json:"data,omitempty"`
 	// Folder: "" for "AI lab", "gates" for "Vehicle log",
-	// "scenarios" for "Scenarios".
+	// "scenarios" for "Scenarios", "devices" for "Device lists".
 	Folder string `json:"folder,omitempty"`
 }
 
