@@ -6,6 +6,8 @@
 
 Tải về: [bản phát hành mới nhất](https://github.com/vnvr-app/vnvr-desktop/releases/latest) · Trang web: [vnvr.app](https://vnvr.app)
 
+[![Facebook](https://img.shields.io/badge/Facebook-VNVR%20Vietnam-0866FF?logo=facebook&logoColor=white)](https://www.facebook.com/groups/vnvrapp) [![Discord](https://img.shields.io/badge/Discord-Tham%20gia-5865F2?logo=discord&logoColor=white)](https://discord.gg/Akb7XrJgYg)
+
 ## Ảnh màn hình
 
 *Dữ liệu minh hoạ.*
@@ -48,7 +50,7 @@ Bản build từ mã nguồn này không có địa chỉ VNVR Cloud. Hãy chạ
 
 ## Camera không thêm được?
 
-Trong hộp thoại thêm thiết bị hoặc menu của camera, mở **Thông tin lỗi**, sao chép báo cáo và dán vào một [issue mới](https://github.com/vnvr-app/vnvr-desktop/issues/new/choose). Báo cáo đã bỏ mật khẩu, tên đăng nhập, địa chỉ và số serial. Hãy đọc lại trước khi gửi.
+Trong hộp thoại thêm thiết bị hoặc menu của camera, mở **Thông tin lỗi**, sao chép báo cáo và dán vào một [issue mới](https://github.com/vnvr-app/vnvr-desktop/issues/new/choose). Báo cáo đã bỏ mật khẩu, tên đăng nhập, địa chỉ và số serial. Hãy đọc lại trước khi gửi. Cần hỏi thêm, mời bạn vào [nhóm Facebook](https://www.facebook.com/groups/vnvrapp) hoặc [Discord](https://discord.gg/Akb7XrJgYg).
 
 ## VNVR Server cho Linux (beta)
 

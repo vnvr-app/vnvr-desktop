@@ -6,6 +6,8 @@
 
 Download: [latest release](https://github.com/vnvr-app/vnvr-desktop/releases/latest) · Website: [vnvr.app](https://vnvr.app)
 
+[![Discord](https://img.shields.io/badge/Discord-Join%20us-5865F2?logo=discord&logoColor=white)](https://discord.gg/Akb7XrJgYg)
+
 ## Screenshots
 
 *Demo data.*
@@ -48,7 +50,7 @@ Builds made from this source have no VNVR Cloud address. Run [your own Relay](re
 
 ## A camera does not work?
 
-In the add-device dialog or the camera's menu, open **Error details**, copy the report and paste it into a [new issue](https://github.com/vnvr-app/vnvr-desktop/issues/new/choose). The report leaves out passwords, user names, addresses and serial numbers. Read it before you send it.
+In the add-device dialog or the camera's menu, open **Error details**, copy the report and paste it into a [new issue](https://github.com/vnvr-app/vnvr-desktop/issues/new/choose). The report leaves out passwords, user names, addresses and serial numbers. Read it before you send it. For questions, ask on [Discord](https://discord.gg/Akb7XrJgYg).
 
 ## VNVR Server for Linux (beta)
 
