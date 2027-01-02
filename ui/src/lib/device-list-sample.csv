@@ -1,0 +1,4 @@
+name,address,httpPort,username,password,vendor
+Kho hàng,192.0.2.10,80,admin,example-password,dahua
+Văn phòng,192.0.2.11,8080,admin,,dahua
+Cửa hàng,shop.example.com,8081,viewer,,hikvision
